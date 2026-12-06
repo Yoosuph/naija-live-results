@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
+  buildApiUrl,
   buildResultsPath,
   fetchElectionsResilient,
   fetchPartiesResilient,
@@ -17,6 +18,11 @@ import {
   type LiveConnectionState,
 } from "@/lib/live-status";
 import { startLiveStreamClient, type LiveStreamHandle } from "@/lib/live-stream";
+import {
+  readPersistentEntrySync,
+  readRouteApiUrl,
+  saveRouteApiUrl,
+} from "@/lib/persistent-cache";
 import type { ElectionItem, PartiesPayload, PartyMeta, ResultsPayload } from "@/lib/types";
 
 export type LiveConnectionMode = LiveConnectionState;
@@ -51,16 +57,17 @@ export function useLiveResults({
     reduceLiveStatus,
     {
       lastUpdatedIso: initialResults?.race.last_updated ?? null,
-      lastUpdatedWat:
-        initialResults?.race.last_updated_time_wat ??
-        (initialResults?.race.last_updated
-          ? formatWatTime(initialResults.race.last_updated)
-          : null),
+      lastUpdatedWat: initialResults?.race.last_updated
+        ? formatWatTime(initialResults.race.last_updated)
+        : null,
       lastKnownSavedAt: initialResults?.race.last_updated ?? null,
     },
     createInitialLiveStatus
   );
 
+  const staleSavedAtRef = useRef<string | null>(staleSavedAt);
+  staleSavedAtRef.current = staleSavedAt;
+  const lastSeenEventIdRef = useRef<string | null>(null);
   const streamRef = useRef<LiveStreamHandle | null>(null);
   const partiesRef = useRef<PartiesPayload | null>(null);
   partiesRef.current = parties;
@@ -78,12 +85,35 @@ export function useLiveResults({
     [raceParam, level, stateSlug, lgaSlug]
   );
 
+  const getCurrentRouteKey = useCallback(() => {
+    if (typeof window === "undefined") return "";
+    return `${window.location.pathname}${window.location.search}`;
+  }, []);
+
+  const readCachedResultsForScope = useCallback(() => {
+    const direct = getCachedEntrySync<ResultsPayload>(resultsPath);
+    if (direct) return direct;
+    const routeKey = getCurrentRouteKey();
+    if (routeKey) {
+      const mappedUrl = readRouteApiUrl(routeKey);
+      if (mappedUrl) {
+        const mapped = readPersistentEntrySync<ResultsPayload>(mappedUrl);
+        if (mapped) return mapped;
+      }
+    }
+    return null;
+  }, [resultsPath, getCurrentRouteKey]);
+
   // Seed persistent cache from SSR initial data or hydrate immediately from cache if SSR failed
   useEffect(() => {
+    const routeKey = getCurrentRouteKey();
     if (initialResults) {
       seedApiCache(resultsPath, initialResults, initialResults.race.last_updated);
+      if (routeKey) {
+        saveRouteApiUrl(routeKey, buildApiUrl(resultsPath));
+      }
     } else {
-      const cached = getCachedEntrySync<ResultsPayload>(resultsPath);
+      const cached = readCachedResultsForScope();
       if (cached) {
         setResults(cached.data);
         setLoading(false);
@@ -103,7 +133,7 @@ export function useLiveResults({
         setElections(cachedElec.data.elections);
       }
     }
-  }, [initialResults, initialElections, resultsPath]);
+  }, [initialResults, initialElections, resultsPath, getCurrentRouteKey, readCachedResultsForScope]);
 
   const loadData = useCallback(
     async (silent = false): Promise<boolean> => {
@@ -131,9 +161,7 @@ export function useLiveResults({
         if (elecResult) setElections(elecResult.data);
         if (partiesResult) setParties(partiesResult.data);
 
-        const wat =
-          resResult.data.race.last_updated_time_wat ??
-          formatWatTime(resResult.data.race.last_updated);
+        const wat = formatWatTime(resResult.data.race.last_updated);
 
         if (resResult.isStale) {
           setIsStale(true);
@@ -149,6 +177,10 @@ export function useLiveResults({
         setIsStale(false);
         setStaleSavedAt(resResult.savedAt);
         setError(null);
+        const routeKey = getCurrentRouteKey();
+        if (routeKey) {
+          saveRouteApiUrl(routeKey, buildApiUrl(resultsPath));
+        }
         dispatchStatus({
           type: "POLL_SUCCESS",
           lastUpdatedIso: resResult.data.race.last_updated,
@@ -159,12 +191,25 @@ export function useLiveResults({
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Unable to load election results";
         setError(msg);
+        if (!resultsRef.current) {
+          const fallbackCached = readCachedResultsForScope();
+          if (fallbackCached) {
+            setResults(fallbackCached.data);
+            setIsStale(true);
+            setStaleSavedAt(fallbackCached.savedAt);
+            dispatchStatus({
+              type: "POLL_FAILURE",
+              savedAt: fallbackCached.savedAt,
+            });
+            return false;
+          }
+        }
         if (resultsRef.current) {
           setIsStale(true);
         }
         dispatchStatus({
           type: "POLL_FAILURE",
-          savedAt: staleSavedAt ?? resultsRef.current?.race.last_updated ?? null,
+          savedAt: staleSavedAtRef.current ?? resultsRef.current?.race.last_updated ?? null,
         });
         return false;
       } finally {
@@ -172,8 +217,11 @@ export function useLiveResults({
         setRefreshing(false);
       }
     },
-    [raceParam, level, stateSlug, lgaSlug, staleSavedAt]
+    [raceParam, level, stateSlug, lgaSlug, resultsPath, getCurrentRouteKey, readCachedResultsForScope]
   );
+
+  const loadDataRef = useRef(loadData);
+  loadDataRef.current = loadData;
 
   useEffect(() => {
     void loadData(Boolean(initialResults));
@@ -192,7 +240,7 @@ export function useLiveResults({
     };
     const onOnline = () => {
       dispatchStatus({ type: "BROWSER_ONLINE" });
-      void loadData(true);
+      void loadDataRef.current(true);
       streamRef.current?.reconnectNow();
     };
 
@@ -202,7 +250,7 @@ export function useLiveResults({
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
     };
-  }, [loadData]);
+  }, []);
 
   // Manage live SSE stream with 30s heartbeat watchdog, backoff, polling fallback, and visibility awareness
   useEffect(() => {
@@ -228,13 +276,20 @@ export function useLiveResults({
       onHeartbeat: () => {
         dispatchStatus({ type: "SSE_HEARTBEAT" });
       },
-      onUpdate: (payload) => {
+      onUpdate: (payload, eventId) => {
         dispatchStatus({
           type: "SSE_UPDATE",
           lastUpdatedIso: payload.lastUpdated ?? null,
-          lastUpdatedWat: payload.lastUpdatedWat ?? null,
+          lastUpdatedWat: payload.lastUpdated ? formatWatTime(payload.lastUpdated) : null,
         });
-        void loadData(true);
+        const isFirstHandshake = lastSeenEventIdRef.current === null;
+        const isDuplicateId = eventId !== null && eventId === lastSeenEventIdRef.current;
+        if (eventId !== null) {
+          lastSeenEventIdRef.current = eventId;
+        }
+        if (!isFirstHandshake && !isDuplicateId) {
+          void loadDataRef.current(true);
+        }
       },
       onReconnecting: () => {
         dispatchStatus({ type: "SSE_ERROR_OR_TIMEOUT", maxSseFailures: 3 });
@@ -242,10 +297,10 @@ export function useLiveResults({
       onFallbackPolling: () => {
         dispatchStatus({ type: "SSE_ERROR_OR_TIMEOUT", maxSseFailures: 1 });
       },
-      onPollTick: () => loadData(true),
+      onPollTick: () => loadDataRef.current(true),
       onVisibilityReturn: () => {
         dispatchStatus({ type: "TAB_VISIBLE" });
-        void loadData(true);
+        void loadDataRef.current(true);
       },
     });
 
@@ -257,7 +312,7 @@ export function useLiveResults({
         streamRef.current = null;
       }
     };
-  }, [statusCtx.isPausedByUser, statusCtx.isBrowserOffline, loadData]);
+  }, [statusCtx.isPausedByUser, statusCtx.isBrowserOffline]);
 
   const partiesMap = useMemo(() => {
     const map: Record<string, PartyMeta> = {};
@@ -269,7 +324,6 @@ export function useLiveResults({
 
   const lastUpdatedWat =
     statusCtx.lastUpdatedWat ??
-    results?.race.last_updated_time_wat ??
     formatWatTime(results?.race.last_updated);
 
   const statusLine = formatLiveStatusLine(statusCtx);

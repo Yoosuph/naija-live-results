@@ -53,6 +53,12 @@ describe("live status line state machine", () => {
       "Offline – showing last known results from 15:05 WAT"
     );
 
+    // Background SSE reconnect attempts while API polling is still failing keep offline status
+    ctx = reduceLiveStatus(ctx, { type: "SSE_CONNECTING" });
+    expect(ctx.state).toBe("offline");
+    ctx = reduceLiveStatus(ctx, { type: "SSE_ERROR_OR_TIMEOUT", maxSseFailures: 3 });
+    expect(ctx.state).toBe("offline");
+
     ctx = reduceLiveStatus(ctx, {
       type: "POLL_SUCCESS",
       lastUpdatedIso: "2027-02-20T14:06:12Z",

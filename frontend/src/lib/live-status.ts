@@ -117,7 +117,9 @@ export function reduceLiveStatus(
       };
 
     case "SSE_CONNECTING":
-      if (ctx.isPausedByUser || ctx.isBrowserOffline) return ctx;
+      if (ctx.isPausedByUser || ctx.isBrowserOffline || ctx.consecutivePollFailures > 0) {
+        return ctx;
+      }
       return {
         ...ctx,
         state: ctx.state === "live" ? "live" : "reconnecting",
@@ -158,7 +160,7 @@ export function reduceLiveStatus(
 
     case "SSE_ERROR_OR_TIMEOUT": {
       if (ctx.isPausedByUser) return ctx;
-      if (ctx.isBrowserOffline) {
+      if (ctx.isBrowserOffline || ctx.consecutivePollFailures > 0) {
         return { ...ctx, state: "offline" };
       }
       const maxFails = event.maxSseFailures ?? DEFAULT_MAX_SSE_FAILURES;

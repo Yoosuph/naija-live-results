@@ -9,6 +9,7 @@ export interface CachedApiEntry<T = unknown> {
 }
 
 const STORAGE_PREFIX = `${brand.storageKeyPrefix}_api_cache_v1:`;
+const ROUTE_MAP_PREFIX = `${brand.storageKeyPrefix}_route_map_v1:`;
 const IDB_NAME = `${brand.storageKeyPrefix}_api_cache`;
 const IDB_STORE = "responses";
 const MAX_LOCAL_ENTRIES = 40;
@@ -179,6 +180,26 @@ export function writePersistentEntry<T>(entry: CachedApiEntry<T>): void {
   void writeIdbEntry(entry);
 }
 
+export function saveRouteApiUrl(routeKey: string, apiUrl: string): void {
+  const storage = getLocalStorage();
+  if (!storage || !routeKey || !isCacheablePublicUrl(apiUrl)) return;
+  try {
+    storage.setItem(`${ROUTE_MAP_PREFIX}${routeKey}`, apiUrl);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readRouteApiUrl(routeKey: string): string | null {
+  const storage = getLocalStorage();
+  if (!storage || !routeKey) return null;
+  try {
+    return storage.getItem(`${ROUTE_MAP_PREFIX}${routeKey}`);
+  } catch {
+    return null;
+  }
+}
+
 export function clearPersistentCache(): void {
   const storage = getLocalStorage();
   if (storage) {
@@ -186,7 +207,9 @@ export function clearPersistentCache(): void {
       const keys: string[] = [];
       for (let i = 0; i < storage.length; i += 1) {
         const k = storage.key(i);
-        if (k && k.startsWith(STORAGE_PREFIX)) keys.push(k);
+        if (k && (k.startsWith(STORAGE_PREFIX) || k.startsWith(ROUTE_MAP_PREFIX))) {
+          keys.push(k);
+        }
       }
       for (const k of keys) storage.removeItem(k);
     } catch {
