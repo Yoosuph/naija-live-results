@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+from redis import Redis
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.config import Settings, get_settings
+
+
+class BodyTooLargeError(Exception):
+    """Raised when an incoming request body exceeds MAX_REQUEST_BODY_BYTES."""
+
+
+class RateLimiter:
+    """Sliding/fixed window rate limiter backed by Redis when available, else in-process memory."""
+
+    def __init__(
+        self,
+        *,
+        redis_client: Redis | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        self._redis = redis_client
+        self._clock = clock or time.monotonic
+        self._lock = threading.Lock()
+        # key -> (window_start, count)
+        self._buckets: dict[str, tuple[int, int]] = {}
+
+    def reset(self) -> None:
+        with self._lock:
+            self._buckets.clear()
+
+    def check(self, key: str, *, limit: int, window_seconds: int = 60) -> tuple[bool, int, int]:
+        if limit <= 0:
+            return (True, 0, 0)
+
+        now = self._clock()
+        window_id = int(now // window_seconds)
+        retry_after = max(1, int((window_id + 1) * window_seconds - now))
+
+        if self._redis is not None:
+            redis_key = f"nlr:rl:{key}:{window_id}"
+            try:
+                pipe = self._redis.pipeline()
+                pipe.incr(redis_key, 1)
+                pipe.expire(redis_key, window_seconds + 2)
+                count, _ = pipe.execute()
+                count_int = int(count)
+                allowed = count_int <= limit
+                remaining = max(0, limit - count_int)
+                return (allowed, remaining, 0 if allowed else retry_after)
+            except Exception:
+                # Fall back to in-memory limiter if Redis transiently fails
+                pass
+
+        with self._lock:
+            prev_win, prev_count = self._buckets.get(key, (-1, 0))
+            count_int = (prev_count + 1) if prev_win == window_id else 1
+            self._buckets[key] = (window_id, count_int)
+            # Prune stale keys occasionally
+            if len(self._buckets) > 4096:
+                stale = [k for k, (w, _) in self._buckets.items() if w < window_id]
+                for k in stale:
+                    self._buckets.pop(k, None)
+
+        allowed = count_int <= limit
+        remaining = max(0, limit - count_int)
+        return (allowed, remaining, 0 if allowed else retry_after)
+
+
+def _client_ip(scope: Scope) -> str:
+    for raw_name, raw_val in scope.get("headers", []):
+        if raw_name.lower() == b"x-forwarded-for":
+            first = raw_val.decode("latin-1").split(",")[0].strip()
+            if first:
+                return first
+    client = scope.get("client")
+    if isinstance(client, tuple) and client:
+        return str(client[0])
+    return "unknown"
+
+
+def _security_headers_for_path(path: str, settings: Settings) -> list[tuple[bytes, bytes]]:
+    if path.startswith("/docs") or path.startswith("/redoc"):
+        csp = "frame-ancestors 'none'"
+    else:
+        csp = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+
+    headers: list[tuple[bytes, bytes]] = [
+        (b"x-content-type-options", b"nosniff"),
+        (b"referrer-policy", b"strict-origin-when-cross-origin"),
+        (b"x-frame-options", b"DENY"),
+        (b"content-security-policy", csp.encode("latin-1")),
+    ]
+    if settings.is_production:
+        headers.append(
+            (b"strict-transport-security", b"max-age=31536000; includeSubDomains"),
+        )
+    return headers
+
+
+async def _send_json_error(
+    send: Send,
+    *,
+    status_code: int,
+    detail: str,
+    security_headers: list[tuple[bytes, bytes]],
+    extra_headers: list[tuple[bytes, bytes]] | None = None,
+) -> None:
+    body = json.dumps({"detail": detail}).encode("utf-8")
+    headers: list[tuple[bytes, bytes]] = [
+        (b"content-type", b"application/json"),
+        (b"content-length", str(len(body)).encode("latin-1")),
+        *security_headers,
+        *(extra_headers or []),
+    ]
+    await send({"type": "http.response.start", "status": status_code, "headers": headers})
+    await send({"type": "http.response.body", "body": body})
+
+
+class SecurityMiddleware:
+    """Pure ASGI middleware enforcing security headers, body size limits, and rate limits."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        rate_limiter: RateLimiter | None = None,
+    ) -> None:
+        self.app = app
+        self._rate_limiter = rate_limiter
+
+    def set_rate_limiter(self, limiter: RateLimiter) -> None:
+        self._rate_limiter = limiter
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        settings = get_settings()
+        path = str(scope.get("path", "/"))
+        method = str(scope.get("method", "GET")).upper()
+        sec_headers = _security_headers_for_path(path, settings)
+
+        # 1. Request body size limit via Content-Length header
+        max_bytes = max(1024, settings.MAX_REQUEST_BODY_BYTES)
+        for raw_name, raw_val in scope.get("headers", []):
+            if raw_name.lower() == b"content-length":
+                try:
+                    content_length = int(raw_val.decode("latin-1").strip())
+                except ValueError:
+                    await _send_json_error(
+                        send,
+                        status_code=400,
+                        detail="Invalid Content-Length header",
+                        security_headers=sec_headers,
+                    )
+                    return
+                if content_length > max_bytes:
+                    await _send_json_error(
+                        send,
+                        status_code=413,
+                        detail=f"Request body exceeds maximum allowed size ({max_bytes} bytes)",
+                        security_headers=sec_headers,
+                    )
+                    return
+
+        # 2. Rate limiting (skip OPTIONS preflight & health/metrics probes)
+        if (
+            settings.RATE_LIMIT_ENABLED
+            and self._rate_limiter is not None
+            and method != "OPTIONS"
+            and path not in ("/healthz", "/readyz", "/metrics")
+        ):
+            ip = _client_ip(scope)
+            if path == "/api/auth/login":
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"login:{ip}",
+                    limit=settings.RATE_LIMIT_LOGIN_PER_MINUTE,
+                    window_seconds=60,
+                )
+            else:
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"public:{ip}",
+                    limit=settings.RATE_LIMIT_PUBLIC_PER_MINUTE,
+                    window_seconds=60,
+                )
+            if not allowed:
+                await _send_json_error(
+                    send,
+                    status_code=429,
+                    detail="Too many requests. Please slow down and try again.",
+                    security_headers=sec_headers,
+                    extra_headers=[(b"retry-after", str(retry_after).encode("latin-1"))],
+                )
+                return
+
+        # 3. Streaming body size enforcement (for chunked/un-lengthed payloads)
+        received_bytes = 0
+        response_started = False
+
+        async def guarded_receive() -> dict[str, Any]:
+            nonlocal received_bytes
+            message = await receive()
+            if message["type"] == "http.request":
+                body_chunk = message.get("body", b"")
+                received_bytes += len(body_chunk)
+                if received_bytes > max_bytes:
+                    raise BodyTooLargeError()
+            return message
+
+        async def send_with_security_headers(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+                existing = list(message.get("headers", []))
+                sec_names = {k for k, _ in sec_headers}
+                filtered = [(k, v) for k, v in existing if k.lower() not in sec_names]
+                message = {**message, "headers": [*filtered, *sec_headers]}
+            await send(message)
+
+        try:
+            await self.app(scope, guarded_receive, send_with_security_headers)
+        except BodyTooLargeError:
+            if not response_started:
+                await _send_json_error(
+                    send,
+                    status_code=413,
+                    detail=f"Request body exceeds maximum allowed size ({max_bytes} bytes)",
+                    security_headers=sec_headers,
+                )
