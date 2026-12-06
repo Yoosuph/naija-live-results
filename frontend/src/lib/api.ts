@@ -25,6 +25,12 @@ export const DEFAULT_GET_RETRIES = 2;
 export const DEFAULT_SWR_FRESH_MS = 8_000;
 
 export function getApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    const internal = process.env.INTERNAL_API_URL?.trim();
+    if (internal) {
+      return internal.replace(/\/+$/, "");
+    }
+  }
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (configured) {
     return configured.replace(/\/+$/, "");
