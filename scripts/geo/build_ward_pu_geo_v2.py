@@ -17,7 +17,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -32,7 +31,7 @@ from build_ward_pu_geo import ADMIN, app_lga, st_slug, title  # noqa: E402
 from match_lib import best_match, compact, norm, score, slugify  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "naija-live-results-geo-raw/build-in")
+RAW = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / f"{ROOT.name}-geo-raw/build-in")
 WARD_MIN = 0.8
 PU_MIN = 0.85
 TOL = 0.002  # ~200 m tolerance around LGA boundaries
@@ -408,12 +407,12 @@ def main() -> None:
                                     "rows": out_rows}, separators=(",", ":")))
         for e in registry[st][lg]:
             e["pu_count"] = sum(1 for x in out_rows if e["code"].endswith("/" + x[2]))
-        cov_rows.append({"state": st, "lga": lg, "total": len(rows), **{t: tc.get(t, 0) for t in
+        cov_rows.append({"state": st, "lga_slug": lg, "total": len(rows), **{t: tc.get(t, 0) for t in
                          ("verified", "corrected", "place", "ward", "lga")}})
     # coverage by state for /about
     by_state = defaultdict(Counter)
     for c in cov_rows:
-        by_state[c["state"]].update({k: v for k, v in c.items() if k not in ("state", "lga")})
+        by_state[c["state"]].update({k: v for k, v in c.items() if k not in ("state", "lga_slug")})
     coverage = {"generated": "build_ward_pu_geo_v2.py", "national": dict(sum(by_state.values(), Counter())),
                 "states": {s: dict(v) for s, v in sorted(by_state.items())}}
     (ROOT / "frontend/public/geo/pus/coverage.json").write_text(json.dumps(coverage, indent=1))
