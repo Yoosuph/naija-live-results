@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, insert
 from sqlmodel import Session, select
 
 from app.auth import create_admin_user
@@ -355,7 +355,9 @@ def _load_lga_pus_by_ward(
         return {}
     with path.open("r", encoding="utf-8") as fh:
         payload = json.load(fh)
-    fields: list[str] = payload.get("fields", ["code", "name", "ward_code", "lat", "lon", "loc"])
+    fields: list[str] = payload.get(
+        "fields", ["code", "name", "ward_code", "lat", "lon", "tier", "src"]
+    )
     code_idx = fields.index("code") if "code" in fields else 0
     name_idx = fields.index("name") if "name" in fields else 1
     ward_idx = fields.index("ward_code") if "ward_code" in fields else 2
@@ -636,6 +638,7 @@ def seed_database(
                         "ward_obj": ward_obj,
                         "pu_count": pu_count,
                         "selected_dir_pus": selected_dir_pus,
+                        "all_dir_pus": dir_pus,
                     }
                 )
             lga_obj.units_expected = lga_units
@@ -648,7 +651,7 @@ def seed_database(
         session.flush()
         total_wards_count += len(st_wards)
 
-        st_pus: list[PollingUnit] = []
+        st_pu_dicts: list[dict[str, Any]] = []
         lga_plan_list: list[LgaTuple] = []
 
         for lga_obj, w_entries in st_lga_ward_entries:
@@ -657,6 +660,7 @@ def seed_database(
                 w_obj: Ward = entry["ward_obj"]
                 pu_count: int = entry["pu_count"]
                 selected_dir_pus: list[tuple[str, str]] = entry["selected_dir_pus"]
+                all_dir_pus: list[tuple[str, str]] = entry["all_dir_pus"]
                 base_reg = max(120, w_obj.registered_voters // max(1, pu_count))
                 remainder = w_obj.registered_voters - (base_reg * pu_count)
                 pu_tuples: list[PuTuple] = []
@@ -671,19 +675,39 @@ def seed_database(
                         pu_code = f"{prefix}/{pi + 1:03d}"
                         pu_name = f"{w_obj.name} - PU {pi + 1:03d}"
 
-                    st_pus.append(
-                        PollingUnit(
-                            ward_id=w_obj.id or 0,
-                            state_slug=st_slug,
-                            lga_slug=lga_obj.slug,
-                            ward_slug=w_obj.slug,
-                            code=pu_code,
-                            inec_code=pu_code,
-                            name=pu_name,
-                            registered_voters=pu_reg,
-                        )
-                    )
                     pu_tuples.append((pu_code, pu_name, pu_reg))
+                    if not all_dir_pus:
+                        st_pu_dicts.append(
+                            {
+                                "ward_id": w_obj.id or 0,
+                                "state_slug": st_slug,
+                                "lga_slug": lga_obj.slug,
+                                "ward_slug": w_obj.slug,
+                                "code": pu_code,
+                                "inec_code": pu_code,
+                                "name": pu_name,
+                                "registered_voters": pu_reg,
+                            }
+                        )
+
+                if all_dir_pus:
+                    dir_total = len(all_dir_pus)
+                    dir_base_reg = max(120, w_obj.registered_voters // max(1, dir_total))
+                    dir_rem = w_obj.registered_voters - (dir_base_reg * dir_total)
+                    for di, (d_code, d_name) in enumerate(all_dir_pus):
+                        d_reg = dir_base_reg + (dir_rem if di == dir_total - 1 else 0)
+                        st_pu_dicts.append(
+                            {
+                                "ward_id": w_obj.id or 0,
+                                "state_slug": st_slug,
+                                "lga_slug": lga_obj.slug,
+                                "ward_slug": w_obj.slug,
+                                "code": d_code,
+                                "inec_code": d_code,
+                                "name": d_name,
+                                "registered_voters": d_reg,
+                            }
+                        )
 
                 if (st_slug, lga_obj.slug) not in conflict_pu_candidates and pu_tuples:
                     pick_idx = 1 if len(pu_tuples) > 1 and st_slug == "lagos" else 0
@@ -697,15 +721,16 @@ def seed_database(
 
             lga_plan_list.append((lga_obj.slug, lga_obj.name, ward_plan_list))
 
-        session.add_all(st_pus)
-        total_pus_count += len(st_pus)
+        for start in range(0, len(st_pu_dicts), 2000):
+            session.execute(insert(PollingUnit), st_pu_dicts[start : start + 2000])
+        total_pus_count += len(st_pu_dicts)
         st_obj.units_expected = state_units_totals[st_slug]
         session.add(st_obj)
         session.commit()
 
         state_unit_plan[st_slug] = lga_plan_list
         st_wards.clear()
-        st_pus.clear()
+        st_pu_dicts.clear()
 
     state_reg_totals: dict[str, int] = {
         s.slug: s.registered_voters for s in session.exec(select(State)).all()

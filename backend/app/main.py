@@ -68,6 +68,8 @@ from app.results.service import (
     build_results_payload,
     build_state_history_payload,
     format_wat,
+    get_or_generate_polling_unit_result,
+    normalise_pu_code,
     resolve_race,
 )
 from app.security import RateLimiter, SecurityMiddleware
@@ -627,6 +629,43 @@ def get_polling_units_paginated(
         request,
         cache_key=cache_key,
         endpoint="/api/results/polling-units",
+        loader=_load,
+    )
+
+
+@app.get("/api/results/polling-unit")
+def get_single_polling_unit_result(
+    request: Request,
+    race: str | None = Query(default=None, max_length=64),
+    state: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    lga: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    ward: str | None = Query(default=None, max_length=128, pattern=r"^[a-z0-9-]+$"),
+    pu_code: str = Query(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9/_ -]+$"),
+    session: Session = Depends(get_session),
+) -> Response:
+    norm_code = normalise_pu_code(pu_code)
+
+    def _load() -> dict[str, Any]:
+        race_obj = resolve_race(session, race)
+        if race_obj is None:
+            raise HTTPException(status_code=404, detail="Race not found")
+        payload = get_or_generate_polling_unit_result(
+            session,
+            race=race_obj,
+            state_slug=state,
+            lga_slug=lga,
+            ward_slug=ward,
+            pu_code=pu_code,
+        )
+        if payload is None:
+            raise HTTPException(status_code=404, detail="Polling unit not found")
+        return payload
+
+    cache_key = f"pu-single:q:{race or ''}:{state}:{lga}:{ward or ''}:{norm_code}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/results/polling-unit",
         loader=_load,
     )
 

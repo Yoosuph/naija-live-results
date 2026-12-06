@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import random
+import re
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
+from app.config import BACKEND_DIR
 from app.delimitation import (
     ASSEMBLY_COUNT_NOTE,
     DEMO_MAPPING_NOTE,
@@ -27,6 +33,7 @@ from app.models import (
     Ward,
 )
 from app.parties import get_party_meta
+from app.redis_client import get_sync_redis
 from app.results.engine import (
     DistrictOutcome,
     Observation,
@@ -1274,6 +1281,455 @@ def build_polling_units_page(
             "total": total,
             "has_more": (offset + len(items)) < total,
         },
+    }
+
+
+LAZY_DEMO_NOTICE = "Demo result generated for this unit"
+_DEFAULT_PUS_DIR = BACKEND_DIR.parent / "frontend" / "public" / "geo" / "pus"
+
+
+def normalise_pu_code(raw_code: str) -> str:
+    """Convert dashed PU code slugs (e.g. '19-04-01-001') back to INEC slash format."""
+    cleaned = raw_code.strip()
+    if "/" not in cleaned and re.fullmatch(r"\d+(?:-\d+)+", cleaned):
+        return cleaned.replace("-", "/")
+    return cleaned
+
+
+def _load_pu_from_directory(
+    pus_dir: Path,
+    state_slug: str,
+    lga_slug: str,
+    candidate_codes: set[str],
+) -> dict[str, Any] | None:
+    path = pus_dir / state_slug / f"{lga_slug}.json"
+    if not path.is_file():
+        return None
+    try:
+        with path.open("r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except Exception:
+        return None
+    fields: list[str] = payload.get(
+        "fields", ["code", "name", "ward_code", "lat", "lon", "tier", "src"]
+    )
+
+    def _idx(col_name: str, default: int) -> int:
+        return fields.index(col_name) if col_name in fields else default
+
+    code_idx = _idx("code", 0)
+    name_idx = _idx("name", 1)
+    ward_idx = _idx("ward_code", 2)
+    lat_idx = _idx("lat", 3)
+    lon_idx = _idx("lon", 4)
+    tier_idx = (
+        fields.index("tier")
+        if "tier" in fields
+        else (fields.index("loc") if "loc" in fields else 5)
+    )
+    src_idx = fields.index("src") if "src" in fields else 6
+
+    for row in payload.get("rows", []):
+        if not isinstance(row, list) or len(row) <= max(code_idx, name_idx, ward_idx):
+            continue
+        code = str(row[code_idx])
+        if code in candidate_codes:
+            lat_val = row[lat_idx] if len(row) > lat_idx else None
+            lon_val = row[lon_idx] if len(row) > lon_idx else None
+            tier_val = row[tier_idx] if len(row) > tier_idx else None
+            src_val = row[src_idx] if len(row) > src_idx else None
+            return {
+                "code": code,
+                "name": str(row[name_idx]),
+                "ward_code": str(row[ward_idx]),
+                "lat": float(lat_val) if isinstance(lat_val, int | float) else None,
+                "lon": float(lon_val) if isinstance(lon_val, int | float) else None,
+                "tier": str(tier_val) if tier_val is not None else None,
+                "src": str(src_val) if src_val is not None else None,
+            }
+    return None
+
+
+def _allocate_votes_deterministic(
+    valid_v: int, weights: list[float], cand_ids: list[str]
+) -> dict[str, int]:
+    if valid_v <= 0 or not cand_ids:
+        return {cid: 0 for cid in cand_ids}
+    w_sum = sum(weights) or 1.0
+    out: dict[str, int] = {}
+    alloc = 0
+    for idx, cid in enumerate(cand_ids):
+        if idx == len(cand_ids) - 1:
+            out[cid] = max(0, valid_v - alloc)
+        else:
+            val = int(round(valid_v * (weights[idx] / w_sum)))
+            alloc += val
+            out[cid] = val
+    return out
+
+
+def get_or_generate_polling_unit_result(
+    session: Session,
+    *,
+    race: Race,
+    state_slug: str,
+    lga_slug: str,
+    pu_code: str,
+    ward_slug: str | None = None,
+    pus_dir: Path | None = None,
+) -> dict[str, Any] | None:
+    """Return a polling unit's seeded/verified result or a deterministic lazy demo result.
+
+    Seeded/verified ResultRows are returned verbatim. Units without a ResultRow get a
+    deterministic demo tally seeded from the PU code and the ward's demo profile, cached
+    in Redis, clearly labelled with LAZY_DEMO_NOTICE, and NEVER marked verified.
+    """
+    raw_code = pu_code.strip()
+    norm_code = normalise_pu_code(raw_code)
+    code_candidates = list({raw_code, norm_code})
+
+    election = session.get(Election, race.election_id)
+    candidates = list(
+        session.exec(
+            select(Candidate).where(Candidate.race_id == race.id).order_by(Candidate.sort_order)
+        ).all()
+    )
+    cand_by_id = {str(c.id): c for c in candidates if c.id is not None}
+
+    pu_obj = session.exec(
+        select(PollingUnit).where(
+            PollingUnit.state_slug == state_slug,
+            PollingUnit.lga_slug == lga_slug,
+            col(PollingUnit.code).in_(code_candidates),
+        )
+    ).first()
+
+    resolved_pus_dir = pus_dir or _DEFAULT_PUS_DIR
+    dir_entry = _load_pu_from_directory(
+        resolved_pus_dir, state_slug, lga_slug, set(code_candidates)
+    )
+
+    pu_row = session.exec(
+        select(ResultRow).where(
+            ResultRow.race_id == race.id,
+            ResultRow.level == "pu",
+            ResultRow.state_slug == state_slug,
+            ResultRow.lga_slug == lga_slug,
+            col(ResultRow.pu_code).in_(code_candidates),
+        )
+    ).first()
+
+    if pu_obj is None and dir_entry is None and pu_row is None:
+        return None
+
+    resolved_code = (
+        pu_row.pu_code
+        if pu_row and pu_row.pu_code
+        else (pu_obj.code if pu_obj else (dir_entry["code"] if dir_entry else norm_code))
+    )
+    resolved_name = (
+        pu_row.unit_name
+        if pu_row
+        else (pu_obj.name if pu_obj else (dir_entry["name"] if dir_entry else resolved_code))
+    )
+
+    # Resolve Ward metadata
+    w_obj: Ward | None = None
+    target_ward_slug = (
+        (pu_row.ward_slug if pu_row else None)
+        or (pu_obj.ward_slug if pu_obj else None)
+        or ward_slug
+    )
+    if target_ward_slug:
+        w_obj = session.exec(
+            select(Ward).where(
+                Ward.state_slug == state_slug,
+                Ward.lga_slug == lga_slug,
+                Ward.slug == target_ward_slug,
+            )
+        ).first()
+    if w_obj is None and dir_entry and dir_entry.get("ward_code"):
+        w_suffix = f"/{dir_entry['ward_code']}"
+        w_obj = session.exec(
+            select(Ward).where(
+                Ward.state_slug == state_slug,
+                Ward.lga_slug == lga_slug,
+                col(Ward.inec_code).endswith(w_suffix),
+            )
+        ).first()
+    if w_obj is not None:
+        target_ward_slug = w_obj.slug
+
+    st_obj = session.get(State, state_slug)
+    lga_obj = session.exec(
+        select(LGA).where(LGA.state_slug == state_slug, LGA.slug == lga_slug)
+    ).first()
+
+    state_meta = (
+        {"slug": st_obj.slug, "name": st_obj.name, "iso": st_obj.iso}
+        if st_obj
+        else {"slug": state_slug, "name": state_slug, "iso": ""}
+    )
+    lga_meta = (
+        {"slug": lga_obj.slug, "name": lga_obj.name}
+        if lga_obj
+        else {"slug": lga_slug, "name": lga_slug}
+    )
+    ward_meta = (
+        {
+            "slug": w_obj.slug,
+            "name": w_obj.name,
+            "inec_code": w_obj.inec_code,
+        }
+        if w_obj
+        else {
+            "slug": target_ward_slug or "",
+            "name": target_ward_slug or "",
+            "inec_code": None,
+        }
+    )
+
+    is_generated_demo = False
+    demo_notice: str | None = None
+
+    if pu_row is not None:
+        unit_payload = _serialize_unit_row(
+            pu_row,
+            cand_by_id,
+            declared_by_inec=race.declared_by_inec,
+            slug=resolved_code,
+            inec_code=resolved_code,
+        )
+    else:
+        is_generated_demo = True
+        demo_notice = LAZY_DEMO_NOTICE
+        redis_client = get_sync_redis()
+        redis_key = (
+            f"nlr:pu-demo:r{race.id}:{state_slug}:{lga_slug}:"
+            f"{target_ward_slug or '_'}:{resolved_code}"
+        )
+        cached_unit: dict[str, Any] | None = None
+        if redis_client is not None:
+            try:
+                raw_cached = redis_client.get(redis_key)
+                if raw_cached:
+                    parsed_cached = json.loads(raw_cached)
+                    if (
+                        isinstance(parsed_cached, dict)
+                        and parsed_cached.get("is_generated_demo") is True
+                    ):
+                        # Guardrail: generated results can never be presented as verified
+                        parsed_cached["status"] = "unofficial"
+                        parsed_cached["demo_notice"] = LAZY_DEMO_NOTICE
+                        cached_unit = parsed_cached
+            except Exception:
+                cached_unit = None
+
+        if cached_unit is not None:
+            unit_payload = cached_unit
+        else:
+            # Find parent profile (ward -> lga -> state -> national)
+            parent_row: ResultRow | None = None
+            if target_ward_slug:
+                parent_row = session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id == race.id,
+                        ResultRow.level == "ward",
+                        ResultRow.state_slug == state_slug,
+                        ResultRow.lga_slug == lga_slug,
+                        ResultRow.ward_slug == target_ward_slug,
+                    )
+                ).first()
+            if parent_row is None or parent_row.valid_votes <= 0:
+                parent_row = session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id == race.id,
+                        ResultRow.level == "lga",
+                        ResultRow.state_slug == state_slug,
+                        ResultRow.lga_slug == lga_slug,
+                    )
+                ).first()
+            if parent_row is None or parent_row.valid_votes <= 0:
+                parent_row = session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id == race.id,
+                        ResultRow.level == "state",
+                        ResultRow.state_slug == state_slug,
+                    )
+                ).first()
+            if parent_row is None or parent_row.valid_votes <= 0:
+                parent_row = session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id == race.id,
+                        ResultRow.level == "national",
+                    )
+                ).first()
+
+            seed_digest = hashlib.sha256(
+                f"{race.id}:{race.slug}:{resolved_code}".encode()
+            ).digest()
+            rng = random.Random(int.from_bytes(seed_digest[:8], "big"))
+
+            pu_reg = (
+                pu_obj.registered_voters
+                if pu_obj and pu_obj.registered_voters > 0
+                else rng.randint(400, 950)
+            )
+            cand_ids = [str(c.id) for c in candidates if c.id is not None]
+
+            if (
+                parent_row is not None
+                and parent_row.valid_votes > 0
+                and parent_row.registered_voters > 0
+            ):
+                parent_turnout = min(
+                    0.65, max(0.18, parent_row.valid_votes / parent_row.registered_voters)
+                )
+                pu_turnout = min(0.75, max(0.15, parent_turnout * rng.uniform(0.78, 1.22)))
+                parent_votes = {
+                    str(k): int(v) for k, v in (parent_row.votes_json or {}).items()
+                }
+                weights = [
+                    max(0.01, (parent_votes.get(cid, 0) / max(1, parent_row.valid_votes)))
+                    * rng.uniform(0.72, 1.28)
+                    for cid in cand_ids
+                ]
+            else:
+                pu_turnout = rng.uniform(0.24, 0.40)
+                weights = [rng.uniform(0.5, 1.5) for _ in cand_ids]
+
+            valid_v = max(15, int(round(pu_reg * pu_turnout)))
+            rejected_v = max(1, int(round(valid_v * rng.uniform(0.015, 0.04))))
+            accredited_v = valid_v + rejected_v + rng.randint(2, 14)
+            votes_map = _allocate_votes_deterministic(valid_v, weights, cand_ids)
+
+            synthetic_row = ResultRow(
+                race_id=race.id or 0,
+                level="pu",
+                state_slug=state_slug,
+                lga_slug=lga_slug,
+                ward_slug=target_ward_slug,
+                pu_code=resolved_code,
+                unit_name=resolved_name,
+                registered_voters=pu_reg,
+                accredited_voters=accredited_v,
+                valid_votes=valid_v,
+                rejected_votes=rejected_v,
+                units_reported=1,
+                units_expected=1,
+                votes_json=votes_map,
+                status="unofficial",
+                source_id="demo-generated",
+                source_name=LAZY_DEMO_NOTICE,
+                source_url=None,
+                confidence=0.5,
+                updated_at=race.last_updated,
+            )
+            unit_payload = _serialize_unit_row(
+                synthetic_row,
+                cand_by_id,
+                declared_by_inec=False,
+                slug=resolved_code,
+                inec_code=resolved_code,
+            )
+            # Generated demo results are never verified
+            unit_payload["status"] = "unofficial"
+            unit_payload["is_generated_demo"] = True
+            unit_payload["demo_notice"] = LAZY_DEMO_NOTICE
+
+            if redis_client is not None:
+                try:
+                    redis_client.set(
+                        redis_key,
+                        json.dumps(unit_payload, separators=(",", ":"), default=str),
+                        ex=3600,
+                    )
+                except Exception:
+                    pass
+
+    unit_payload["is_generated_demo"] = is_generated_demo
+    unit_payload["demo_notice"] = demo_notice
+
+    pu_votes = unit_payload.get("votes_by_candidate", {})
+    pu_valid = int(unit_payload.get("valid_votes", 0) or 0)
+    leader_cid = unit_payload.get("leader_candidate_id")
+    candidate_cards = []
+    for c in candidates:
+        cid = str(c.id)
+        v = int(pu_votes.get(cid, 0) or 0)
+        pct = round((v / pu_valid) * 100.0, 2) if pu_valid > 0 else 0.0
+        party_meta = get_party_meta(c.party)
+        candidate_cards.append(
+            {
+                "id": c.id,
+                "name": c.name,
+                "party": c.party,
+                "party_name": party_meta.name,
+                "party_color": party_meta.color,
+                "party_tint": party_meta.tint,
+                "initials": c.initials,
+                "votes": v,
+                "pct": pct,
+                "previous_votes": 0,
+                "previous_pct": 0.0,
+                "change_vs_previous_pct": 0.0,
+                "has_prior_baseline": False,
+                "is_leader": leader_cid == c.id,
+            }
+        )
+    candidate_cards.sort(key=lambda item: (-item["votes"], item["name"]))
+
+    return {
+        "race": {
+            "id": race.id,
+            "slug": race.slug,
+            "office": race.office,
+            "name": race.name,
+            "scope": race.scope,
+            "state_slug": race.state_slug,
+            "district_slug": race.district_slug,
+            "district_name": race.district_name,
+            "constituency_id": race.constituency_id,
+            "election_id": race.election_id,
+            "election_slug": election.slug if election else None,
+            "election_name": election.name if election else None,
+            "cycle": election.cycle if election else None,
+            "prior_election_slug": election.prior_election_slug if election else None,
+            "baseline_label": None,
+            "status": race.status,
+            "declared_by_inec": race.declared_by_inec,
+            "called_candidate_id": race.called_candidate_id,
+            "units_reported": race.units_reported,
+            "units_expected": race.units_expected,
+            "reporting_pct": compute_reporting_pct(race.units_reported, race.units_expected),
+            "last_updated": race.last_updated.isoformat(),
+            "last_updated_wat": format_wat(race.last_updated),
+            "last_updated_time_wat": format_wat_time(race.last_updated),
+        },
+        "state": state_meta,
+        "lga": lga_meta,
+        "ward": ward_meta,
+        "polling_unit": unit_payload,
+        "candidates": candidate_cards,
+        "is_generated_demo": is_generated_demo,
+        "demo_notice": demo_notice,
+        "location": (
+            {
+                "lat": dir_entry["lat"],
+                "lon": dir_entry["lon"],
+                "tier": dir_entry["tier"],
+                "src": dir_entry["src"],
+            }
+            if dir_entry
+            else None
+        ),
+        "sources": _collect_sources(
+            session,
+            race.id or 0,
+            state_slug=state_slug,
+            lga_slug=lga_slug,
+            ward_slug=target_ward_slug,
+        ),
     }
 
 
