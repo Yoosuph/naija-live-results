@@ -70,6 +70,113 @@ STATE_POP_WEIGHTS: dict[str, tuple[int, float, tuple[float, float, float, float,
 }
 
 
+def _normalise_shares(weights: list[float]) -> list[float]:
+    total = sum(weights)
+    if total <= 0:
+        return [1.0 / len(weights)] * len(weights)
+    return [w / total for w in weights]
+
+
+def _plan_lga_rep_fractions(
+    rng: random.Random,
+    state_rep_frac: float,
+    total_lgas: int,
+) -> list[float]:
+    """Plan per-LGA reporting fractions scattered across the state."""
+    if state_rep_frac <= 0.0:
+        return [0.0] * total_lgas
+
+    fractions: list[float] = []
+    if state_rep_frac < 0.20:
+        no_res_count = max(1, total_lgas // 2)
+        for idx in range(total_lgas):
+            if idx < no_res_count:
+                fractions.append(0.0)
+            else:
+                fractions.append(rng.uniform(0.08, 0.26))
+    elif state_rep_frac >= 0.85:
+        no_res_count = max(1, total_lgas // 18) if total_lgas >= 12 else 0
+        early_count = max(1, total_lgas // 18) if total_lgas >= 8 else 1
+        for idx in range(total_lgas):
+            if idx < no_res_count:
+                fractions.append(0.0)
+            elif idx < no_res_count + early_count:
+                fractions.append(rng.uniform(0.05, 0.12))
+            else:
+                fractions.append(rng.uniform(0.96, 1.00))
+    else:
+        no_res_count = max(1, int(round(total_lgas * 0.18))) if total_lgas >= 6 else 1
+        early_count = max(1, int(round(total_lgas * 0.12))) if total_lgas >= 6 else 0
+        for idx in range(total_lgas):
+            if idx < no_res_count:
+                fractions.append(0.0)
+            elif idx < no_res_count + early_count:
+                fractions.append(rng.uniform(0.05, 0.13))
+            else:
+                fractions.append(min(1.0, max(0.30, state_rep_frac * rng.uniform(0.78, 1.42))))
+
+    rng.shuffle(fractions)
+    return fractions
+
+
+def _generate_lga_shares(
+    rng: random.Random,
+    base_shares: tuple[float, ...] | list[float],
+) -> list[float]:
+    """Return deterministic per-LGA party shares with flips, battlegrounds, and strongholds."""
+    shares = [max(0.01, float(s)) for s in base_shares]
+    ranked_idx = sorted(range(len(shares)), key=lambda i: shares[i], reverse=True)
+    varied = [s * rng.uniform(0.58, 1.48) for s in shares]
+
+    swing_roll = rng.random()
+    if len(ranked_idx) >= 2 and swing_roll < 0.30:
+        # Opposition / runner-up stronghold or flip LGA
+        top_i, second_i = ranked_idx[0], ranked_idx[1]
+        varied[second_i] *= rng.uniform(1.65, 2.75)
+        varied[top_i] *= rng.uniform(0.55, 0.82)
+    elif len(ranked_idx) >= 3 and swing_roll < 0.42:
+        # Third-party local surge / 3-way battleground LGA
+        top_i, third_i = ranked_idx[0], ranked_idx[2]
+        varied[third_i] = max(
+            varied[third_i] * rng.uniform(2.5, 4.5),
+            varied[top_i] * rng.uniform(0.75, 1.25),
+        )
+        varied[top_i] *= rng.uniform(0.70, 0.92)
+    elif swing_roll > 0.78:
+        # Leader stronghold LGA
+        top_i = ranked_idx[0]
+        varied[top_i] *= rng.uniform(1.30, 1.75)
+
+    return _normalise_shares(varied)
+
+
+def _generate_ward_profile(
+    rng: random.Random,
+    lga_shares: list[float],
+    lga_rep_frac: float,
+) -> tuple[float, list[float]]:
+    """Return deterministic (ward_rep_frac, ward_party_shares) around the LGA profile."""
+    if lga_rep_frac <= 0.0:
+        ward_rep_frac = 0.0
+    elif lga_rep_frac < 0.15:
+        ward_rep_frac = 0.0 if rng.random() < 0.35 else rng.uniform(0.08, 0.25)
+    elif lga_rep_frac >= 0.90:
+        ward_rep_frac = min(1.0, max(0.70, lga_rep_frac * rng.uniform(0.88, 1.08)))
+    else:
+        ward_rep_frac = (
+            0.0
+            if rng.random() < 0.12
+            else min(1.0, max(0.10, lga_rep_frac * rng.uniform(0.70, 1.30)))
+        )
+
+    ranked_idx = sorted(range(len(lga_shares)), key=lambda i: lga_shares[i], reverse=True)
+    varied = [max(0.01, s * rng.uniform(0.65, 1.45)) for s in lga_shares]
+    if len(ranked_idx) >= 2 and rng.random() < 0.22:
+        varied[ranked_idx[1]] *= rng.uniform(1.35, 1.85)
+        varied[ranked_idx[0]] *= rng.uniform(0.72, 0.92)
+    return ward_rep_frac, _normalise_shares(varied)
+
+
 def _clear_all_tables(session: Session) -> None:
     for model in (
         AuditLog,
@@ -508,15 +615,22 @@ def seed_database(
             else "https://example-partner.org/api/v1/results.json"
         )
 
+        state_lgas = lgas_by_state[st_obj.slug]
+        lga_rep_fractions = _plan_lga_rep_fractions(rng, rep_frac, len(state_lgas))
         lga_unit_votes: list[UnitVotes] = []
-        for lga_obj in lgas_by_state[st_obj.slug]:
+        for lga_idx, lga_obj in enumerate(state_lgas):
+            lga_rep_frac = lga_rep_fractions[lga_idx]
+            lga_shares = _generate_lga_shares(rng, party_shares)
             ward_unit_votes: list[UnitVotes] = []
             for w_obj in wards_by_lga_id.get(lga_obj.id or 0, []):
+                ward_rep_frac, ward_shares = _generate_ward_profile(
+                    rng, lga_shares, lga_rep_frac
+                )
                 pu_unit_votes: list[UnitVotes] = []
                 w_pus = pus_by_ward_id.get(w_obj.id or 0, [])
                 for pu_idx, pu_obj in enumerate(w_pus):
                     # Decide if this PU has reported
-                    reported = 1 if (rep_frac > 0 and rng.random() <= rep_frac) else 0
+                    reported = 1 if (ward_rep_frac > 0 and rng.random() <= ward_rep_frac) else 0
                     votes_dict: dict[str, int] = {cid: 0 for cid in pres_cand_ids}
                     valid_v = 0
                     rejected_v = 0
@@ -530,8 +644,8 @@ def seed_database(
                         valid_v = max(15, total_cast - rejected_v)
                         accredited_v = total_cast + rng.randint(2, 15)
 
-                        # Jitter shares slightly per PU
-                        jittered = [max(0.01, sh * rng.uniform(0.82, 1.18)) for sh in party_shares]
+                        # Jitter shares slightly per PU around the ward profile
+                        jittered = [max(0.01, sh * rng.uniform(0.82, 1.18)) for sh in ward_shares]
                         j_sum = sum(jittered)
                         allocated = 0
                         for ci, cid in enumerate(pres_cand_ids):
@@ -790,19 +904,33 @@ def seed_database(
     )
 
     # 6. Seed Governorship demo races (Lagos, Kano, Rivers) and FCT Senate demo race
+    sub_race_profiles: dict[str, tuple[float, tuple[float, ...]]] = {
+        "lagos-governorship": (0.76, (0.44, 0.14, 0.38, 0.04)),
+        "kano-governorship": (0.74, (0.36, 0.10, 0.04, 0.50)),
+        "rivers-governorship": (0.64, (0.34, 0.31, 0.32, 0.03)),
+        "fct-senate": (0.78, (0.44, 0.33, 0.23)),
+    }
     sub_races: list[tuple[Race, str, list[Candidate]]] = [
         (gov_races[g], g, gov_candidates_map[g]) for g in gov_states
     ] + [(senate_fct, "fct", senate_cands)]
 
     for sub_race, st_slug, c_list in sub_races:
         st_name = admin_units[st_slug]["name"]
+        sub_rep_frac, sub_base_shares = sub_race_profiles.get(
+            sub_race.slug, (0.72, tuple(1.0 / len(c_list) for _ in c_list))
+        )
+        sub_lgas = lgas_by_state[st_slug]
+        sub_lga_reps = _plan_lga_rep_fractions(rng, sub_rep_frac, len(sub_lgas))
         lga_uvs: list[UnitVotes] = []
-        for lga_obj in lgas_by_state[st_slug]:
+        for lga_idx, lga_obj in enumerate(sub_lgas):
+            lga_rep = sub_lga_reps[lga_idx]
+            lga_sh = _generate_lga_shares(rng, sub_base_shares)
             w_uvs: list[UnitVotes] = []
             for w_obj in wards_by_lga_id.get(lga_obj.id or 0, []):
+                ward_rep, ward_sh = _generate_ward_profile(rng, lga_sh, lga_rep)
                 p_uvs: list[UnitVotes] = []
                 for pu_obj in pus_by_ward_id.get(w_obj.id or 0, []):
-                    reported = 1 if rng.random() <= 0.72 else 0
+                    reported = 1 if (ward_rep > 0 and rng.random() <= ward_rep) else 0
                     v_map = {str(c.id): 0 for c in c_list}
                     valid_v = 0
                     rej_v = 0
@@ -814,9 +942,7 @@ def seed_database(
                         rej_v = max(1, int(round(total_c * 0.025)))
                         valid_v = total_c - rej_v
                         acc_v = total_c + 4
-                        wts = [
-                            rng.uniform(0.8, 1.3) * (len(c_list) - i) for i in range(len(c_list))
-                        ]
+                        wts = [max(0.01, sh * rng.uniform(0.80, 1.20)) for sh in ward_sh]
                         w_tot = sum(wts)
                         alloc = 0
                         for i, c in enumerate(c_list):
