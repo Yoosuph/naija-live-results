@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import random
@@ -13,7 +14,7 @@ from sqlmodel import Session, select
 
 from app.auth import create_admin_user
 from app.brand import get_brand
-from app.config import APP_DATA_DIR, get_settings
+from app.config import APP_DATA_DIR, BACKEND_DIR, get_settings
 from app.db import get_engine, init_db
 from app.models import (
     LGA,
@@ -199,16 +200,50 @@ def _clear_all_tables(session: Session) -> None:
     session.commit()
 
 
-# Demo density. SEED_PROFILE=lite keeps memory low on small hosts (e.g. 512 MB free instances).
-_SEED_PROFILE = os.environ.get("SEED_PROFILE", "full").strip().lower()
-_WARDS_PER_LGA = (2, 4) if _SEED_PROFILE == "lite" else (6, 12)
-_PUS_PER_WARD = (1, 3) if _SEED_PROFILE == "lite" else (3, 8)
+REPO_ROOT = BACKEND_DIR.parent
+DEFAULT_PUS_DIR = REPO_ROOT / "frontend" / "public" / "geo" / "pus"
+
+
+def _seed_profile_bounds(
+    profile: str | None = None,
+) -> tuple[str, tuple[int, int], tuple[int, int]]:
+    resolved = (profile or os.environ.get("SEED_PROFILE", "full")).strip().lower()
+    if resolved == "lite":
+        return ("lite", (2, 4), (1, 3))
+    return ("full", (6, 12), (3, 8))
+
+
+def _load_lga_pus_by_ward(
+    pus_dir: Path, state_slug: str, lga_slug: str
+) -> dict[str, list[tuple[str, str]]]:
+    """Load PU directory entries grouped by 2-digit ward code for a single LGA."""
+    path = pus_dir / state_slug / f"{lga_slug}.json"
+    if not path.is_file():
+        return {}
+    with path.open("r", encoding="utf-8") as fh:
+        payload = json.load(fh)
+    fields: list[str] = payload.get("fields", ["code", "name", "ward_code", "lat", "lon", "loc"])
+    code_idx = fields.index("code") if "code" in fields else 0
+    name_idx = fields.index("name") if "name" in fields else 1
+    ward_idx = fields.index("ward_code") if "ward_code" in fields else 2
+
+    by_ward: dict[str, list[tuple[str, str]]] = {}
+    for row in payload.get("rows", []):
+        w_code = str(row[ward_idx])
+        by_ward.setdefault(w_code, []).append((str(row[code_idx]), str(row[name_idx])))
+    return by_ward
 
 
 def seed_database(
-    session: Session, *, reset: bool = True, admin_units_path: Path | None = None
+    session: Session,
+    *,
+    reset: bool = True,
+    admin_units_path: Path | None = None,
+    inec_wards_path: Path | None = None,
+    pus_dir: Path | None = None,
+    profile: str | None = None,
 ) -> dict[str, int]:
-    """Seed 37 states, 774 LGAs, generated wards/PUs, 2027 demo races, and 2023 baseline."""
+    """Seed 37 states, 774 LGAs, real INEC wards/PUs, 2027 demo races, and 2023 baseline."""
     t0 = time.perf_counter()
     if reset:
         _clear_all_tables(session)
@@ -217,9 +252,19 @@ def seed_database(
         if existing_state is not None:
             return {"skipped": 1}
 
+    _, fallback_wards_bounds, pus_per_ward_bounds = _seed_profile_bounds(profile)
+
     path = admin_units_path or (APP_DATA_DIR / "admin-units.json")
     with path.open("r", encoding="utf-8") as fh:
         admin_units: dict[str, dict] = json.load(fh)
+
+    wards_registry_path = inec_wards_path or (APP_DATA_DIR / "inec-wards.json")
+    inec_wards: dict[str, dict[str, list[dict]]] = {}
+    if wards_registry_path.is_file():
+        with wards_registry_path.open("r", encoding="utf-8") as fh:
+            inec_wards = json.load(fh)
+
+    resolved_pus_dir = pus_dir or DEFAULT_PUS_DIR
 
     rng = random.Random(20270220)
     now = datetime.now(UTC)
@@ -227,11 +272,6 @@ def seed_database(
     # 1. Create administrative hierarchy: States -> LGAs -> Wards -> PollingUnits
     states: list[State] = []
     lgas: list[LGA] = []
-    wards: list[Ward] = []
-    pus: list[PollingUnit] = []
-
-    lga_meta_map: dict[tuple[str, str], dict] = {}
-    ward_meta_by_lga: dict[tuple[str, str], list[dict]] = {}
 
     for state_slug, st_data in admin_units.items():
         target_k, _, _ = STATE_POP_WEIGHTS.get(
@@ -242,16 +282,14 @@ def seed_database(
         lga_list = st_data["lgas"]
         n_lgas = len(lga_list)
 
-        # Generate slightly varied weights per LGA
         raw_weights = [rng.uniform(0.7, 1.35) for _ in range(n_lgas)]
         total_w = sum(raw_weights)
 
         state_reg_sum = 0
-        state_units_sum = 0
-
         for idx, lga_item in enumerate(lga_list):
             lga_reg = int(round(target_reg * (raw_weights[idx] / total_w)))
-            wards_count = rng.randint(*_WARDS_PER_LGA)
+            real_wards = inec_wards.get(state_slug, {}).get(lga_item["slug"], [])
+            wards_count = len(real_wards) if real_wards else rng.randint(*fallback_wards_bounds)
             lga_obj = LGA(
                 state_slug=state_slug,
                 slug=lga_item["slug"],
@@ -261,11 +299,6 @@ def seed_database(
                 units_expected=0,
             )
             lgas.append(lga_obj)
-            lga_meta_map[(state_slug, lga_item["slug"])] = {
-                "lga_obj": lga_obj,
-                "reg": lga_reg,
-                "wards_count": wards_count,
-            }
             state_reg_sum += lga_reg
 
         states.append(
@@ -275,7 +308,7 @@ def seed_database(
                 iso=st_data["iso"],
                 registered_voters=state_reg_sum,
                 lgas_count=n_lgas,
-                units_expected=state_units_sum,
+                units_expected=0,
             )
         )
 
@@ -284,66 +317,160 @@ def seed_database(
     session.add_all(lgas)
     session.flush()
 
-    # Build wards for all LGAs
+    lgas_by_state_slug: dict[str, list[LGA]] = {s.slug: [] for s in states}
     for lga_obj in lgas:
-        w_count = lga_obj.wards_count
-        w_weights = [rng.uniform(0.75, 1.25) for _ in range(w_count)]
-        w_sum = sum(w_weights)
-        lga_units = 0
-        w_entries: list[dict] = []
-        for wi in range(1, w_count + 1):
-            w_reg = int(round(lga_obj.registered_voters * (w_weights[wi - 1] / w_sum)))
-            pu_count = rng.randint(*_PUS_PER_WARD)
-            w_slug = f"demo-ward-{wi:02d}"
-            w_name = f"Demo Ward {wi:02d}"
-            ward_obj = Ward(
-                lga_id=lga_obj.id or 0,
-                state_slug=lga_obj.state_slug,
-                lga_slug=lga_obj.slug,
-                slug=w_slug,
-                name=w_name,
-                registered_voters=w_reg,
-                units_expected=pu_count,
-            )
-            wards.append(ward_obj)
-            lga_units += pu_count
-            w_entries.append({"ward_obj": ward_obj, "pu_count": pu_count, "reg": w_reg})
-        lga_obj.units_expected = lga_units
-        ward_meta_by_lga[(lga_obj.state_slug, lga_obj.slug)] = w_entries
+        lgas_by_state_slug[lga_obj.state_slug].append(lga_obj)
 
-    session.add_all(wards)
-    session.flush()
-
+    # Lightweight plain-tuple plan keyed by state_slug -> list of (lga_slug, lga_name, wards_list)
+    # where wards_list item is (ward_slug, ward_name, [(pu_code, pu_name, pu_reg), ...])
+    type PuTuple = tuple[str, str, int]
+    type WardTuple = tuple[str, str, list[PuTuple]]
+    type LgaTuple = tuple[str, str, list[WardTuple]]
+    state_unit_plan: dict[str, list[LgaTuple]] = {}
     state_units_totals: dict[str, int] = {s.slug: 0 for s in states}
-    pus_by_ward_id: dict[int, list[PollingUnit]] = {}
-    for w_obj in wards:
-        pu_count = w_obj.units_expected
-        base_reg = max(120, w_obj.registered_voters // max(1, pu_count))
-        remainder = w_obj.registered_voters - (base_reg * pu_count)
-        ward_pus: list[PollingUnit] = []
-        for pi in range(1, pu_count + 1):
-            pu_reg = base_reg + (remainder if pi == pu_count else 0)
-            pu_code = f"PU {pi:03d}"
-            pu_obj = PollingUnit(
-                ward_id=w_obj.id or 0,
-                state_slug=w_obj.state_slug,
-                lga_slug=w_obj.lga_slug,
-                ward_slug=w_obj.slug,
-                code=pu_code,
-                name=f"{w_obj.name} - {pu_code}",
-                registered_voters=pu_reg,
-            )
-            pus.append(pu_obj)
-            ward_pus.append(pu_obj)
-        pus_by_ward_id[w_obj.id or 0] = ward_pus
-        state_units_totals[w_obj.state_slug] += pu_count
+    state_names_by_slug: dict[str, str] = {s.slug: s.name for s in states}
+    total_wards_count = 0
+    total_pus_count = 0
+    conflict_pu_candidates: dict[tuple[str, str], tuple[str, str]] = {}
 
-    for s in states:
-        s.units_expected = state_units_totals[s.slug]
-        session.add(s)
+    for st_obj in states:
+        st_slug = st_obj.slug
+        st_wards: list[Ward] = []
+        st_lga_ward_entries: list[tuple[LGA, list[dict]]] = []
 
-    session.add_all(pus)
-    session.flush()
+        for lga_obj in lgas_by_state_slug[st_slug]:
+            real_wards = inec_wards.get(st_slug, {}).get(lga_obj.slug, [])
+            pu_dir_by_ward = _load_lga_pus_by_ward(resolved_pus_dir, st_slug, lga_obj.slug)
+
+            if real_wards:
+                ward_specs = [
+                    {
+                        "slug": w["slug"],
+                        "name": w["name"],
+                        "inec_code": w["code"],
+                        "weight": max(1, int(w.get("pu_count", 1))) * rng.uniform(0.85, 1.15),
+                        "dir_pus": pu_dir_by_ward.get(str(w["code"]).split("/")[-1], []),
+                    }
+                    for w in real_wards
+                ]
+            else:
+                w_count = lga_obj.wards_count
+                ward_specs = [
+                    {
+                        "slug": f"ward-{wi:02d}",
+                        "name": f"Ward {wi:02d}",
+                        "inec_code": None,
+                        "weight": rng.uniform(0.75, 1.25),
+                        "dir_pus": [],
+                    }
+                    for wi in range(1, w_count + 1)
+                ]
+
+            w_sum = sum(float(ws["weight"]) for ws in ward_specs) or 1.0
+            lga_units = 0
+            w_entries: list[dict] = []
+            for ws in ward_specs:
+                w_reg = int(round(lga_obj.registered_voters * (float(ws["weight"]) / w_sum)))
+                dir_pus: list[tuple[str, str]] = ws["dir_pus"]
+                target_pu_count = rng.randint(*pus_per_ward_bounds)
+                if dir_pus:
+                    selected_dir_pus = dir_pus[: min(len(dir_pus), target_pu_count)]
+                    pu_count = len(selected_dir_pus)
+                else:
+                    selected_dir_pus = []
+                    pu_count = target_pu_count
+
+                ward_obj = Ward(
+                    lga_id=lga_obj.id or 0,
+                    state_slug=st_slug,
+                    lga_slug=lga_obj.slug,
+                    slug=str(ws["slug"]),
+                    name=str(ws["name"]),
+                    inec_code=ws["inec_code"],
+                    registered_voters=w_reg,
+                    units_expected=pu_count,
+                )
+                st_wards.append(ward_obj)
+                lga_units += pu_count
+                w_entries.append(
+                    {
+                        "ward_obj": ward_obj,
+                        "pu_count": pu_count,
+                        "selected_dir_pus": selected_dir_pus,
+                    }
+                )
+            lga_obj.units_expected = lga_units
+            lga_obj.wards_count = len(ward_specs)
+            session.add(lga_obj)
+            st_lga_ward_entries.append((lga_obj, w_entries))
+
+        session.add_all(st_wards)
+        session.flush()
+        total_wards_count += len(st_wards)
+
+        st_pus: list[PollingUnit] = []
+        lga_plan_list: list[LgaTuple] = []
+
+        for lga_obj, w_entries in st_lga_ward_entries:
+            ward_plan_list: list[WardTuple] = []
+            for entry in w_entries:
+                w_obj: Ward = entry["ward_obj"]
+                pu_count: int = entry["pu_count"]
+                selected_dir_pus: list[tuple[str, str]] = entry["selected_dir_pus"]
+                base_reg = max(120, w_obj.registered_voters // max(1, pu_count))
+                remainder = w_obj.registered_voters - (base_reg * pu_count)
+                pu_tuples: list[PuTuple] = []
+
+                for pi in range(pu_count):
+                    pu_reg = base_reg + (remainder if pi == pu_count - 1 else 0)
+                    if selected_dir_pus:
+                        pu_code, pu_name = selected_dir_pus[pi]
+                    else:
+                        fallback_pfx = f"{st_slug[:2].upper()}/{lga_obj.slug[:2].upper()}"
+                        prefix = w_obj.inec_code or fallback_pfx
+                        pu_code = f"{prefix}/{pi + 1:03d}"
+                        pu_name = f"{w_obj.name} - PU {pi + 1:03d}"
+
+                    st_pus.append(
+                        PollingUnit(
+                            ward_id=w_obj.id or 0,
+                            state_slug=st_slug,
+                            lga_slug=lga_obj.slug,
+                            ward_slug=w_obj.slug,
+                            code=pu_code,
+                            inec_code=pu_code,
+                            name=pu_name,
+                            registered_voters=pu_reg,
+                        )
+                    )
+                    pu_tuples.append((pu_code, pu_name, pu_reg))
+
+                if (st_slug, lga_obj.slug) not in conflict_pu_candidates and pu_tuples:
+                    pick_idx = 1 if len(pu_tuples) > 1 and st_slug == "lagos" else 0
+                    conflict_pu_candidates[(st_slug, lga_obj.slug)] = (
+                        w_obj.slug,
+                        pu_tuples[pick_idx][0],
+                    )
+
+                ward_plan_list.append((w_obj.slug, w_obj.name, pu_tuples))
+                state_units_totals[st_slug] += pu_count
+
+            lga_plan_list.append((lga_obj.slug, lga_obj.name, ward_plan_list))
+
+        session.add_all(st_pus)
+        total_pus_count += len(st_pus)
+        st_obj.units_expected = state_units_totals[st_slug]
+        session.add(st_obj)
+        session.commit()
+
+        state_unit_plan[st_slug] = lga_plan_list
+        st_wards.clear()
+        st_pus.clear()
+
+    state_reg_totals: dict[str, int] = {
+        s.slug: s.registered_voters for s in session.exec(select(State)).all()
+    }
+    gc.collect()
 
     # 2. Elections & Races
     election_2027 = Election(
@@ -367,7 +494,7 @@ def seed_database(
     session.add_all([election_2027, election_2023])
     session.flush()
 
-    total_expected_units = sum(s.units_expected for s in states)
+    total_expected_units = sum(state_units_totals.values())
     pres_2027 = Race(
         election_id=election_2027.id or 0,
         slug="presidential",
@@ -590,25 +717,36 @@ def seed_database(
     session.flush()
 
     pres_cand_ids = [str(c.id) for c in pres_candidates]
+    pres_2027_id = pres_2027.id or 0
+    pres_2023_id = pres_2023.id or 0
+    pres_cand_tuples = [(c.id or 0, str(c.id)) for c in pres_candidates]
+    sub_races_meta: list[tuple[int, str, str, list[int]]] = [
+        (
+            gov_races[g].id or 0,
+            gov_races[g].slug,
+            g,
+            [c.id or 0 for c in gov_candidates_map[g]],
+        )
+        for g in gov_states
+        if g in gov_races
+    ]
+    if "fct" in state_units_totals:
+        sub_races_meta.append(
+            (senate_fct.id or 0, senate_fct.slug, "fct", [c.id or 0 for c in senate_cands])
+        )
 
-    # 4. Generate ResultRows bottom-up (PU -> Ward -> LGA -> State -> National)
-    result_rows: list[ResultRow] = []
-    sample_datapoints: list[DataPoint] = []
+    session.commit()
+
+    # 4. Generate ResultRows bottom-up (PU -> Ward -> LGA -> State -> National) per state
     state_unit_votes_list: list[UnitVotes] = []
-
-    lgas_by_state: dict[str, list[LGA]] = {s.slug: [] for s in states}
-    for lga_obj in lgas:
-        lgas_by_state[lga_obj.state_slug].append(lga_obj)
-
-    wards_by_lga_id: dict[int, list[Ward]] = {}
-    for w_obj in wards:
-        wards_by_lga_id.setdefault(w_obj.lga_id, []).append(w_obj)
-
     total_pres_reported = 0
+    total_result_rows = 0
+    total_datapoints = 0
 
-    for st_obj in states:
+    for st_slug, lga_plan_list in state_unit_plan.items():
+        st_name = state_names_by_slug[st_slug]
         _, rep_frac, party_shares = STATE_POP_WEIGHTS.get(
-            st_obj.slug,
+            st_slug,
             (2000, 0.5, (0.35, 0.30, 0.25, 0.07, 0.03)),
         )
         is_verified_state = rep_frac >= 0.85
@@ -625,21 +763,23 @@ def seed_database(
             else "https://example-partner.org/api/v1/results.json"
         )
 
-        state_lgas = lgas_by_state[st_obj.slug]
-        lga_rep_fractions = _plan_lga_rep_fractions(rng, rep_frac, len(state_lgas))
+        st_result_rows: list[ResultRow] = []
+        st_datapoints: list[DataPoint] = []
+        lga_rep_fractions = _plan_lga_rep_fractions(rng, rep_frac, len(lga_plan_list))
         lga_unit_votes: list[UnitVotes] = []
-        for lga_idx, lga_obj in enumerate(state_lgas):
+
+        for lga_idx, (lga_slug, lga_name, ward_plan_list) in enumerate(lga_plan_list):
             lga_rep_frac = lga_rep_fractions[lga_idx]
             lga_shares = _generate_lga_shares(rng, party_shares)
             ward_unit_votes: list[UnitVotes] = []
-            for w_obj in wards_by_lga_id.get(lga_obj.id or 0, []):
+
+            for w_idx, (w_slug, w_name, pu_tuples) in enumerate(ward_plan_list):
                 ward_rep_frac, ward_shares = _generate_ward_profile(
                     rng, lga_shares, lga_rep_frac
                 )
                 pu_unit_votes: list[UnitVotes] = []
-                w_pus = pus_by_ward_id.get(w_obj.id or 0, [])
-                for pu_idx, pu_obj in enumerate(w_pus):
-                    # Decide if this PU has reported
+
+                for pu_idx, (pu_code, pu_name, pu_reg) in enumerate(pu_tuples):
                     reported = 1 if (ward_rep_frac > 0 and rng.random() <= ward_rep_frac) else 0
                     votes_dict: dict[str, int] = {cid: 0 for cid in pres_cand_ids}
                     valid_v = 0
@@ -649,12 +789,11 @@ def seed_database(
 
                     if reported:
                         turnout_frac = rng.uniform(0.24, 0.42)
-                        total_cast = max(20, int(round(pu_obj.registered_voters * turnout_frac)))
+                        total_cast = max(20, int(round(pu_reg * turnout_frac)))
                         rejected_v = max(1, int(round(total_cast * rng.uniform(0.015, 0.04))))
                         valid_v = max(15, total_cast - rejected_v)
                         accredited_v = total_cast + rng.randint(2, 15)
 
-                        # Jitter shares slightly per PU around the ward profile
                         jittered = [max(0.01, sh * rng.uniform(0.82, 1.18)) for sh in ward_shares]
                         j_sum = sum(jittered)
                         allocated = 0
@@ -668,9 +807,9 @@ def seed_database(
                         pu_status = state_status
 
                     pu_uv = UnitVotes(
-                        unit_key=pu_obj.code,
-                        unit_name=pu_obj.name,
-                        registered_voters=pu_obj.registered_voters,
+                        unit_key=pu_code,
+                        unit_name=pu_name,
+                        registered_voters=pu_reg,
                         accredited_voters=accredited_v,
                         valid_votes=valid_v,
                         rejected_votes=rejected_v,
@@ -679,16 +818,16 @@ def seed_database(
                         votes=votes_dict,
                     )
                     pu_unit_votes.append(pu_uv)
-                    result_rows.append(
+                    st_result_rows.append(
                         ResultRow(
-                            race_id=pres_2027.id or 0,
+                            race_id=pres_2027_id,
                             level="pu",
-                            state_slug=st_obj.slug,
-                            lga_slug=lga_obj.slug,
-                            ward_slug=w_obj.slug,
-                            pu_code=pu_obj.code,
-                            unit_name=pu_obj.name,
-                            registered_voters=pu_obj.registered_voters,
+                            state_slug=st_slug,
+                            lga_slug=lga_slug,
+                            ward_slug=w_slug,
+                            pu_code=pu_code,
+                            unit_name=pu_name,
+                            registered_voters=pu_reg,
                             accredited_voters=accredited_v,
                             valid_votes=valid_v,
                             rejected_votes=rejected_v,
@@ -705,21 +844,20 @@ def seed_database(
                     )
 
                     # Seed sample DataPoints on first PU of first ward in each LGA for review queue
-                    if reported and w_obj.slug == "demo-ward-01" and pu_idx == 0:
-                        for c in pres_candidates:
-                            cid_str = str(c.id)
+                    if reported and w_idx == 0 and pu_idx == 0:
+                        for c_id, cid_str in pres_cand_tuples:
                             dp_status = "verified" if is_verified_state else "unofficial"
-                            sample_datapoints.append(
+                            st_datapoints.append(
                                 DataPoint(
-                                    race_id=pres_2027.id or 0,
+                                    race_id=pres_2027_id,
                                     level="pu",
-                                    state_slug=st_obj.slug,
-                                    lga_slug=lga_obj.slug,
-                                    ward_slug=w_obj.slug,
-                                    pu_code=pu_obj.code,
-                                    candidate_id=c.id or 0,
+                                    state_slug=st_slug,
+                                    lga_slug=lga_slug,
+                                    ward_slug=w_slug,
+                                    pu_code=pu_code,
+                                    candidate_id=c_id,
                                     votes=votes_dict[cid_str],
-                                    registered_voters=pu_obj.registered_voters,
+                                    registered_voters=pu_reg,
                                     accredited_voters=accredited_v,
                                     valid_votes=valid_v,
                                     rejected_votes=rejected_v,
@@ -733,23 +871,23 @@ def seed_database(
                                     verified_by="seed-inec-check" if is_verified_state else None,
                                     verified_at=now if is_verified_state else None,
                                     conflict_key=(
-                                        f"{pres_2027.id}:pu:{st_obj.slug}:{lga_obj.slug}:"
-                                        f"{w_obj.slug}:{pu_obj.code}:{c.id}"
+                                        f"{pres_2027_id}:pu:{st_slug}:{lga_slug}:"
+                                        f"{w_slug}:{pu_code}:{c_id}"
                                     ),
                                 )
                             )
 
-                ward_agg = aggregate_units(pu_unit_votes, unit_key=w_obj.slug, unit_name=w_obj.name)
+                ward_agg = aggregate_units(pu_unit_votes, unit_key=w_slug, unit_name=w_name)
                 ward_unit_votes.append(ward_agg)
                 w_status = "no_results" if ward_agg.units_reported == 0 else state_status
-                result_rows.append(
+                st_result_rows.append(
                     ResultRow(
-                        race_id=pres_2027.id or 0,
+                        race_id=pres_2027_id,
                         level="ward",
-                        state_slug=st_obj.slug,
-                        lga_slug=lga_obj.slug,
-                        ward_slug=w_obj.slug,
-                        unit_name=w_obj.name,
+                        state_slug=st_slug,
+                        lga_slug=lga_slug,
+                        ward_slug=w_slug,
+                        unit_name=w_name,
                         registered_voters=ward_agg.registered_voters,
                         accredited_voters=ward_agg.accredited_voters,
                         valid_votes=ward_agg.valid_votes,
@@ -766,18 +904,16 @@ def seed_database(
                     )
                 )
 
-            lga_agg = aggregate_units(
-                ward_unit_votes, unit_key=lga_obj.slug, unit_name=lga_obj.name
-            )
+            lga_agg = aggregate_units(ward_unit_votes, unit_key=lga_slug, unit_name=lga_name)
             lga_unit_votes.append(lga_agg)
             lga_status = "no_results" if lga_agg.units_reported == 0 else state_status
-            result_rows.append(
+            st_result_rows.append(
                 ResultRow(
-                    race_id=pres_2027.id or 0,
+                    race_id=pres_2027_id,
                     level="lga",
-                    state_slug=st_obj.slug,
-                    lga_slug=lga_obj.slug,
-                    unit_name=lga_obj.name,
+                    state_slug=st_slug,
+                    lga_slug=lga_slug,
+                    unit_name=lga_name,
                     registered_voters=lga_agg.registered_voters,
                     accredited_voters=lga_agg.accredited_voters,
                     valid_votes=lga_agg.valid_votes,
@@ -794,15 +930,15 @@ def seed_database(
                 )
             )
 
-        st_agg = aggregate_units(lga_unit_votes, unit_key=st_obj.slug, unit_name=st_obj.name)
+        st_agg = aggregate_units(lga_unit_votes, unit_key=st_slug, unit_name=st_name)
         state_unit_votes_list.append(st_agg)
         total_pres_reported += st_agg.units_reported
-        result_rows.append(
+        st_result_rows.append(
             ResultRow(
-                race_id=pres_2027.id or 0,
+                race_id=pres_2027_id,
                 level="state",
-                state_slug=st_obj.slug,
-                unit_name=st_obj.name,
+                state_slug=st_slug,
+                unit_name=st_name,
                 registered_voters=st_agg.registered_voters,
                 accredited_voters=st_agg.accredited_voters,
                 valid_votes=st_agg.valid_votes,
@@ -819,63 +955,76 @@ def seed_database(
             )
         )
 
+        total_result_rows += len(st_result_rows)
+        total_datapoints += len(st_datapoints)
+        session.add_all(st_result_rows)
+        session.add_all(st_datapoints)
+        session.commit()
+        st_result_rows.clear()
+        st_datapoints.clear()
+
     nat_agg = aggregate_units(state_unit_votes_list, unit_key="national", unit_name="Nigeria")
-    result_rows.append(
-        ResultRow(
-            race_id=pres_2027.id or 0,
-            level="national",
-            unit_name="Nigeria",
-            registered_voters=nat_agg.registered_voters,
-            accredited_voters=nat_agg.accredited_voters,
-            valid_votes=nat_agg.valid_votes,
-            rejected_votes=nat_agg.rejected_votes,
-            units_reported=nat_agg.units_reported,
-            units_expected=nat_agg.units_expected,
-            votes_json=nat_agg.votes,
-            status="unofficial",
-            source_id="multi-source",
-            source_name="Mixed Official & Unofficial Sources",
-            confidence=0.9,
-            updated_at=now,
-        )
+    nat_row = ResultRow(
+        race_id=pres_2027_id,
+        level="national",
+        unit_name="Nigeria",
+        registered_voters=nat_agg.registered_voters,
+        accredited_voters=nat_agg.accredited_voters,
+        valid_votes=nat_agg.valid_votes,
+        rejected_votes=nat_agg.rejected_votes,
+        units_reported=nat_agg.units_reported,
+        units_expected=nat_agg.units_expected,
+        votes_json=nat_agg.votes,
+        status="unofficial",
+        source_id="multi-source",
+        source_name="Mixed Official & Unofficial Sources",
+        confidence=0.9,
+        updated_at=now,
     )
-    pres_2027.units_reported = total_pres_reported
-    session.add(pres_2027)
+    session.add(nat_row)
+    total_result_rows += 1
+    pres_race_obj = session.get(Race, pres_2027_id)
+    if pres_race_obj is not None:
+        pres_race_obj.units_reported = total_pres_reported
+        session.add(pres_race_obj)
 
     # 5. Seed 2023 Baseline state & national rows (fast summary level for baseline comparison)
-    baseline_cands = pres_2023_cands
+    baseline_cands = [c.id or 0 for c in pres_2023_cands]
     baseline_state_uvs: list[UnitVotes] = []
-    for st_obj in states:
+    baseline_rows: list[ResultRow] = []
+    for st_slug, st_name in state_names_by_slug.items():
         _, _, shares = STATE_POP_WEIGHTS.get(
-            st_obj.slug,
+            st_slug,
             (2000, 1.0, (0.35, 0.30, 0.25, 0.07, 0.03)),
         )
-        valid_v = int(round(st_obj.registered_voters * 0.27))
+        st_reg = state_reg_totals[st_slug]
+        st_units_exp = state_units_totals[st_slug]
+        valid_v = int(round(st_reg * 0.27))
         rejected_v = int(round(valid_v * 0.03))
         b_votes = {
-            str(baseline_cands[0].id): int(round(valid_v * shares[0])),
-            str(baseline_cands[1].id): int(round(valid_v * shares[1])),
-            str(baseline_cands[2].id): int(round(valid_v * shares[2])),
-            str(baseline_cands[3].id): int(round(valid_v * (shares[3] + shares[4]))),
+            str(baseline_cands[0]): int(round(valid_v * shares[0])),
+            str(baseline_cands[1]): int(round(valid_v * shares[1])),
+            str(baseline_cands[2]): int(round(valid_v * shares[2])),
+            str(baseline_cands[3]): int(round(valid_v * (shares[3] + shares[4]))),
         }
         uv = UnitVotes(
-            unit_key=st_obj.slug,
-            unit_name=st_obj.name,
-            registered_voters=st_obj.registered_voters,
+            unit_key=st_slug,
+            unit_name=st_name,
+            registered_voters=st_reg,
             accredited_voters=valid_v + rejected_v,
             valid_votes=sum(b_votes.values()),
             rejected_votes=rejected_v,
-            units_reported=st_obj.units_expected,
-            units_expected=st_obj.units_expected,
+            units_reported=st_units_exp,
+            units_expected=st_units_exp,
             votes=b_votes,
         )
         baseline_state_uvs.append(uv)
-        result_rows.append(
+        baseline_rows.append(
             ResultRow(
-                race_id=pres_2023.id or 0,
+                race_id=pres_2023_id,
                 level="state",
-                state_slug=st_obj.slug,
-                unit_name=st_obj.name,
+                state_slug=st_slug,
+                unit_name=st_name,
                 registered_voters=uv.registered_voters,
                 accredited_voters=uv.accredited_voters,
                 valid_votes=uv.valid_votes,
@@ -892,9 +1041,9 @@ def seed_database(
             )
         )
     nat_2023 = aggregate_units(baseline_state_uvs, unit_key="national", unit_name="Nigeria")
-    result_rows.append(
+    baseline_rows.append(
         ResultRow(
-            race_id=pres_2023.id or 0,
+            race_id=pres_2023_id,
             level="national",
             unit_name="Nigeria",
             registered_voters=nat_2023.registered_voters,
@@ -912,6 +1061,10 @@ def seed_database(
             updated_at=now,
         )
     )
+    total_result_rows += len(baseline_rows)
+    session.add_all(baseline_rows)
+    session.commit()
+    baseline_rows.clear()
 
     # 6. Seed Governorship demo races (Lagos, Kano, Rivers) and FCT Senate demo race
     sub_race_profiles: dict[str, tuple[float, tuple[float, ...]]] = {
@@ -920,34 +1073,33 @@ def seed_database(
         "rivers-governorship": (0.64, (0.34, 0.31, 0.32, 0.03)),
         "fct-senate": (0.78, (0.44, 0.33, 0.23)),
     }
-    sub_races: list[tuple[Race, str, list[Candidate]]] = [
-        (gov_races[g], g, gov_candidates_map[g]) for g in gov_states
-    ] + [(senate_fct, "fct", senate_cands)]
 
-    for sub_race, st_slug, c_list in sub_races:
-        st_name = admin_units[st_slug]["name"]
+    for sub_race_id, sub_race_slug, st_slug, c_id_list in sub_races_meta:
+        st_name = state_names_by_slug[st_slug]
         sub_rep_frac, sub_base_shares = sub_race_profiles.get(
-            sub_race.slug, (0.72, tuple(1.0 / len(c_list) for _ in c_list))
+            sub_race_slug, (0.72, tuple(1.0 / len(c_id_list) for _ in c_id_list))
         )
-        sub_lgas = lgas_by_state[st_slug]
-        sub_lga_reps = _plan_lga_rep_fractions(rng, sub_rep_frac, len(sub_lgas))
+        lga_plan_list = state_unit_plan[st_slug]
+        sub_lga_reps = _plan_lga_rep_fractions(rng, sub_rep_frac, len(lga_plan_list))
         lga_uvs: list[UnitVotes] = []
-        for lga_idx, lga_obj in enumerate(sub_lgas):
+        sub_rows: list[ResultRow] = []
+
+        for lga_idx, (lga_slug, lga_name, ward_plan_list) in enumerate(lga_plan_list):
             lga_rep = sub_lga_reps[lga_idx]
             lga_sh = _generate_lga_shares(rng, sub_base_shares)
             w_uvs: list[UnitVotes] = []
-            for w_obj in wards_by_lga_id.get(lga_obj.id or 0, []):
+            for w_slug, w_name, pu_tuples in ward_plan_list:
                 ward_rep, ward_sh = _generate_ward_profile(rng, lga_sh, lga_rep)
                 p_uvs: list[UnitVotes] = []
-                for pu_obj in pus_by_ward_id.get(w_obj.id or 0, []):
+                for pu_code, pu_name, pu_reg in pu_tuples:
                     reported = 1 if (ward_rep > 0 and rng.random() <= ward_rep) else 0
-                    v_map = {str(c.id): 0 for c in c_list}
+                    v_map = {str(cid): 0 for cid in c_id_list}
                     valid_v = 0
                     rej_v = 0
                     acc_v = 0
                     if reported:
                         total_c = max(
-                            18, int(round(pu_obj.registered_voters * rng.uniform(0.25, 0.38)))
+                            18, int(round(pu_reg * rng.uniform(0.25, 0.38)))
                         )
                         rej_v = max(1, int(round(total_c * 0.025)))
                         valid_v = total_c - rej_v
@@ -955,18 +1107,18 @@ def seed_database(
                         wts = [max(0.01, sh * rng.uniform(0.80, 1.20)) for sh in ward_sh]
                         w_tot = sum(wts)
                         alloc = 0
-                        for i, c in enumerate(c_list):
-                            if i == len(c_list) - 1:
-                                v_map[str(c.id)] = max(0, valid_v - alloc)
+                        for i, cid in enumerate(c_id_list):
+                            if i == len(c_id_list) - 1:
+                                v_map[str(cid)] = max(0, valid_v - alloc)
                             else:
                                 val = int(round(valid_v * (wts[i] / w_tot)))
                                 alloc += val
-                                v_map[str(c.id)] = val
+                                v_map[str(cid)] = val
                     p_uvs.append(
                         UnitVotes(
-                            unit_key=pu_obj.code,
-                            unit_name=pu_obj.name,
-                            registered_voters=pu_obj.registered_voters,
+                            unit_key=pu_code,
+                            unit_name=pu_name,
+                            registered_voters=pu_reg,
                             accredited_voters=acc_v,
                             valid_votes=valid_v,
                             rejected_votes=rej_v,
@@ -975,16 +1127,16 @@ def seed_database(
                             votes=v_map,
                         )
                     )
-                    result_rows.append(
+                    sub_rows.append(
                         ResultRow(
-                            race_id=sub_race.id or 0,
+                            race_id=sub_race_id,
                             level="pu",
                             state_slug=st_slug,
-                            lga_slug=lga_obj.slug,
-                            ward_slug=w_obj.slug,
-                            pu_code=pu_obj.code,
-                            unit_name=pu_obj.name,
-                            registered_voters=pu_obj.registered_voters,
+                            lga_slug=lga_slug,
+                            ward_slug=w_slug,
+                            pu_code=pu_code,
+                            unit_name=pu_name,
+                            registered_voters=pu_reg,
                             accredited_voters=acc_v,
                             valid_votes=valid_v,
                             rejected_votes=rej_v,
@@ -1001,16 +1153,16 @@ def seed_database(
                             updated_at=now,
                         )
                     )
-                w_agg = aggregate_units(p_uvs, unit_key=w_obj.slug, unit_name=w_obj.name)
+                w_agg = aggregate_units(p_uvs, unit_key=w_slug, unit_name=w_name)
                 w_uvs.append(w_agg)
-                result_rows.append(
+                sub_rows.append(
                     ResultRow(
-                        race_id=sub_race.id or 0,
+                        race_id=sub_race_id,
                         level="ward",
                         state_slug=st_slug,
-                        lga_slug=lga_obj.slug,
-                        ward_slug=w_obj.slug,
-                        unit_name=w_obj.name,
+                        lga_slug=lga_slug,
+                        ward_slug=w_slug,
+                        unit_name=w_name,
                         registered_voters=w_agg.registered_voters,
                         accredited_voters=w_agg.accredited_voters,
                         valid_votes=w_agg.valid_votes,
@@ -1027,15 +1179,15 @@ def seed_database(
                         updated_at=now,
                     )
                 )
-            l_agg = aggregate_units(w_uvs, unit_key=lga_obj.slug, unit_name=lga_obj.name)
+            l_agg = aggregate_units(w_uvs, unit_key=lga_slug, unit_name=lga_name)
             lga_uvs.append(l_agg)
-            result_rows.append(
+            sub_rows.append(
                 ResultRow(
-                    race_id=sub_race.id or 0,
+                    race_id=sub_race_id,
                     level="lga",
                     state_slug=st_slug,
-                    lga_slug=lga_obj.slug,
-                    unit_name=lga_obj.name,
+                    lga_slug=lga_slug,
+                    unit_name=lga_name,
                     registered_voters=l_agg.registered_voters,
                     accredited_voters=l_agg.accredited_voters,
                     valid_votes=l_agg.valid_votes,
@@ -1052,9 +1204,9 @@ def seed_database(
             )
         s_agg = aggregate_units(lga_uvs, unit_key=st_slug, unit_name=st_name)
         for lvl, u_slug in (("state", st_slug), ("national", None)):
-            result_rows.append(
+            sub_rows.append(
                 ResultRow(
-                    race_id=sub_race.id or 0,
+                    race_id=sub_race_id,
                     level=lvl,
                     state_slug=u_slug,
                     unit_name=st_name,
@@ -1072,26 +1224,37 @@ def seed_database(
                     updated_at=now,
                 )
             )
-        sub_race.units_reported = s_agg.units_reported
-        session.add(sub_race)
+        sub_race_obj = session.get(Race, sub_race_id)
+        if sub_race_obj is not None:
+            sub_race_obj.units_reported = s_agg.units_reported
+            session.add(sub_race_obj)
+        total_result_rows += len(sub_rows)
+        session.add_all(sub_rows)
+        session.commit()
+        sub_rows.clear()
 
     # 7. Add explicit demo conflict pairs for /admin/review queue
-    conflict_targets = [
-        ("lagos", "ikeja", "demo-ward-01", "PU 002", pres_candidates[0], 145, 198),
-        ("rivers", "port-harcourt", "demo-ward-01", "PU 001", pres_candidates[2], 148, 92),
-        ("kano", "kano-municipal", "demo-ward-01", "PU 001", pres_candidates[3], 215, 160),
+    conflict_datapoints: list[DataPoint] = []
+    conflict_specs = [
+        ("lagos", "ikeja", pres_cand_tuples[0][0], 145, 198),
+        ("rivers", "port-harcourt", pres_cand_tuples[2][0], 148, 92),
+        ("kano", "kano-municipal", pres_cand_tuples[3][0], 215, 160),
     ]
-    for st_slug, lga_slug, w_slug, pu_code, cand, val_a, val_b in conflict_targets:
-        ckey = f"{pres_2027.id}:pu:{st_slug}:{lga_slug}:{w_slug}:{pu_code}:{cand.id}"
-        sample_datapoints.append(
+    for st_slug, lga_slug, cand_id, val_a, val_b in conflict_specs:
+        target = conflict_pu_candidates.get((st_slug, lga_slug))
+        if not target:
+            continue
+        w_slug, pu_code = target
+        ckey = f"{pres_2027_id}:pu:{st_slug}:{lga_slug}:{w_slug}:{pu_code}:{cand_id}"
+        conflict_datapoints.append(
             DataPoint(
-                race_id=pres_2027.id or 0,
+                race_id=pres_2027_id,
                 level="pu",
                 state_slug=st_slug,
                 lga_slug=lga_slug,
                 ward_slug=w_slug,
                 pu_code=pu_code,
-                candidate_id=cand.id or 0,
+                candidate_id=cand_id,
                 votes=val_a,
                 source_id="partner-json-feed",
                 source_kind="partner",
@@ -1104,15 +1267,15 @@ def seed_database(
                 notes="Demo conflict between partner feed and media liveblog",
             )
         )
-        sample_datapoints.append(
+        conflict_datapoints.append(
             DataPoint(
-                race_id=pres_2027.id or 0,
+                race_id=pres_2027_id,
                 level="pu",
                 state_slug=st_slug,
                 lga_slug=lga_slug,
                 ward_slug=w_slug,
                 pu_code=pu_code,
-                candidate_id=cand.id or 0,
+                candidate_id=cand_id,
                 votes=val_b,
                 source_id="media-liveblog",
                 source_kind="media",
@@ -1126,16 +1289,16 @@ def seed_database(
             )
         )
 
-    session.add_all(result_rows)
-    session.add_all(sample_datapoints)
+    total_datapoints += len(conflict_datapoints)
+    session.add_all(conflict_datapoints)
     session.add(
         AuditLog(
             action="seed",
             actor="seed-cli",
             actor_role="system",
             details=(
-                f"Seeded {len(states)} states, {len(lgas)} LGAs, {len(wards)} wards, "
-                f"{len(pus)} polling units, {len(result_rows)} result rows"
+                f"Seeded {len(states)} states, {len(lgas)} LGAs, {total_wards_count} wards, "
+                f"{total_pus_count} polling units, {total_result_rows} result rows"
             ),
             created_at=now,
         )
@@ -1161,11 +1324,11 @@ def seed_database(
     return {
         "states": len(states),
         "lgas": len(lgas),
-        "wards": len(wards),
-        "polling_units": len(pus),
-        "result_rows": len(result_rows),
-        "datapoints": len(sample_datapoints),
-        "registered_voters": sum(s.registered_voters for s in states),
+        "wards": total_wards_count,
+        "polling_units": total_pus_count,
+        "result_rows": total_result_rows,
+        "datapoints": total_datapoints,
+        "registered_voters": sum(state_reg_totals.values()),
         "elapsed_seconds": elapsed,
     }
 

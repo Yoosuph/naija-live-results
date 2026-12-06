@@ -516,6 +516,7 @@ def _serialize_unit_row(
     declared_by_inec: bool = False,
     iso: str | None = None,
     slug: str | None = None,
+    inec_code: str | None = None,
 ) -> dict[str, Any]:
     votes = {str(k): int(v) for k, v in (row.votes_json or {}).items()}
     reporting_pct = compute_reporting_pct(row.units_reported, row.units_expected)
@@ -538,6 +539,7 @@ def _serialize_unit_row(
         "slug": slug or row.pu_code or row.ward_slug or row.lga_slug or row.state_slug,
         "name": row.unit_name,
         "iso": iso,
+        "inec_code": inec_code or row.pu_code,
         "state_slug": row.state_slug,
         "lga_slug": row.lga_slug,
         "ward_slug": row.ward_slug,
@@ -584,6 +586,7 @@ def _collect_sources(
     race_id: int,
     state_slug: str | None = None,
     lga_slug: str | None = None,
+    ward_slug: str | None = None,
 ) -> list[dict[str, Any]]:
     stmt = select(DataPoint).where(
         DataPoint.race_id == race_id,
@@ -593,6 +596,8 @@ def _collect_sources(
         stmt = stmt.where(DataPoint.state_slug == state_slug)
     if lga_slug:
         stmt = stmt.where(DataPoint.lga_slug == lga_slug)
+    if ward_slug:
+        stmt = stmt.where(DataPoint.ward_slug == ward_slug)
     dps = session.exec(stmt).all()
     by_source: dict[str, dict[str, Any]] = {}
     for dp in dps:
@@ -634,6 +639,7 @@ def build_results_payload(
     level: str = "national",
     state_slug: str | None = None,
     lga_slug: str | None = None,
+    ward_slug: str | None = None,
     limit: int = 100,
     offset: int = 0,
 ) -> dict[str, Any]:
@@ -664,6 +670,16 @@ def build_results_payload(
                 ResultRow.level == "lga",
                 ResultRow.state_slug == state_slug,
                 ResultRow.lga_slug == lga_slug,
+            )
+        ).first()
+    elif level == "ward":
+        summary_row = session.exec(
+            select(ResultRow).where(
+                ResultRow.race_id == race.id,
+                ResultRow.level == "ward",
+                ResultRow.state_slug == state_slug,
+                ResultRow.lga_slug == lga_slug,
+                ResultRow.ward_slug == ward_slug,
             )
         ).first()
     else:
@@ -712,6 +728,7 @@ def build_results_payload(
     presidential_rule_payload: dict[str, Any] | None = None
     state_meta: dict[str, str] | None = None
     lga_meta: dict[str, str] | None = None
+    ward_meta: dict[str, str | None] | None = None
 
     if level == "national":
         states_map = {s.slug: s for s in session.exec(select(State)).all()}
@@ -798,6 +815,12 @@ def build_results_payload(
             state_meta = {"slug": st_obj.slug, "name": st_obj.name, "iso": st_obj.iso}
         if lga_obj:
             lga_meta = {"slug": lga_obj.slug, "name": lga_obj.name}
+        wards_by_slug = {
+            w.slug: w
+            for w in session.exec(
+                select(Ward).where(Ward.state_slug == state_slug, Ward.lga_slug == lga_slug)
+            ).all()
+        }
         ward_rows = list(
             session.exec(
                 select(ResultRow).where(
@@ -827,17 +850,70 @@ def build_results_payload(
                         cand_by_id,
                         declared_by_inec=race.declared_by_inec,
                         slug=pu_row.pu_code,
+                        inec_code=pu_row.pu_code,
                     )
                 )
         for w_row in sorted(ward_rows, key=lambda r: r.ward_slug or ""):
+            w_obj = wards_by_slug.get(w_row.ward_slug or "")
             w_dict = _serialize_unit_row(
                 w_row,
                 cand_by_id,
                 declared_by_inec=race.declared_by_inec,
                 slug=w_row.ward_slug,
+                inec_code=w_obj.inec_code if w_obj else None,
             )
             w_dict["polling_units"] = pus_by_ward.get(w_row.ward_slug or "", [])
             units_payload.append(w_dict)
+
+    elif level == "ward" and state_slug and lga_slug and ward_slug:
+        st_obj = session.get(State, state_slug)
+        lga_obj = session.exec(
+            select(LGA).where(LGA.state_slug == state_slug, LGA.slug == lga_slug)
+        ).first()
+        w_obj = session.exec(
+            select(Ward).where(
+                Ward.state_slug == state_slug,
+                Ward.lga_slug == lga_slug,
+                Ward.slug == ward_slug,
+            )
+        ).first()
+        if st_obj:
+            state_meta = {"slug": st_obj.slug, "name": st_obj.name, "iso": st_obj.iso}
+        if lga_obj:
+            lga_meta = {"slug": lga_obj.slug, "name": lga_obj.name}
+        if w_obj:
+            ward_meta = {
+                "slug": w_obj.slug,
+                "name": w_obj.name,
+                "inec_code": w_obj.inec_code,
+            }
+        elif summary_row:
+            ward_meta = {
+                "slug": ward_slug,
+                "name": summary_row.unit_name,
+                "inec_code": None,
+            }
+        pu_rows = list(
+            session.exec(
+                select(ResultRow).where(
+                    ResultRow.race_id == race.id,
+                    ResultRow.level == "pu",
+                    ResultRow.state_slug == state_slug,
+                    ResultRow.lga_slug == lga_slug,
+                    ResultRow.ward_slug == ward_slug,
+                )
+            ).all()
+        )
+        for pu_row in sorted(pu_rows, key=lambda r: r.pu_code or ""):
+            units_payload.append(
+                _serialize_unit_row(
+                    pu_row,
+                    cand_by_id,
+                    declared_by_inec=race.declared_by_inec,
+                    slug=pu_row.pu_code,
+                    inec_code=pu_row.pu_code,
+                )
+            )
 
     summary_payload = (
         _serialize_unit_row(summary_row, cand_by_id, declared_by_inec=race.declared_by_inec)
@@ -887,6 +963,7 @@ def build_results_payload(
         "level": level,
         "state": state_meta,
         "lga": lga_meta,
+        "ward": ward_meta,
         "summary": summary_payload,
         "candidates": candidate_cards,
         "units": paged_units,
@@ -898,7 +975,11 @@ def build_results_payload(
         },
         "presidential_rule": presidential_rule_payload,
         "sources": _collect_sources(
-            session, race.id or 0, state_slug=state_slug, lga_slug=lga_slug
+            session,
+            race.id or 0,
+            state_slug=state_slug,
+            lga_slug=lga_slug,
+            ward_slug=ward_slug,
         ),
     }
 

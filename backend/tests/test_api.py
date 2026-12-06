@@ -68,7 +68,37 @@ def test_elections_races_and_results_levels(client: TestClient) -> None:
     lga = r_lga.json()
     assert lga["lga"]["slug"] == "ikeja"
     assert len(lga["units"]) == 1
+    assert lga["units"][0]["inec_code"] == "24/11/01"
     assert len(lga["units"][0]["polling_units"]) == 2
+    assert lga["units"][0]["polling_units"][0]["pu_code"] == "PU 001"
+
+    # Ward level
+    r_ward = client.get(
+        f"/api/results?race={race_id}&level=ward&state=lagos&lga=ikeja&ward=demo-ward-01"
+    )
+    assert r_ward.status_code == 200
+    ward_payload = r_ward.json()
+    assert ward_payload["level"] == "ward"
+    assert ward_payload["ward"]["slug"] == "demo-ward-01"
+    assert ward_payload["ward"]["inec_code"] == "24/11/01"
+    assert len(ward_payload["units"]) == 2
+    assert ward_payload["units"][0]["pu_code"] == "PU 001"
+
+    # Polling units paginated endpoint returns codes and accepts long ward slugs (>64 chars)
+    r_pu = client.get(
+        f"/api/results/polling-units?race={race_id}&state=lagos&lga=ikeja&ward=demo-ward-01"
+    )
+    assert r_pu.status_code == 200
+    pu_items = r_pu.json()["items"]
+    assert len(pu_items) == 2
+    assert {item["pu_code"] for item in pu_items} == {"PU 001", "PU 002"}
+
+    long_ward_slug = "somorika-ogbe-sasaro-onumu-eshawa-ogugu-igboshi-afe-igboshi-ele-aiyegunle"
+    r_pu_long = client.get(
+        f"/api/results/polling-units?race={race_id}&state=edo&lga=akoko-edo&ward={long_ward_slug}"
+    )
+    assert r_pu_long.status_code == 200
+    assert r_pu_long.json()["items"] == []
 
     # Missing state param returns 400
     r_bad = client.get(f"/api/results?race={race_id}&level=state")

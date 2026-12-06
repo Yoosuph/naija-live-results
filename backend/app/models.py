@@ -71,6 +71,7 @@ class Ward(SQLModel, table=True):
     lga_slug: str = Field(index=True)
     slug: str = Field(index=True)
     name: str
+    inec_code: str | None = Field(default=None, index=True)
     registered_voters: int = Field(default=0)
     units_expected: int = Field(default=0)
 
@@ -84,6 +85,7 @@ class PollingUnit(SQLModel, table=True):
     lga_slug: str = Field(index=True)
     ward_slug: str = Field(index=True)
     code: str = Field(index=True)
+    inec_code: str | None = Field(default=None, index=True)
     name: str
     registered_voters: int = Field(default=0)
 

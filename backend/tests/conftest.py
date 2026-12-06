@@ -183,6 +183,7 @@ def _seed_minimal_test_data(session: Session) -> None:
         lga_slug="ikeja",
         slug="demo-ward-01",
         name="Demo Ward 01",
+        inec_code="24/11/01",
         registered_voters=7000,
         units_expected=2,
     )
@@ -192,6 +193,7 @@ def _seed_minimal_test_data(session: Session) -> None:
         lga_slug="abuja-municipal",
         slug="demo-ward-01",
         name="Demo Ward 01",
+        inec_code="37/06/01",
         registered_voters=3000,
         units_expected=1,
     )
@@ -204,6 +206,7 @@ def _seed_minimal_test_data(session: Session) -> None:
         lga_slug="ikeja",
         ward_slug="demo-ward-01",
         code="PU 001",
+        inec_code="24/11/01/001",
         name="Demo Ward 01 - PU 001",
         registered_voters=3500,
     )
@@ -213,6 +216,7 @@ def _seed_minimal_test_data(session: Session) -> None:
         lga_slug="ikeja",
         ward_slug="demo-ward-01",
         code="PU 002",
+        inec_code="24/11/01/002",
         name="Demo Ward 01 - PU 002",
         registered_voters=3500,
     )
@@ -222,6 +226,7 @@ def _seed_minimal_test_data(session: Session) -> None:
         lga_slug="abuja-municipal",
         ward_slug="demo-ward-01",
         code="PU 001",
+        inec_code="37/06/01/001",
         name="Demo Ward 01 - PU 001",
         registered_voters=3000,
     )

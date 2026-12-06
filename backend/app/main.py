@@ -421,23 +421,28 @@ def list_races(
 def get_results(
     request: Request,
     race: str | None = Query(default=None, max_length=64),
-    level: str = Query(default="national", pattern="^(national|state|lga)$"),
+    level: str = Query(default="national", pattern="^(national|state|lga|ward)$"),
     state: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
     lga: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    ward: str | None = Query(default=None, max_length=128, pattern=r"^[a-z0-9-]+$"),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
 ) -> Response:
-    if level in ("state", "lga") and not state:
+    if level in ("state", "lga", "ward") and not state:
         raise HTTPException(status_code=400, detail="state query parameter is required")
-    if level == "lga" and not lga:
+    if level in ("lga", "ward") and not lga:
         raise HTTPException(status_code=400, detail="lga query parameter is required")
+    if level == "ward" and not ward:
+        raise HTTPException(status_code=400, detail="ward query parameter is required")
 
     race_obj = resolve_race(session, race)
     if race_obj is None:
         raise HTTPException(status_code=404, detail="Race not found")
 
-    cache_key = f"results:{race_obj.id}:{level}:{state or ''}:{lga or ''}:{limit}:{offset}"
+    cache_key = (
+        f"results:{race_obj.id}:{level}:{state or ''}:{lga or ''}:{ward or ''}:{limit}:{offset}"
+    )
     return _public_etag_response(
         request,
         cache_key=cache_key,
@@ -448,6 +453,7 @@ def get_results(
             level=level,
             state_slug=state,
             lga_slug=lga,
+            ward_slug=ward,
             limit=limit,
             offset=offset,
         ),
@@ -460,7 +466,7 @@ def get_polling_units_paginated(
     race: str | None = Query(default=None, max_length=64),
     state: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
     lga: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
-    ward: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    ward: str | None = Query(default=None, max_length=128, pattern=r"^[a-z0-9-]+$"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
