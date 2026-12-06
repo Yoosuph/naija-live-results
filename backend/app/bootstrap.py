@@ -15,10 +15,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.auth import create_admin_user
 from app.db import get_engine, init_db
+from app.models import ResultRow, State
 from app.seed import seed_database
 
 log = logging.getLogger("bootstrap")
@@ -32,8 +33,13 @@ def run_migrations() -> None:
 
 
 def ensure_demo_seed() -> dict[str, int]:
+    """Seed when empty; reseed from scratch if a previous seed was left incomplete."""
     init_db()
     with Session(get_engine()) as session:
+        has_states = session.exec(select(State)).first() is not None
+        has_results = session.exec(select(ResultRow)).first() is not None
+        if has_states and not has_results:
+            return seed_database(session, reset=True)
         return seed_database(session, reset=False)
 
 

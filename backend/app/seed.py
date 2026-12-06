@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import time
 from datetime import UTC, datetime, timedelta
@@ -198,6 +199,12 @@ def _clear_all_tables(session: Session) -> None:
     session.commit()
 
 
+# Demo density. SEED_PROFILE=lite keeps memory low on small hosts (e.g. 512 MB free instances).
+_SEED_PROFILE = os.environ.get("SEED_PROFILE", "full").strip().lower()
+_WARDS_PER_LGA = (2, 4) if _SEED_PROFILE == "lite" else (6, 12)
+_PUS_PER_WARD = (1, 3) if _SEED_PROFILE == "lite" else (3, 8)
+
+
 def seed_database(
     session: Session, *, reset: bool = True, admin_units_path: Path | None = None
 ) -> dict[str, int]:
@@ -244,7 +251,7 @@ def seed_database(
 
         for idx, lga_item in enumerate(lga_list):
             lga_reg = int(round(target_reg * (raw_weights[idx] / total_w)))
-            wards_count = rng.randint(6, 12)
+            wards_count = rng.randint(*_WARDS_PER_LGA)
             lga_obj = LGA(
                 state_slug=state_slug,
                 slug=lga_item["slug"],
@@ -286,7 +293,7 @@ def seed_database(
         w_entries: list[dict] = []
         for wi in range(1, w_count + 1):
             w_reg = int(round(lga_obj.registered_voters * (w_weights[wi - 1] / w_sum)))
-            pu_count = rng.randint(3, 8)
+            pu_count = rng.randint(*_PUS_PER_WARD)
             w_slug = f"demo-ward-{wi:02d}"
             w_name = f"Demo Ward {wi:02d}"
             ward_obj = Ward(
