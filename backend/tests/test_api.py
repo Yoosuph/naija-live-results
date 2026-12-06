@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import json
-import logging
 
 import pytest
-from app.brand import get_brand
 from app.config import get_settings
 from app.main import app
 from app.models import AuditLog, DataPoint
@@ -77,13 +75,17 @@ def test_elections_races_and_results_levels(client: TestClient) -> None:
     assert r_bad.status_code == 400
 
 
-def test_admin_auth_verify_and_reject_flow(client: TestClient, db_session: Session) -> None:
+def test_admin_auth_verify_and_reject_flow(
+    client: TestClient,
+    db_session: Session,
+    reviewer_headers: dict[str, str],
+) -> None:
     # Unauthenticated fails
     assert client.get("/api/admin/review").status_code == 401
 
-    headers = {"Authorization": "Bearer dev-admin-token"}
-    r_queue = client.get("/api/admin/review", headers=headers)
+    r_queue = client.get("/api/admin/review", headers=reviewer_headers)
     assert r_queue.status_code == 200
+    assert r_queue.headers.get("cache-control") == "no-store"
     q_data = r_queue.json()
     assert len(q_data["conflicts"]) == 1
     options = q_data["conflicts"][0]["options"]
@@ -93,16 +95,20 @@ def test_admin_auth_verify_and_reject_flow(client: TestClient, db_session: Sessi
     media_opt = next(o for o in options if o["source_id"] == "media-liveblog")
     r_verify = client.post(
         f"/api/admin/datapoints/{media_opt['id']}/verify",
-        headers=headers,
+        headers=reviewer_headers,
         json={"notes": "Matches Form EC8A", "reject_competing": True},
     )
     assert r_verify.status_code == 200
     assert r_verify.json()["status"] == "verified"
     assert r_verify.json()["superseded_count"] == 1
 
-    # Check AuditLog recorded verification
+    # Check AuditLog recorded verification with before_json and after_json
     logs = db_session.exec(select(AuditLog).where(AuditLog.action == "verify")).all()
     assert len(logs) == 1
+    assert logs[0].actor == "testreviewer"
+    assert logs[0].before_json is not None and logs[0].after_json is not None
+    assert logs[0].before_json["status"] == "conflict"
+    assert logs[0].after_json["status"] == "verified"
 
     # Check national/state results updated from 300 -> 240 on PU 001 (600 -> 540 APC in Lagos)
     r_st = client.get("/api/results?level=state&state=lagos")
@@ -115,91 +121,53 @@ def test_admin_auth_verify_and_reject_flow(client: TestClient, db_session: Sessi
     assert other_dp is not None
     r_reject = client.post(
         f"/api/admin/datapoints/{other_dp.id}/reject",
-        headers=headers,
+        headers=reviewer_headers,
         json={"notes": "Reverted in test"},
     )
     assert r_reject.status_code == 200
     assert r_reject.json()["status"] == "rejected"
 
 
-    # Check response never echoes the admin token
-    assert "dev-admin-token" not in r_queue.text
-    assert "dev-admin-token" not in r_verify.text
-    assert "dev-admin-token" not in r_reject.text
-
-
-@pytest.mark.parametrize("token_override", [None, "dev-admin-token", ""])
-def test_production_refuses_admin_actions_when_token_unset_or_default(
+@pytest.mark.parametrize(
+    "secret_override",
+    [None, "", "dev-insecure-secret-key-change-in-production", "too-short"],
+)
+def test_production_refuses_startup_when_secret_key_missing_or_weak(
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    token_override: str | None,
+    secret_override: str | None,
 ) -> None:
     monkeypatch.setenv("APP_ENV", "production")
-    if token_override is None:
-        monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    if secret_override is None:
+        monkeypatch.delenv("SECRET_KEY", raising=False)
     else:
-        monkeypatch.setenv("ADMIN_TOKEN", token_override)
+        monkeypatch.setenv("SECRET_KEY", secret_override)
     get_settings.cache_clear()
 
-    caplog.set_level(logging.ERROR, logger=get_brand().logger_name)
-    headers = {"Authorization": "Bearer dev-admin-token"}
-
     try:
-        with TestClient(app) as tc:
-            # Startup error logged without leaking token
-            error_messages = [
-                rec.message for rec in caplog.records if rec.levelno >= logging.ERROR
-            ]
-            assert any(
-                "ADMIN_TOKEN" in msg and "APP_ENV=production" in msg for msg in error_messages
-            )
-            assert all("dev-admin-token" not in msg for msg in error_messages)
-
-            # Public endpoints stay operational
-            assert tc.get("/api/health").status_code == 200
-
-            # All admin actions return 503 with a clear message and never echo any token
-            for method, url in (
-                ("GET", "/api/admin/review"),
-                ("POST", "/api/admin/datapoints/1/verify"),
-                ("POST", "/api/admin/datapoints/1/reject"),
-                ("POST", "/api/ingest/run"),
-            ):
-                resp = tc.request(method, url, headers=headers)
-                assert resp.status_code == 503
-                detail = resp.json()["detail"]
-                assert "ADMIN_TOKEN" in detail
-                assert "production" in detail.lower()
-                assert "dev-admin-token" not in resp.text
+        with pytest.raises(RuntimeError, match="SECRET_KEY"):
+            with TestClient(app):
+                pass
     finally:
         get_settings.cache_clear()
 
 
-def test_production_allows_admin_with_custom_token_and_never_echoes_token(
+def test_production_starts_with_strong_secret_key_and_hsts(
     client: TestClient,
+    admin_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    custom_secret = "custom-prod-secret-value"
+    strong_secret = "prod-strong-secret-key-at-least-32-characters-long-9988"
     monkeypatch.setenv("APP_ENV", "production")
-    monkeypatch.setenv("ADMIN_TOKEN", custom_secret)
+    monkeypatch.setenv("SECRET_KEY", strong_secret)
     get_settings.cache_clear()
-    caplog.set_level(logging.ERROR, logger=get_brand().logger_name)
 
     try:
         with TestClient(app) as tc:
-            assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
-
-            bad = tc.get("/api/admin/review", headers={"Authorization": "Bearer wrong-token"})
-            assert bad.status_code == 401
-            assert "wrong-token" not in bad.text
-            assert custom_secret not in bad.text
-
-            ok = tc.get("/api/admin/review", headers={"Authorization": f"Bearer {custom_secret}"})
-            assert ok.status_code == 200
-            assert custom_secret not in ok.text
-            assert custom_secret not in str(ok.headers)
+            resp = tc.get("/api/health")
+            assert resp.status_code == 200
+            assert "strict-transport-security" in {k.lower(): v for k, v in resp.headers.items()}
+            assert strong_secret not in resp.text
     finally:
         get_settings.cache_clear()
 
@@ -211,8 +179,10 @@ def test_sse_stream_emits_initial_update(client: TestClient) -> None:
         for line in resp.iter_lines():
             if line:
                 lines.append(line)
-            if any(line.startswith("data:") for line in lines):
+            if any(ln.startswith("retry:") for ln in lines):
                 break
+        assert any(line.startswith("id:") for line in lines)
+        assert any(line.startswith("retry:") for line in lines)
         data_line = next(line for line in lines if line.startswith("data:"))
         payload = json.loads(data_line.removeprefix("data:").strip())
         assert "lastUpdated" in payload

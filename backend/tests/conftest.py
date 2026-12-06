@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from app.auth import create_access_token, create_admin_user
+from app.cache import result_cache
 from app.config import get_settings
-from app.db import get_engine, get_session, init_db
-from app.main import app
+from app.db import dispose_engines, get_engine, get_session, init_db
+from app.events import broadcaster
+from app.main import app, rate_limiter
 from app.models import (
     LGA,
     Candidate,
@@ -20,22 +24,66 @@ from app.models import (
     Ward,
 )
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
+from sse_starlette.sse import AppStatus
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--postgres",
+        action="store_true",
+        default=False,
+        help="Run test suite against TEST_DATABASE_URL Postgres instance",
+    )
 
 
 @pytest.fixture()
-def db_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Session]:
-    db_file = tmp_path / "test_results.db"
-    db_url = f"sqlite:///{db_file}"
-    monkeypatch.setenv("DATABASE_URL", db_url)
-    get_settings.cache_clear()
+def db_session(
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[Session]:
+    use_postgres = bool(request.config.getoption("--postgres"))
+    test_pg_url = os.environ.get("TEST_DATABASE_URL", "").strip()
 
-    init_db(db_url)
+    if use_postgres:
+        if not test_pg_url:
+            pytest.fail("--postgres requested but TEST_DATABASE_URL is not set")
+        db_url = test_pg_url
+    elif test_pg_url and os.environ.get("USE_TEST_DATABASE_URL") == "1":
+        db_url = test_pg_url
+    else:
+        db_file = tmp_path / "test_results.db"
+        db_url = f"sqlite:///{db_file}"
+
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "1")
+    get_settings.cache_clear()
+    dispose_engines()
+    result_cache.invalidate()
+    rate_limiter.reset()
+    rate_limiter._redis = None
+    broadcaster._subscribers.clear()
+    broadcaster._history.clear()
+    broadcaster._local_seq = 0
+    AppStatus.should_exit = False
+    AppStatus.should_exit_event = None
+
     engine = get_engine(db_url)
+    if not db_url.startswith("sqlite"):
+        import app.models  # noqa: F401
+
+        SQLModel.metadata.drop_all(engine)
+    init_db(db_url)
+
     with Session(engine) as session:
         _seed_minimal_test_data(session)
         yield session
 
+    dispose_engines()
+    result_cache.invalidate()
+    rate_limiter.reset()
     get_settings.cache_clear()
 
 
@@ -48,6 +96,45 @@ def client(db_session: Session) -> Generator[TestClient]:
     with TestClient(app) as tc:
         yield tc
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def admin_headers(db_session: Session) -> dict[str, str]:
+    user = create_admin_user(
+        db_session,
+        username="testadmin",
+        password="TestAdminPassword123!",
+        role="admin",
+        update_if_exists=True,
+    )
+    token, _ = create_access_token(user)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def reviewer_headers(db_session: Session) -> dict[str, str]:
+    user = create_admin_user(
+        db_session,
+        username="testreviewer",
+        password="TestReviewerPassword123!",
+        role="reviewer",
+        update_if_exists=True,
+    )
+    token, _ = create_access_token(user)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def viewer_headers(db_session: Session) -> dict[str, str]:
+    user = create_admin_user(
+        db_session,
+        username="testviewer",
+        password="TestViewerPassword123!",
+        role="viewer",
+        update_if_exists=True,
+    )
+    token, _ = create_access_token(user)
+    return {"Authorization": f"Bearer {token}"}
 
 
 def _seed_minimal_test_data(session: Session) -> None:

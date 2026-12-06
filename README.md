@@ -15,7 +15,7 @@ _Add screenshots after running locally:_
 - National Dashboard (`/` — 37-unit choropleth, candidate cards, Constitution s.134(2) 25% rule tracker)
 - State Drill-down (`/[election]/[office]/state/[stateSlug]` — LGA choropleth & sortable table)
 - LGA & Ward Expansion (`/.../lga/[lgaSlug]` — expandable ward → polling unit Form EC8A tallies)
-- Editorial Admin Review (`/admin/review` — side-by-side conflict resolution & audit log)
+- Editorial Admin Review (`/admin/review` — side-by-side conflict resolution, anomaly quarantine, source circuit breakers & audit log)
 
 ---
 
@@ -33,19 +33,24 @@ _Add screenshots after running locally:_
                                    v
 +-------------------------------------------------------------------+
 |  FastAPI Backend (backend/, port 8000)                            |
-|  - REST API: /api/elections, /api/races, /api/results, /api/stream|
-|  - Admin API: /api/admin/review, verify, reject (ADMIN_TOKEN)     |
-|  - Pure Results Engine: aggregation, margins, 25% rule, conflicts |
-|  - SQLModel + Alembic (SQLite default, Postgres-ready)            |
+|  - Public REST API: /api/elections, /api/races, /api/results,     |
+|    /api/results/polling-units, /api/stream (SSE + Last-Event-ID)  |
+|  - Auth & RBAC: /api/auth/login (JWT HS256, Argon2, lockout)      |
+|  - Admin API: /api/admin/review, quarantine, verify/reject/release|
+|    /api/admin/sources, /api/admin/audit-logs, /api/admin/users    |
+|  - Caching & Edge: Redis/in-memory TTL + stampede lock + ETag/304 |
+|  - Security: headers (CSP/HSTS), rate limiting, body size limits  |
+|  - Observability: /healthz, /readyz, /metrics, JSON logs, X-Req-ID|
+|  - SQLModel + Alembic (SQLite dev default, Postgres psycopg 3)    |
 +----------------------------------+--------------------------------+
                                    ^
-                                   |
+                                   | Redis pub/sub + DB
 +----------------------------------+--------------------------------+
-|  Ingestion Pipeline (backend/app/ingest/)                         |
-|  - SourceAdapter ABC + PoliteFetcher (robots.txt, rate limit,ETag)|
-|  - Normaliser (37 states / 774 LGAs fuzzy alias matching)         |
-|  - Adapters: inec-irev, media-liveblog, partner-json-feed,        |
-|              llm-extraction, demo-simulator                       |
+|  Separate Ingestion Worker (`python -m app.worker`)               |
+|  - APScheduler loop running SourceAdapters with per-source        |
+|    timeouts, exponential backoff + jitter, & circuit breakers     |
+|  - Strict Pydantic validation, anomaly checks -> Quarantine       |
+|  - Idempotent upserts (source+unit+candidate+race+content_hash)   |
 +-------------------------------------------------------------------+
 ```
 
@@ -57,6 +62,7 @@ _Add screenshots after running locally:_
 
 - **Python 3.13** (`backend/.venv`)
 - **Node.js 22+** and **npm**
+- Optional for production/multi-worker: **PostgreSQL 17** (`psycopg` 3) and **Redis**
 
 ### Quick Start via Makefile
 
@@ -85,13 +91,33 @@ cp .env.example .env
 
 API docs are available at `http://localhost:8000/docs`.
 
-Optional ingestion CLI:
+### Admin Authentication & Creating Users
+
+Admin endpoints require a short-lived HS256 JWT issued by `POST /api/auth/login` (roles: `viewer`, `reviewer`, `admin`).
+
+- Create an admin/reviewer/viewer account using the CLI:
 
 ```bash
 cd backend
-.venv/bin/python -m app.ingest --once
-.venv/bin/python -m app.ingest --watch
+.venv/bin/python -m app.admin create-user --username editor --role reviewer
 ```
+
+- When `APP_ENV=development`, `python -m app.seed` automatically provisions a local development `admin` user (configured via `DEV_ADMIN_USERNAME` / `DEV_ADMIN_PASSWORD`, default `admin` / `dev-password-change-me`) and never prints credentials to logs. In `APP_ENV=production`, no default user is seeded and the API refuses to start unless `SECRET_KEY` is set to a strong secret (>= 32 characters).
+
+### Separate Ingestion Worker
+
+Run the standalone ingestion scheduler in its own process:
+
+```bash
+cd backend
+# Continuous scheduled polling (default interval from INGEST_INTERVAL_SECONDS)
+.venv/bin/python -m app.worker
+
+# Single cycle and exit
+.venv/bin/python -m app.worker --once
+```
+
+Legacy one-shot CLI (`python -m app.ingest --once|--watch`) also remains available.
 
 ### Manual Frontend Setup
 
@@ -139,7 +165,7 @@ from app.ingest.adapters.my_source import MySourceAdapter
 registry.register(MySourceAdapter())
 ```
 
-3. Run `python -m app.ingest --once` to verify normalisation, conflict detection, and database rollups. Unknown state/LGA strings are logged to `UnmappedUnit` for editorial review.
+3. Run `python -m app.worker --once` to verify normalisation, anomaly quarantine, idempotent upserts, and circuit-breaker tracking. Unknown state/LGA strings are logged to `UnmappedUnit`; anomalous tallies (e.g. overvoting, votes > accredited, accredited > registered, sum mismatches, sudden negative drops, percentages > 100.5%, or unknown hierarchy units) are placed in `quarantined` status for editorial review and never displayed publicly.
 
 ---
 
@@ -164,11 +190,33 @@ registry.register(MySourceAdapter())
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///./data/results.db` | SQLAlchemy database connection URL (Postgres-ready) |
-| `ADMIN_TOKEN` | `dev-admin-token` | Shared-secret Bearer token protecting `/api/admin/*` and `/api/ingest/run` |
+| `APP_ENV` | `development` | `development` or `production` (enforces strong `SECRET_KEY` and HSTS in production) |
+| `LOG_LEVEL` | `INFO` | Structured JSON log level |
+| `DATABASE_URL` | `sqlite:///./data/results.db` | SQLAlchemy DB URL (`sqlite:///...` or `postgresql://...` / `postgresql+psycopg://...`) |
+| `DB_POOL_SIZE` | `10` | SQLAlchemy connection pool size (non-SQLite) |
+| `DB_MAX_OVERFLOW` | `20` | SQLAlchemy max overflow connections (non-SQLite) |
+| `DB_POOL_PRE_PING` | `true` | Enable `pool_pre_ping` liveness check on pooled connections |
+| `DB_POOL_RECYCLE` | `1800` | Seconds before recycling pooled DB connections |
+| `REDIS_URL` | _(unset)_ | Optional Redis URL (`redis://127.0.0.1:6379/0`) for cache, rate limits, and SSE pub/sub |
+| `SECRET_KEY` | _(dev placeholder)_ | JWT HS256 signing secret (required >=32 chars in production) |
+| `JWT_EXPIRE_MINUTES` | `30` | Access token lifetime in minutes |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | `5` | Consecutive failed logins before temporary account lockout |
+| `LOGIN_LOCKOUT_SECONDS` | `300` | Account lockout duration in seconds |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed frontend origins |
-| `INGEST_ENABLED` | `0` | Set to `1` to run background ingestion watch loop inside FastAPI |
-| `INGEST_INTERVAL_SECONDS` | `30` | Polling interval for background ingestion loop |
+| `RATE_LIMIT_ENABLED` | `true` | Enable token-bucket rate limiting on API endpoints |
+| `RATE_LIMIT_PUBLIC_PER_MINUTE` | `120` | Per-IP requests/minute limit for public endpoints |
+| `RATE_LIMIT_LOGIN_PER_MINUTE` | `10` | Per-IP login attempts/minute limit on `/api/auth/login` |
+| `MAX_REQUEST_BODY_BYTES` | `1048576` | Maximum request payload size in bytes (`413` when exceeded) |
+| `CACHE_TTL_SECONDS` | `8` | Fresh cache TTL for public result endpoints |
+| `CACHE_STALE_TTL_SECONDS` | `30` | Stale-while-revalidate window for stampede protection |
+| `INGEST_ENABLED` | `0` | Set to `1` to also run ingestion loop inside FastAPI lifespan |
+| `INGEST_INTERVAL_SECONDS` | `30` | Polling interval for ingestion scheduler |
+| `INGEST_SOURCE_TIMEOUT_SECONDS` | `10.0` | Per-source fetch/parse timeout in seconds |
+| `INGEST_MAX_RETRIES` | `3` | Retry attempts per source on transient failures |
+| `INGEST_BACKOFF_BASE_SECONDS` | `0.5` | Base delay for exponential backoff with jitter |
+| `INGEST_BACKOFF_MAX_SECONDS` | `10.0` | Maximum backoff delay between retries |
+| `CIRCUIT_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening source circuit breaker |
+| `CIRCUIT_RECOVERY_TIMEOUT_SECONDS` | `60.0` | Cooldown before open circuit transitions to half-open probe |
 | `LLM_API_KEY` | _(unset)_ | Optional API key for `llm-extraction` adapter (deterministic mock when unset) |
 | `LLM_BASE_URL` | _(unset)_ | Optional OpenAI-compatible base URL for `llm-extraction` |
 | `LLM_MODEL` | _(unset)_ | Optional model identifier for `llm-extraction` |
@@ -178,6 +226,18 @@ registry.register(MySourceAdapter())
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Base URL of the FastAPI backend |
+
+---
+
+## Backups & Point-in-Time Recovery (Production Postgres)
+
+For production deployments backed by PostgreSQL:
+
+- **Scheduled `pg_dump` snapshots:** Run compressed logical backups via cron or a systemd timer every 6 hours (and hourly during active election collation windows), retaining daily archives off-host:
+  ```bash
+  pg_dump --format=custom --no-owner --file="backup_$(date -u +%Y%m%dT%H%M%SZ).dump" "$DATABASE_URL"
+  ```
+- **Point-in-Time Recovery (PITR):** Enable PostgreSQL `archive_mode = on` with continuous WAL archiving (`archive_command` shipping segments to encrypted object storage such as S3/GCS or `pgBackRest`), paired with weekly base backups (`pg_basebackup`), so the database can be restored to any second prior to accidental corruption or operator error. Test restore procedures before election day.
 
 ---
 
@@ -213,5 +273,11 @@ All product branding—name, short wordmark, tagline, domain, contact email, acc
 
 ```bash
 make lint   # Ruff (backend) + ESLint & tsc --noEmit (frontend)
-make test   # Pytest (backend) + Vitest (frontend)
+make test   # Pytest (SQLite default) + Vitest (frontend)
+
+# Run backend tests against PostgreSQL & Redis:
+cd backend
+TEST_DATABASE_URL="postgresql://nlr@127.0.0.1:5433/elections" \
+TEST_REDIS_URL="redis://127.0.0.1:6380/0" \
+  .venv/bin/pytest --postgres -v
 ```
