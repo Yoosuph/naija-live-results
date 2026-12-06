@@ -44,10 +44,16 @@ export function UnitSearchBox({
 
   function navigateTo(item: AdminSearchResult) {
     const base = `/${encodeURIComponent(electionSlug)}/${encodeURIComponent(office)}`;
+    const lgaOffice =
+      office === "presidential" || office === "governorship" ? office : "presidential";
+    const lgaElection =
+      office === "presidential" || office === "governorship" ? electionSlug : "2027";
     const url =
       item.kind === "state"
         ? `${base}/state/${item.stateSlug}`
-        : `${base}/state/${item.stateSlug}/lga/${item.slug}`;
+        : `/${encodeURIComponent(lgaElection)}/${encodeURIComponent(lgaOffice)}/state/${
+            item.stateSlug
+          }/lga/${item.slug}`;
     setOpen(false);
     setQuery("");
     router.push(url);
@@ -86,7 +92,7 @@ export function UnitSearchBox({
             setOpen(false);
           }
         }}
-        placeholder="Search state or LGA (e.g. Kano, Ikeja, Abuja)"
+        placeholder="Search state or LGA…"
         className="w-full px-2.5 py-1.5 rounded-[2px] bg-white border border-[#CCCCCC] text-[13px] text-[#333333] placeholder:text-[#787878] focus:outline-none focus:border-[#333333]"
         autoComplete="off"
         aria-autocomplete="list"

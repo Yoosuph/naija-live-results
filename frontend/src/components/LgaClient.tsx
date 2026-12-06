@@ -201,7 +201,7 @@ export function LgaClient({
           sourceName={summary.source_name}
           lastUpdatedWat={lastUpdatedWat}
           partiesMap={partiesMap}
-          baselineLabel="vs 2023"
+          baselineLabel={race.baseline_label ?? "vs prior"}
         />
       </SectionErrorBoundary>
 
@@ -250,6 +250,19 @@ export function LgaClient({
           expand any row below to inspect seeded Form EC8A tallies.
         </p>
 
+        {units.length === 0 ? (
+          <p className="bg-[#F4F4F4] border-l-2 border-[#999999] px-3 py-2.5 text-[12.6px] text-[#333333]">
+            Ward and polling-unit rows for this contest are summarised at LGA level above.{" "}
+            <Link
+              href={`/2027/presidential/state/${encodeURIComponent(stateSlug)}/lga/${encodeURIComponent(
+                lgaSlug
+              )}`}
+              className="text-[#4774CC] hover:underline font-semibold"
+            >
+              Inspect Presidential ward &amp; PU tallies in {lgaName} ›
+            </Link>
+          </p>
+        ) : (
         <div className="table-scroll overflow-x-auto">
           <table className="w-full text-left border-collapse text-[11.5px] sm:text-[12px]">
             <thead>
@@ -447,6 +460,7 @@ export function LgaClient({
             </tbody>
           </table>
         </div>
+        )}
       </section>
       </SectionErrorBoundary>
 

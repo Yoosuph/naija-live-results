@@ -14,6 +14,7 @@ import { StateSkeleton } from "./LoadingSkeletons";
 import { OfflineStaleNotice } from "./OfflineStaleNotice";
 import { SectionErrorBoundary } from "./SectionErrorBoundary";
 import { SourcesPanel } from "./SourcesPanel";
+import { StateHistorySection } from "./StateHistorySection";
 import { StateSilhouette } from "./StateSilhouette";
 import { DataStatusText } from "./StatusBadges";
 
@@ -31,6 +32,8 @@ const OFFICE_TABS = [
   { key: "presidential", label: "President" },
   { key: "governorship", label: "Governor" },
   { key: "senate", label: "Senate" },
+  { key: "house_of_reps", label: "House of Reps" },
+  { key: "state_assembly", label: "State Assembly" },
 ];
 
 export function StateClient({
@@ -172,6 +175,7 @@ export function StateClient({
         >
           <span className="font-bold text-[#333333]">Key races:</span>
           {OFFICE_TABS.map((tab) => {
+            if (tab.key === "governorship" && stateSlug === "fct") return null;
             const isActive = tab.key === office;
             return (
               <Link
@@ -189,7 +193,33 @@ export function StateClient({
               </Link>
             );
           })}
+          {stateSlug === "fct" && (
+            <Link
+              href={`/${encodeURIComponent(electionSlug)}/area_council/state/fct`}
+              className={
+                office === "area_council"
+                  ? "font-bold text-[#333333]"
+                  : "text-[#4774CC] hover:underline"
+              }
+            >
+              Area Councils
+            </Link>
+          )}
         </nav>
+
+        {race.election_slug && race.election_slug !== electionSlug && (
+          <p className="bg-[#F4F4F4] border-l-2 border-[#999999] px-3 py-2 text-[12.6px] text-[#333333] max-w-[660px] mx-auto text-left">
+            {stateName} holds an off-cycle governorship election ({race.election_name}).{" "}
+            <Link
+              href={`/${encodeURIComponent(race.election_slug)}/governorship/state/${encodeURIComponent(
+                stateSlug
+              )}`}
+              className="text-[#4774CC] hover:underline font-semibold"
+            >
+              View {race.cycle} off-cycle URL ›
+            </Link>
+          </p>
+        )}
 
         <p className="text-[14px] leading-[1.5] text-[#333333] max-w-[660px] mx-auto text-left pt-2">
           Live collation across {units.length} Local Government Areas in {stateName} (Form
@@ -216,7 +246,7 @@ export function StateClient({
           sourceName={summary.source_name}
           lastUpdatedWat={lastUpdatedWat}
           partiesMap={partiesMap}
-          baselineLabel="vs 2023"
+          baselineLabel={race.baseline_label ?? "vs prior"}
         />
       </SectionErrorBoundary>
 
@@ -395,6 +425,15 @@ export function StateClient({
 
       <SectionErrorBoundary sectionName="state sources panel">
         <SourcesPanel sources={sources} title={`Sources reporting in ${stateName}`} />
+      </SectionErrorBoundary>
+
+      <SectionErrorBoundary sectionName="state results history">
+        <StateHistorySection
+          stateSlug={stateSlug}
+          stateName={stateName}
+          defaultOffice={office === "governorship" ? "governorship" : "presidential"}
+          partiesMap={partiesMap}
+        />
       </SectionErrorBoundary>
     </div>
   );

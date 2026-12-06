@@ -44,6 +44,21 @@ export function SiteFooter() {
                     Senate
                   </Link>
                 </li>
+                <li>
+                  <Link href="/2027/house_of_reps" className="text-white hover:underline">
+                    House of Reps
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/2027/state_assembly" className="text-white hover:underline">
+                    State Assembly
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/elections" className="text-white hover:underline">
+                    All Elections (2015–2027)
+                  </Link>
+                </li>
               </ul>
               <hr className="border-white/30 my-2.5 w-24" />
               <ul className="space-y-0.5">

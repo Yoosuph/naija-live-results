@@ -49,6 +49,7 @@ interface ChoroplethMapProps {
   width?: number;
   height?: number;
   focusUnitSlug?: string | null;
+  memberUnitSlugs?: string[];
   pollingUnits?: PuDirectoryEntry[];
   seededPollingUnits?: UnitResult[];
   showPollingUnitsToggle?: boolean;
@@ -84,6 +85,7 @@ export function ChoroplethMap({
   width = 820,
   height = 580,
   focusUnitSlug = null,
+  memberUnitSlugs,
   pollingUnits = [],
   seededPollingUnits = [],
   showPollingUnitsToggle = false,
@@ -539,6 +541,11 @@ export function ChoroplethMap({
   const puCoverage = useMemo(() => computePuCoverage(pollingUnits), [pollingUnits]);
   const locatedPus = useMemo(() => getLocatedPus(pollingUnits), [pollingUnits]);
 
+  const memberUnitSet = useMemo(
+    () => (memberUnitSlugs && memberUnitSlugs.length > 0 ? new Set(memberUnitSlugs) : null),
+    [memberUnitSlugs]
+  );
+
   const { paths, projection, hasUnmatchedPolygons, missingFocusPolygon } = useMemo(() => {
     if (!geoData) {
       return {
@@ -584,7 +591,10 @@ export function ChoroplethMap({
       const d = pathGenerator(feature) ?? "";
       const centroid = pathGenerator.centroid(feature);
       const featureKey = slug ?? `unmatched-${idx}-${props.grid3_name ?? props.name ?? idx}`;
-      const isContext = Boolean(focusUnitSlug && slug !== focusUnitSlug);
+      const isContext = Boolean(
+        (focusUnitSlug && slug !== focusUnitSlug) ||
+          (memberUnitSet && (!slug || !memberUnitSet.has(slug)))
+      );
       return {
         featureKey,
         slug,
@@ -602,7 +612,7 @@ export function ChoroplethMap({
       hasUnmatchedPolygons: anyUnmatched,
       missingFocusPolygon: Boolean(focusUnitSlug && !focusedFeature),
     };
-  }, [geoData, unitBySlug, focusUnitSlug, svgWidth, svgHeight]);
+  }, [geoData, unitBySlug, focusUnitSlug, memberUnitSet, svgWidth, svgHeight]);
 
   const puDots = useMemo(() => {
     if (!projection || !showPollingUnits || locatedPus.length === 0) return [];

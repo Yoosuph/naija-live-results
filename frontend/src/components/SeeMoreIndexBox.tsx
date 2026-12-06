@@ -23,7 +23,7 @@ export function SeeMoreIndexBox() {
           See more election results
         </h3>
 
-        <div className="grid grid-cols-3 gap-4 text-center text-[12px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-[12px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-6">
           <Link href="/2027/presidential" className="hover:text-[#4774CC] hover:underline">
             President
           </Link>
@@ -32,6 +32,12 @@ export function SeeMoreIndexBox() {
           </Link>
           <Link href="/2027/senate" className="hover:text-[#4774CC] hover:underline">
             Senate
+          </Link>
+          <Link href="/2027/house_of_reps" className="hover:text-[#4774CC] hover:underline">
+            House of Reps
+          </Link>
+          <Link href="/2027/state_assembly" className="hover:text-[#4774CC] hover:underline col-span-2 sm:col-span-1">
+            State Assembly
           </Link>
         </div>
 

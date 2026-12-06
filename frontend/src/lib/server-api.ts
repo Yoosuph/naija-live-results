@@ -1,5 +1,19 @@
-import { fetchElections, fetchRaces, fetchResults } from "./api";
-import type { ElectionItem, ResultsPayload } from "./types";
+import {
+  fetchChamber,
+  fetchConstituencyResults,
+  fetchElections,
+  fetchParties,
+  fetchRaces,
+  fetchResults,
+  fetchStateHistory,
+} from "./api";
+import type {
+  ChamberPayload,
+  ElectionItem,
+  PartiesPayload,
+  ResultsPayload,
+  StateHistoryPayload,
+} from "./types";
 
 const SERVER_META_REVALIDATE_SECONDS = 15;
 const SERVER_RESULTS_REVALIDATE_SECONDS = 5;
@@ -16,26 +30,34 @@ export async function loadDashboardInitialData(options: {
   const { election, office, raceQuery } = options;
 
   try {
-    const [elections, races] = await Promise.all([
-      fetchElections({ revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }),
-      fetchRaces(undefined, {
-        revalidate: SERVER_META_REVALIDATE_SECONDS,
-        timeoutMs: 5_000,
-        retries: 1,
-      }),
-    ]);
+    const elections = await fetchElections({
+      revalidate: SERVER_META_REVALIDATE_SECONDS,
+      timeoutMs: 5_000,
+      retries: 1,
+    });
+
     let raceParam: string | number | null = raceQuery?.trim() || null;
 
     if (!raceParam && election && office) {
-      const match =
-        races.find((r) => r.election_slug === election && r.office === office) ??
-        races.find((r) => r.office === office);
-      if (match) raceParam = match.id;
+      const races = await fetchRaces(
+        { election, office, limit: 20 },
+        { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      );
+      if (races[0]) raceParam = races[0].id;
     } else if (!raceParam && election) {
-      const byElection = races.find((r) => r.election_slug === election);
-      const byOffice = races.find((r) => r.office === election);
-      const match = byElection ?? byOffice;
-      if (match) raceParam = match.id;
+      const racesByEl = await fetchRaces(
+        { election, limit: 20 },
+        { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      );
+      if (racesByEl[0]) {
+        raceParam = racesByEl[0].id;
+      } else {
+        const racesByOff = await fetchRaces(
+          { office: election, limit: 20 },
+          { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+        );
+        if (racesByOff[0]) raceParam = racesByOff[0].id;
+      }
     }
 
     const initialResults = await fetchResults(
@@ -76,21 +98,24 @@ export async function loadScopedInitialData(options: {
   try {
     let raceParam: string | number | null = raceQuery?.trim() || null;
     if (!raceParam) {
-      const races = await fetchRaces(undefined, {
-        revalidate: SERVER_META_REVALIDATE_SECONDS,
-        timeoutMs: 5_000,
-        retries: 1,
-      });
+      // First look for an exact state-scoped or national race in this election+office
+      const races = await fetchRaces(
+        { election, office, state: office === "presidential" ? undefined : stateSlug, limit: 20 },
+        { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      );
       const match =
-        races.find(
-          (r) =>
-            r.election_slug === election &&
-            r.office === office &&
-            (r.state_slug === null || r.state_slug === stateSlug)
-        ) ??
-        races.find((r) => r.election_slug === election && r.office === office) ??
-        races.find((r) => r.office === office);
-      if (match) raceParam = match.id;
+        races.find((r) => r.state_slug === null || r.state_slug === stateSlug) ??
+        races[0];
+      if (match) {
+        raceParam = match.id;
+      } else if (office === "governorship") {
+        // Check if this state has an off-cycle governorship race in its own election
+        const offCycleRaces = await fetchRaces(
+          { office: "governorship", state: stateSlug, limit: 10 },
+          { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+        );
+        if (offCycleRaces[0]) raceParam = offCycleRaces[0].id;
+      }
     }
 
     const initialResults = await fetchResults(
@@ -112,5 +137,95 @@ export async function loadScopedInitialData(options: {
       raceParam: raceQuery ?? null,
       initialResults: null,
     };
+  }
+}
+
+export async function loadChamberInitialData(options: {
+  election?: string;
+  office: string;
+  stateSlug?: string;
+}): Promise<{
+  initialChamber: ChamberPayload | null;
+  initialElections: ElectionItem[];
+  initialParties: PartiesPayload | null;
+}> {
+  try {
+    const [initialChamber, initialElections, initialParties] = await Promise.all([
+      fetchChamber(
+        { election: options.election, office: options.office, state: options.stateSlug },
+        { revalidate: SERVER_RESULTS_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      ),
+      fetchElections({
+        revalidate: SERVER_META_REVALIDATE_SECONDS,
+        timeoutMs: 5_000,
+        retries: 1,
+      }),
+      fetchParties({
+        revalidate: SERVER_META_REVALIDATE_SECONDS,
+        timeoutMs: 5_000,
+        retries: 1,
+      }),
+    ]);
+    return { initialChamber, initialElections, initialParties };
+  } catch {
+    return { initialChamber: null, initialElections: [], initialParties: null };
+  }
+}
+
+export async function loadConstituencyInitialData(options: {
+  election: string;
+  office: string;
+  stateSlug: string;
+  districtSlug: string;
+}): Promise<{
+  initialResults: ResultsPayload | null;
+  initialParties: PartiesPayload | null;
+}> {
+  try {
+    const [initialResults, initialParties] = await Promise.all([
+      fetchConstituencyResults(
+        {
+          election: options.election,
+          office: options.office,
+          state: options.stateSlug,
+          district: options.districtSlug,
+        },
+        { revalidate: SERVER_RESULTS_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      ),
+      fetchParties({
+        revalidate: SERVER_META_REVALIDATE_SECONDS,
+        timeoutMs: 5_000,
+        retries: 1,
+      }),
+    ]);
+    return { initialResults, initialParties };
+  } catch {
+    return { initialResults: null, initialParties: null };
+  }
+}
+
+export async function loadStateHistoryInitialData(
+  stateSlug: string
+): Promise<StateHistoryPayload | null> {
+  try {
+    return await fetchStateHistory(stateSlug, {
+      revalidate: SERVER_META_REVALIDATE_SECONDS,
+      timeoutMs: 5_000,
+      retries: 1,
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function loadElectionsInitialData(): Promise<ElectionItem[]> {
+  try {
+    return await fetchElections({
+      revalidate: SERVER_META_REVALIDATE_SECONDS,
+      timeoutMs: 5_000,
+      retries: 1,
+    });
+  } catch {
+    return [];
   }
 }

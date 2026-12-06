@@ -220,7 +220,9 @@ export function CandidateSummary({
                         <AnimatedNumber value={c.votes} format={(n) => formatNumber(Math.round(n))} />
                       </div>
                       <div className="py-2 pl-3 pr-1 text-right text-[11px] tabular-nums text-[#666666] hidden sm:block">
-                        {formatSignedPctDiff(c.change_vs_previous_pct)}
+                        {c.has_prior_baseline === false
+                          ? "—"
+                          : formatSignedPctDiff(c.change_vs_previous_pct)}
                       </div>
                     </div>
                     {/* 4px party bar under every candidate row */}

@@ -50,6 +50,8 @@ export function SiteHeader() {
     { href: "/2027/presidential", label: "President", officeKey: "presidential" },
     { href: "/2027/governorship", label: "Governor", officeKey: "governorship" },
     { href: "/2027/senate", label: "Senate", officeKey: "senate" },
+    { href: "/2027/house_of_reps", label: "House of Reps", officeKey: "house_of_reps" },
+    { href: "/2027/state_assembly", label: "State Assembly", officeKey: "state_assembly" },
   ];
 
   return (
@@ -78,7 +80,7 @@ export function SiteHeader() {
               </span>
             </Link>
 
-            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5">
+            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-3.5 lg:gap-4">
               {officeNav.map((item) => {
                 const isActive =
                   (pathname === "/" && item.officeKey === "presidential") ||
@@ -87,7 +89,7 @@ export function SiteHeader() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`text-[13.5px] font-medium uppercase tracking-[0.05em] whitespace-nowrap ${
+                    className={`text-[12.5px] lg:text-[13px] font-medium uppercase tracking-[0.04em] whitespace-nowrap ${
                       isActive
                         ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
                         : "text-[#333333] hover:text-[#000000]"
@@ -98,20 +100,31 @@ export function SiteHeader() {
                 );
               })}
 
+              <Link
+                href="/elections"
+                className={`text-[12.5px] lg:text-[13px] font-medium uppercase tracking-[0.04em] whitespace-nowrap ${
+                  pathname.startsWith("/elections")
+                    ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
+                    : "text-[#333333] hover:text-[#000000]"
+                }`}
+              >
+                Elections
+              </Link>
+
               <button
                 type="button"
                 aria-expanded={statesOpen}
                 aria-controls="header-states-dropdown"
                 onClick={() => setStatesOpen((v) => !v)}
-                className="text-[13.5px] font-medium uppercase tracking-[0.05em] text-[#333333] hover:text-[#000000] whitespace-nowrap cursor-pointer"
+                className="text-[12.5px] lg:text-[13px] font-medium uppercase tracking-[0.04em] text-[#333333] hover:text-[#000000] whitespace-nowrap cursor-pointer"
               >
                 State results ▾
               </button>
             </nav>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="hidden md:block w-56 lg:w-64">
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden md:block w-44 lg:w-52">
               <UnitSearchBox electionSlug={electionSlug} office={office} />
             </div>
 
@@ -163,6 +176,16 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          <Link
+            href="/elections"
+            className={`text-[13px] font-medium uppercase tracking-[0.05em] shrink-0 ${
+              pathname.startsWith("/elections")
+                ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
+                : "text-[#333333]"
+            }`}
+          >
+            Elections
+          </Link>
           <button
             type="button"
             aria-expanded={statesOpen}
@@ -204,7 +227,14 @@ export function SiteHeader() {
                 <Link
                   key={st.slug}
                   href={`/${encodeURIComponent(electionSlug)}/${encodeURIComponent(
-                    office === "presidential" || office === "governorship" || office === "senate"
+                    [
+                      "presidential",
+                      "governorship",
+                      "senate",
+                      "house_of_reps",
+                      "state_assembly",
+                      "area_council",
+                    ].includes(office)
                       ? office
                       : "presidential"
                   )}/state/${encodeURIComponent(st.slug)}`}

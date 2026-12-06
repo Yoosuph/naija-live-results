@@ -9,12 +9,14 @@ import type {
   AdminReviewPayload,
   AdminUnitsMap,
   AdminUserInfo,
+  ChamberPayload,
   ElectionItem,
   LoginResponse,
   PartiesPayload,
   RaceSummary,
   ResultsPayload,
   SourceCircuitEntry,
+  StateHistoryPayload,
 } from "./types";
 
 export const DEFAULT_API_URL = "http://localhost:8000";
@@ -395,7 +397,7 @@ async function fetchJson<T>(path: string, init?: ApiFetchOptions): Promise<T> {
 
 export function buildResultsPath(params: {
   race?: string | number | null;
-  level?: "national" | "state" | "lga" | "ward";
+  level?: "national" | "constituency" | "state" | "lga" | "ward";
   state?: string;
   lga?: string;
   ward?: string;
@@ -431,12 +433,15 @@ export async function fetchElectionsResilient(
 }
 
 export async function fetchRaces(
-  params?: { election?: string; office?: string },
+  params?: { election?: string; office?: string; state?: string; district?: string; limit?: number },
   options?: ApiFetchOptions
 ): Promise<RaceSummary[]> {
   const search = new URLSearchParams();
   if (params?.election) search.set("election", params.election);
   if (params?.office) search.set("office", params.office);
+  if (params?.state) search.set("state", params.state);
+  if (params?.district) search.set("district", params.district);
+  if (params?.limit) search.set("limit", String(params.limit));
   const qs = search.toString();
   const data = await fetchJson<{ races: RaceSummary[] }>(
     `/api/races${qs ? `?${qs}` : ""}`,
@@ -448,7 +453,7 @@ export async function fetchRaces(
 export async function fetchResults(
   params: {
     race?: string | number | null;
-    level?: "national" | "state" | "lga" | "ward";
+    level?: "national" | "constituency" | "state" | "lga" | "ward";
     state?: string;
     lga?: string;
     ward?: string;
@@ -461,7 +466,7 @@ export async function fetchResults(
 export async function fetchResultsResilient(
   params: {
     race?: string | number | null;
-    level?: "national" | "state" | "lga" | "ward";
+    level?: "national" | "constituency" | "state" | "lga" | "ward";
     state?: string;
     lga?: string;
     ward?: string;
@@ -472,6 +477,89 @@ export async function fetchResultsResilient(
     fallbackToStale: true,
     ...options,
   });
+}
+
+export function buildChamberPath(params: {
+  office: string;
+  election?: string;
+  state?: string;
+}): string {
+  const search = new URLSearchParams();
+  search.set("office", params.office);
+  if (params.election) search.set("election", params.election);
+  if (params.state) search.set("state", params.state);
+  return `/api/chamber?${search.toString()}`;
+}
+
+export async function fetchChamber(
+  params: { office: string; election?: string; state?: string },
+  options?: ApiFetchOptions
+): Promise<ChamberPayload> {
+  return fetchJson<ChamberPayload>(buildChamberPath(params), options);
+}
+
+export async function fetchChamberResilient(
+  params: { office: string; election?: string; state?: string },
+  options?: ApiFetchOptions
+): Promise<ApiFetchResult<ChamberPayload>> {
+  return apiFetchWithMeta<ChamberPayload>(buildChamberPath(params), {
+    fallbackToStale: true,
+    ...options,
+  });
+}
+
+export function buildConstituencyResultsPath(params: {
+  election?: string;
+  office: string;
+  state: string;
+  district: string;
+}): string {
+  const search = new URLSearchParams();
+  if (params.election) search.set("election", params.election);
+  search.set("office", params.office);
+  search.set("state", params.state);
+  search.set("district", params.district);
+  return `/api/constituency-results?${search.toString()}`;
+}
+
+export async function fetchConstituencyResults(
+  params: { election?: string; office: string; state: string; district: string },
+  options?: ApiFetchOptions
+): Promise<ResultsPayload> {
+  return fetchJson<ResultsPayload>(buildConstituencyResultsPath(params), options);
+}
+
+export async function fetchConstituencyResultsResilient(
+  params: { election?: string; office: string; state: string; district: string },
+  options?: ApiFetchOptions
+): Promise<ApiFetchResult<ResultsPayload>> {
+  return apiFetchWithMeta<ResultsPayload>(buildConstituencyResultsPath(params), {
+    fallbackToStale: true,
+    ...options,
+  });
+}
+
+export async function fetchStateHistory(
+  stateSlug: string,
+  options?: ApiFetchOptions
+): Promise<StateHistoryPayload> {
+  return fetchJson<StateHistoryPayload>(
+    `/api/states/${encodeURIComponent(stateSlug)}/history`,
+    options
+  );
+}
+
+export async function fetchStateHistoryResilient(
+  stateSlug: string,
+  options?: ApiFetchOptions
+): Promise<ApiFetchResult<StateHistoryPayload>> {
+  return apiFetchWithMeta<StateHistoryPayload>(
+    `/api/states/${encodeURIComponent(stateSlug)}/history`,
+    {
+      fallbackToStale: true,
+      ...options,
+    }
+  );
 }
 
 export async function fetchParties(options?: ApiFetchOptions): Promise<PartiesPayload> {

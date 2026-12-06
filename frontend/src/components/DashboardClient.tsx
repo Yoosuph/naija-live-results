@@ -120,10 +120,19 @@ export function DashboardClient({
     ).values()
   );
 
-  function handleSelectRace(nextElectionSlug: string, nextOffice: string, nextRaceId: number) {
+  function handleSelectRace(nextElectionSlug: string, nextOffice: string, nextRaceId?: number) {
     setHighlight25CandidateId(null);
+    const chosenEl = elections.find((e) => e.slug === nextElectionSlug);
+    if (chosenEl?.is_off_cycle && chosenEl.state_slug) {
+      router.push(
+        `/${encodeURIComponent(nextElectionSlug)}/governorship/state/${encodeURIComponent(
+          chosenEl.state_slug
+        )}`
+      );
+      return;
+    }
     const base = `/${encodeURIComponent(nextElectionSlug)}/${encodeURIComponent(nextOffice)}`;
-    if (nextOffice === "presidential") {
+    if (nextOffice === "presidential" || !nextRaceId || ["senate", "house_of_reps", "state_assembly", "governorship", "area_council"].includes(nextOffice)) {
       router.push(base);
     } else {
       router.push(`${base}?race=${nextRaceId}`);
@@ -284,6 +293,7 @@ export function DashboardClient({
             sourceName={summary.source_name}
             lastUpdatedWat={lastUpdatedWat}
             partiesMap={partiesMap}
+            baselineLabel={race.baseline_label ?? "vs prior"}
           />
         </SectionErrorBoundary>
 
