@@ -1,6 +1,9 @@
 import { fetchElections, fetchRaces, fetchResults } from "./api";
 import type { ElectionItem, ResultsPayload } from "./types";
 
+const SERVER_META_REVALIDATE_SECONDS = 15;
+const SERVER_RESULTS_REVALIDATE_SECONDS = 5;
+
 export async function loadDashboardInitialData(options: {
   election?: string;
   office?: string;
@@ -13,7 +16,14 @@ export async function loadDashboardInitialData(options: {
   const { election, office, raceQuery } = options;
 
   try {
-    const [elections, races] = await Promise.all([fetchElections(), fetchRaces()]);
+    const [elections, races] = await Promise.all([
+      fetchElections({ revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }),
+      fetchRaces(undefined, {
+        revalidate: SERVER_META_REVALIDATE_SECONDS,
+        timeoutMs: 5_000,
+        retries: 1,
+      }),
+    ]);
     let raceParam: string | number | null = raceQuery?.trim() || null;
 
     if (!raceParam && election && office) {
@@ -28,10 +38,13 @@ export async function loadDashboardInitialData(options: {
       if (match) raceParam = match.id;
     }
 
-    const initialResults = await fetchResults({
-      race: raceParam,
-      level: "national",
-    });
+    const initialResults = await fetchResults(
+      {
+        race: raceParam,
+        level: "national",
+      },
+      { revalidate: SERVER_RESULTS_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+    );
 
     return {
       raceParam: raceParam ?? initialResults.race.id,
@@ -62,7 +75,11 @@ export async function loadScopedInitialData(options: {
   try {
     let raceParam: string | number | null = raceQuery?.trim() || null;
     if (!raceParam) {
-      const races = await fetchRaces();
+      const races = await fetchRaces(undefined, {
+        revalidate: SERVER_META_REVALIDATE_SECONDS,
+        timeoutMs: 5_000,
+        retries: 1,
+      });
       const match =
         races.find(
           (r) =>
@@ -75,12 +92,15 @@ export async function loadScopedInitialData(options: {
       if (match) raceParam = match.id;
     }
 
-    const initialResults = await fetchResults({
-      race: raceParam,
-      level,
-      state: stateSlug,
-      lga: lgaSlug,
-    });
+    const initialResults = await fetchResults(
+      {
+        race: raceParam,
+        level,
+        state: stateSlug,
+        lga: lgaSlug,
+      },
+      { revalidate: SERVER_RESULTS_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+    );
     return {
       raceParam: raceParam ?? initialResults.race.id,
       initialResults,

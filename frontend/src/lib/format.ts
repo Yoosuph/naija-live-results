@@ -71,6 +71,25 @@ export function formatWatTime(input: string | Date | null | undefined): string {
 }
 
 /**
+ * Format an ISO timestamp or Date as "HH:MM WAT" in Africa/Lagos (UTC+1).
+ */
+export function formatWatShortTime(input: string | Date | null | undefined): string {
+  const date = toValidDate(input);
+  if (!date) return "--:-- WAT";
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const hour = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return `${hour}:${minute} WAT`;
+}
+
+/**
  * Format an ISO timestamp or Date as "YYYY-MM-DD HH:MM:SS WAT" in Africa/Lagos (UTC+1).
  */
 export function formatWatDateTime(input: string | Date | null | undefined): string {
