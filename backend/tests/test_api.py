@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import logging
 
+import pytest
+from app.config import get_settings
+from app.main import app
 from app.models import AuditLog, DataPoint
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
@@ -110,6 +114,88 @@ def test_admin_auth_verify_and_reject_flow(client: TestClient, db_session: Sessi
     )
     assert r_reject.status_code == 200
     assert r_reject.json()["status"] == "rejected"
+
+
+    # Check response never echoes the admin token
+    assert "dev-admin-token" not in r_queue.text
+    assert "dev-admin-token" not in r_verify.text
+    assert "dev-admin-token" not in r_reject.text
+
+
+@pytest.mark.parametrize("token_override", [None, "dev-admin-token", ""])
+def test_production_refuses_admin_actions_when_token_unset_or_default(
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    token_override: str | None,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    if token_override is None:
+        monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("ADMIN_TOKEN", token_override)
+    get_settings.cache_clear()
+
+    caplog.set_level(logging.ERROR, logger="app.main")
+    headers = {"Authorization": "Bearer dev-admin-token"}
+
+    try:
+        with TestClient(app) as tc:
+            # Startup error logged without leaking token
+            error_messages = [
+                rec.message for rec in caplog.records if rec.levelno >= logging.ERROR
+            ]
+            assert any(
+                "ADMIN_TOKEN" in msg and "APP_ENV=production" in msg for msg in error_messages
+            )
+            assert all("dev-admin-token" not in msg for msg in error_messages)
+
+            # Public endpoints stay operational
+            assert tc.get("/api/health").status_code == 200
+
+            # All admin actions return 503 with a clear message and never echo any token
+            for method, url in (
+                ("GET", "/api/admin/review"),
+                ("POST", "/api/admin/datapoints/1/verify"),
+                ("POST", "/api/admin/datapoints/1/reject"),
+                ("POST", "/api/ingest/run"),
+            ):
+                resp = tc.request(method, url, headers=headers)
+                assert resp.status_code == 503
+                detail = resp.json()["detail"]
+                assert "ADMIN_TOKEN" in detail
+                assert "production" in detail.lower()
+                assert "dev-admin-token" not in resp.text
+    finally:
+        get_settings.cache_clear()
+
+
+def test_production_allows_admin_with_custom_token_and_never_echoes_token(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    custom_secret = "custom-prod-secret-value"
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ADMIN_TOKEN", custom_secret)
+    get_settings.cache_clear()
+    caplog.set_level(logging.ERROR, logger="app.main")
+
+    try:
+        with TestClient(app) as tc:
+            assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+            bad = tc.get("/api/admin/review", headers={"Authorization": "Bearer wrong-token"})
+            assert bad.status_code == 401
+            assert "wrong-token" not in bad.text
+            assert custom_secret not in bad.text
+
+            ok = tc.get("/api/admin/review", headers={"Authorization": f"Bearer {custom_secret}"})
+            assert ok.status_code == 200
+            assert custom_secret not in ok.text
+            assert custom_secret not in str(ok.headers)
+    finally:
+        get_settings.cache_clear()
 
 
 def test_sse_stream_emits_initial_update(client: TestClient) -> None:

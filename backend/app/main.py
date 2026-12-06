@@ -36,7 +36,12 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     init_db()
-    if settings.is_default_admin_token:
+    if settings.admin_disabled_in_production:
+        logger.error(
+            "ADMIN_TOKEN is unset or set to a development default while APP_ENV=production; "
+            "admin endpoints are disabled and will return HTTP 503."
+        )
+    elif settings.is_default_admin_token:
         logger.warning(
             "ADMIN_TOKEN is using the development default. Set ADMIN_TOKEN in .env for non-dev use."
         )
@@ -84,14 +89,24 @@ def require_admin_token(
     authorization: str | None = Header(default=None),
     x_admin_token: str | None = Header(default=None),
 ) -> str:
-    expected = get_settings().ADMIN_TOKEN
+    current_settings = get_settings()
+    if current_settings.admin_disabled_in_production:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Admin actions are disabled in production: ADMIN_TOKEN must be "
+                "configured with a non-default secret."
+            ),
+        )
+
+    expected = current_settings.ADMIN_TOKEN.strip()
     provided: str | None = None
     if authorization and authorization.lower().startswith("bearer "):
         provided = authorization[7:].strip()
     elif x_admin_token:
         provided = x_admin_token.strip()
 
-    if not provided or not secrets.compare_digest(provided, expected):
+    if not expected or not provided or not secrets.compare_digest(provided, expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing admin token",

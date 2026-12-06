@@ -9,6 +9,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 APP_DATA_DIR = Path(__file__).resolve().parent / "data"
 DEFAULT_DB_PATH = BACKEND_DIR / "data" / "results.db"
 DEV_DEFAULT_ADMIN_TOKEN = "dev-admin-token"
+DEV_PLACEHOLDER_ADMIN_TOKENS = frozenset({DEV_DEFAULT_ADMIN_TOKEN, "dev-admin-token-change-me"})
 
 
 class Settings(BaseSettings):
@@ -18,6 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    APP_ENV: str = "development"
     DATABASE_URL: str = f"sqlite:///{DEFAULT_DB_PATH}"
     ADMIN_TOKEN: str = DEV_DEFAULT_ADMIN_TOKEN
     CORS_ORIGINS: str = "http://localhost:3000"
@@ -41,8 +43,17 @@ class Settings(BaseSettings):
         return url
 
     @property
+    def is_production(self) -> bool:
+        return self.APP_ENV.strip().lower() == "production"
+
+    @property
     def is_default_admin_token(self) -> bool:
-        return self.ADMIN_TOKEN == DEV_DEFAULT_ADMIN_TOKEN
+        cleaned = self.ADMIN_TOKEN.strip()
+        return not cleaned or cleaned in DEV_PLACEHOLDER_ADMIN_TOKENS
+
+    @property
+    def admin_disabled_in_production(self) -> bool:
+        return self.is_production and self.is_default_admin_token
 
 
 @lru_cache
