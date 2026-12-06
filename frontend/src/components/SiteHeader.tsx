@@ -57,78 +57,35 @@ export function SiteHeader() {
   return (
     <header ref={headerRef} className="relative bg-white border-b-[4px] border-[#333333]">
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6">
-        {/* Top row: wordmark + desktop nav + search + utility links */}
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <div className="flex items-center gap-5 min-w-0">
-            <Link
-              href="/"
-              className="flex items-center gap-2 shrink-0 focus:outline-none focus-visible:underline"
-            >
-              <span
-                aria-hidden="true"
-                className="inline-block w-[3px] h-5"
-                style={{ backgroundColor: brand.accentColour }}
-              />
-              <span className="font-bold text-[17px] tracking-tight text-[#333333] whitespace-nowrap">
-                {brand.shortName}
-              </span>
-              <span className="text-[#CCCCCC] font-light" aria-hidden="true">
-                |
-              </span>
-              <span className="font-bold text-[16px] text-[#333333] whitespace-nowrap">
-                2027 <span className="font-normal">Election</span>
-              </span>
-            </Link>
+        {/* Row 1: wordmark, search (wide screens) and utility links. Nothing else lives here,
+            so the row can never overflow: the search only appears when there is room for it. */}
+        <div data-testid="header-row-top" className="flex items-center justify-between gap-4 py-2.5">
+          <Link
+            href="/"
+            className="flex items-center gap-2 shrink-0 min-w-0 focus:outline-none focus-visible:underline"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-block w-[3px] h-5"
+              style={{ backgroundColor: brand.accentColour }}
+            />
+            <span className="font-bold text-[17px] tracking-tight text-[#333333] whitespace-nowrap">
+              {brand.shortName}
+            </span>
+            <span className="hidden min-[400px]:inline text-[#CCCCCC] font-light" aria-hidden="true">
+              |
+            </span>
+            <span className="hidden min-[400px]:inline font-bold text-[16px] text-[#333333] whitespace-nowrap">
+              2027 <span className="font-normal">Election</span>
+            </span>
+          </Link>
 
-            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-3.5 lg:gap-4">
-              {officeNav.map((item) => {
-                const isActive =
-                  (pathname === "/" && item.officeKey === "presidential") ||
-                  pathname.includes(`/${item.officeKey}`);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`text-[12.5px] lg:text-[13px] font-medium uppercase tracking-[0.04em] whitespace-nowrap ${
-                      isActive
-                        ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
-                        : "text-[#333333] hover:text-[#000000]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-
-              <Link
-                href="/elections"
-                className={`text-[12.5px] lg:text-[13px] font-medium uppercase tracking-[0.04em] whitespace-nowrap ${
-                  pathname.startsWith("/elections")
-                    ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
-                    : "text-[#333333] hover:text-[#000000]"
-                }`}
-              >
-                Elections
-              </Link>
-
-              <button
-                type="button"
-                aria-expanded={statesOpen}
-                aria-controls="header-states-dropdown"
-                onClick={() => setStatesOpen((v) => !v)}
-                className="text-[12.5px] lg:text-[13px] font-medium uppercase tracking-[0.04em] text-[#333333] hover:text-[#000000] whitespace-nowrap cursor-pointer"
-              >
-                State results ▾
-              </button>
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden md:block w-44 lg:w-52">
+          <div className="flex items-center gap-4 min-w-0">
+            <div data-testid="header-search-desktop" className="hidden lg:block w-56 xl:w-64">
               <UnitSearchBox electionSlug={electionSlug} office={office} />
             </div>
 
-            <div className="flex items-center gap-3 text-[12px] font-medium uppercase tracking-[0.05em]">
+            <div className="flex items-center gap-3 shrink-0 text-[12px] font-medium uppercase tracking-[0.05em]">
               <Link
                 href="/admin/review"
                 className={`whitespace-nowrap ${
@@ -137,7 +94,7 @@ export function SiteHeader() {
                     : "text-[#666666] hover:text-[#333333]"
                 }`}
               >
-                Admin Review
+                Admin<span className="hidden sm:inline"> Review</span>
               </Link>
               <Link
                 href="/about"
@@ -153,10 +110,12 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Mobile row 2: horizontally scrolling uppercase office links */}
+        {/* Row 2: race navigation on its own line at every width. It scrolls sideways
+            when it is wider than the screen instead of running under other items. */}
         <nav
-          aria-label="Mobile race navigation"
-          className="md:hidden border-t border-[#EEEEEE] py-2 -mx-4 px-4 overflow-x-auto flex items-center gap-5 whitespace-nowrap"
+          aria-label="Primary navigation"
+          data-testid="header-nav"
+          className="border-t border-[#EEEEEE] py-2 -mx-4 px-4 sm:-mx-6 sm:px-6 overflow-x-auto flex items-center gap-5 whitespace-nowrap [scrollbar-width:none]"
         >
           {officeNav.map((item) => {
             const isActive =
@@ -166,10 +125,10 @@ export function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`text-[13px] font-medium uppercase tracking-[0.05em] shrink-0 ${
+                className={`text-[13px] font-medium uppercase tracking-[0.04em] shrink-0 ${
                   isActive
                     ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
-                    : "text-[#333333]"
+                    : "text-[#333333] hover:text-[#000000]"
                 }`}
               >
                 {item.label}
@@ -178,10 +137,10 @@ export function SiteHeader() {
           })}
           <Link
             href="/elections"
-            className={`text-[13px] font-medium uppercase tracking-[0.05em] shrink-0 ${
+            className={`text-[13px] font-medium uppercase tracking-[0.04em] shrink-0 ${
               pathname.startsWith("/elections")
                 ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
-                : "text-[#333333]"
+                : "text-[#333333] hover:text-[#000000]"
             }`}
           >
             Elections
@@ -191,14 +150,14 @@ export function SiteHeader() {
             aria-expanded={statesOpen}
             aria-controls="header-states-dropdown"
             onClick={() => setStatesOpen((v) => !v)}
-            className="text-[13px] font-medium uppercase tracking-[0.05em] text-[#333333] shrink-0"
+            className="text-[13px] font-medium uppercase tracking-[0.04em] text-[#333333] hover:text-[#000000] shrink-0 cursor-pointer"
           >
-            State ▾
+            State results ▾
           </button>
         </nav>
 
-        {/* Mobile row 3: search */}
-        <div className="md:hidden pb-2.5">
+        {/* Row 3 (below 1024px): full width search */}
+        <div data-testid="header-search-mobile" className="lg:hidden pb-2.5">
           <UnitSearchBox electionSlug={electionSlug} office={office} />
         </div>
       </div>
