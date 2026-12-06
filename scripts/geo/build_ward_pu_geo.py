@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from match_lib import best_match, norm, slugify  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "naija-live-results-geo-raw/build-in")
+RAW = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / f"{ROOT.name}-geo-raw/build-in")
 ADMIN = json.loads((ROOT / "backend/app/data/admin-units.json").read_text())
 
 STATE_ALIAS = {"fct-abuja": "fct", "federal-capital-territory": "fct", "abuja": "fct"}
