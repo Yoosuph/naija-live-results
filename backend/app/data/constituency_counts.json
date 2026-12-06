@@ -1,0 +1,198 @@
+{
+  "_source": "INEC distribution of senatorial districts, federal and state constituencies (INEC, Abuja), cross-checked with the Electoral Hub 2023 General Election Analysis (2024) and IFES 2023 election snapshot. Statutory totals: 109 senatorial districts, 360 federal constituencies, 991 state constituencies. INEC contested 993 state constituencies in 2023 because court judgments added 2; their states are not allocated here yet.",
+  "_status": "Counts verified at national level. Per-state state-constituency counts follow the INEC table and sum to 991.",
+  "totals": {
+    "senate": 109,
+    "house": 360,
+    "assembly_statutory": 991,
+    "assembly_contested_2023": 993,
+    "assembly_court_added_unallocated": 2
+  },
+  "states": {
+    "abia": {
+      "senate": 3,
+      "house": 8,
+      "assembly": 24
+    },
+    "adamawa": {
+      "senate": 3,
+      "house": 8,
+      "assembly": 25
+    },
+    "akwa-ibom": {
+      "senate": 3,
+      "house": 10,
+      "assembly": 26
+    },
+    "anambra": {
+      "senate": 3,
+      "house": 11,
+      "assembly": 30
+    },
+    "bauchi": {
+      "senate": 3,
+      "house": 12,
+      "assembly": 31
+    },
+    "bayelsa": {
+      "senate": 3,
+      "house": 5,
+      "assembly": 24
+    },
+    "benue": {
+      "senate": 3,
+      "house": 11,
+      "assembly": 30
+    },
+    "borno": {
+      "senate": 3,
+      "house": 10,
+      "assembly": 28
+    },
+    "cross-river": {
+      "senate": 3,
+      "house": 8,
+      "assembly": 25
+    },
+    "delta": {
+      "senate": 3,
+      "house": 10,
+      "assembly": 29
+    },
+    "ebonyi": {
+      "senate": 3,
+      "house": 6,
+      "assembly": 24
+    },
+    "edo": {
+      "senate": 3,
+      "house": 9,
+      "assembly": 24
+    },
+    "ekiti": {
+      "senate": 3,
+      "house": 6,
+      "assembly": 26
+    },
+    "enugu": {
+      "senate": 3,
+      "house": 8,
+      "assembly": 24
+    },
+    "fct": {
+      "senate": 1,
+      "house": 2,
+      "assembly": 0
+    },
+    "gombe": {
+      "senate": 3,
+      "house": 6,
+      "assembly": 24
+    },
+    "imo": {
+      "senate": 3,
+      "house": 10,
+      "assembly": 27
+    },
+    "jigawa": {
+      "senate": 3,
+      "house": 11,
+      "assembly": 30
+    },
+    "kaduna": {
+      "senate": 3,
+      "house": 16,
+      "assembly": 34
+    },
+    "kano": {
+      "senate": 3,
+      "house": 24,
+      "assembly": 40
+    },
+    "katsina": {
+      "senate": 3,
+      "house": 15,
+      "assembly": 34
+    },
+    "kebbi": {
+      "senate": 3,
+      "house": 8,
+      "assembly": 24
+    },
+    "kogi": {
+      "senate": 3,
+      "house": 9,
+      "assembly": 25
+    },
+    "kwara": {
+      "senate": 3,
+      "house": 6,
+      "assembly": 24
+    },
+    "lagos": {
+      "senate": 3,
+      "house": 24,
+      "assembly": 40
+    },
+    "nasarawa": {
+      "senate": 3,
+      "house": 5,
+      "assembly": 24
+    },
+    "niger": {
+      "senate": 3,
+      "house": 10,
+      "assembly": 27
+    },
+    "ogun": {
+      "senate": 3,
+      "house": 9,
+      "assembly": 26
+    },
+    "ondo": {
+      "senate": 3,
+      "house": 9,
+      "assembly": 26
+    },
+    "osun": {
+      "senate": 3,
+      "house": 9,
+      "assembly": 26
+    },
+    "oyo": {
+      "senate": 3,
+      "house": 14,
+      "assembly": 32
+    },
+    "plateau": {
+      "senate": 3,
+      "house": 8,
+      "assembly": 24
+    },
+    "rivers": {
+      "senate": 3,
+      "house": 13,
+      "assembly": 32
+    },
+    "sokoto": {
+      "senate": 3,
+      "house": 11,
+      "assembly": 30
+    },
+    "taraba": {
+      "senate": 3,
+      "house": 6,
+      "assembly": 24
+    },
+    "yobe": {
+      "senate": 3,
+      "house": 6,
+      "assembly": 24
+    },
+    "zamfara": {
+      "senate": 3,
+      "house": 7,
+      "assembly": 24
+    }
+  }
+}

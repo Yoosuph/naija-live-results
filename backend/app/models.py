@@ -16,10 +16,43 @@ class Election(SQLModel, table=True):
     slug: str = Field(index=True, unique=True)
     name: str
     date: str
-    type: str = Field(index=True)  # presidential|governorship|senate|house_of_reps|state_assembly
+    type: str = Field(
+        index=True
+    )  # presidential|governorship|senate|house_of_reps|state_assembly|general
     cycle: int = Field(index=True)
     status: str = Field(default="live")  # upcoming|live|completed
     is_demo: bool = Field(default=True)
+    is_off_cycle: bool = Field(default=False, index=True)
+    state_slug: str | None = Field(default=None, index=True)
+    prior_election_slug: str | None = Field(default=None, index=True)
+
+
+class Constituency(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint("office", "state_slug", "slug", name="uq_constituency_office_state_slug"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    slug: str = Field(index=True)
+    office: str = Field(index=True)  # senate|house_of_reps|state_assembly|area_council
+    state_slug: str = Field(foreign_key="state.slug", index=True)
+    name: str
+    code: str | None = Field(default=None, index=True)
+    is_demo_mapping: bool = Field(default=True)
+    mapping_note: str | None = Field(default=None)
+    registered_voters: int = Field(default=0)
+    units_expected: int = Field(default=0)
+
+
+class ConstituencyMember(SQLModel, table=True):
+    __table_args__ = (Index("ix_cm_office_state_lga", "office", "state_slug", "lga_slug"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    constituency_id: int = Field(foreign_key="constituency.id", index=True)
+    office: str = Field(index=True)
+    state_slug: str = Field(index=True)
+    lga_slug: str = Field(index=True)
+    ward_slug: str | None = Field(default=None, index=True)
 
 
 class Race(SQLModel, table=True):
@@ -30,9 +63,13 @@ class Race(SQLModel, table=True):
     slug: str = Field(index=True)
     office: str = Field(index=True)
     name: str
-    scope: str = Field(index=True)  # national|state|senatorial_district|...
+    scope: str = Field(
+        index=True
+    )  # national|state|senatorial_district|federal_constituency|state_constituency|area_council
     state_slug: str | None = Field(default=None, index=True)
     district_name: str | None = Field(default=None)
+    district_slug: str | None = Field(default=None, index=True)
+    constituency_id: int | None = Field(default=None, foreign_key="constituency.id", index=True)
     status: str = Field(default="live")  # not_started|live|too_early_to_call|called|declared
     called_candidate_id: int | None = Field(default=None)
     declared_by_inec: bool = Field(default=False)
