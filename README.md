@@ -267,7 +267,75 @@ All product branding—name, short wordmark, tagline, domain, contact email, acc
    cd frontend && npm run build
    ```
 
-> **Note on Docker / OCI labels:** When adding `Dockerfile` or `compose.yaml` in a future deployment milestone, read `productName`, `tagline`, and `credits` from `brand.config.json` (or sync marked `<!-- brand:... -->` comments / build args) rather than hardcoding image titles.
+> **Note on Docker / OCI labels:** Both `backend/Dockerfile` and `frontend/Dockerfile` read `brand.config.json` and `brand.schema.json` from the repository root build context rather than hardcoding image titles.
+
+---
+
+## Run with Docker
+
+The root [`docker-compose.yml`](docker-compose.yml) runs the full five-service stack (`postgres:17`, `redis:7`, `api`, `worker`, and `web`):
+
+```bash
+cp .env.example .env
+# Edit .env before production use (set strong SECRET_KEY and ADMIN_BOOTSTRAP_PASSWORD)
+docker compose up --build
+```
+
+- `api` (`backend/Dockerfile`, `python:3.13-slim`, non-root user) runs Alembic migrations, seeds demo data if empty (`SEED_PROFILE=lite`), ensures the bootstrap admin user, serves FastAPI on port `8000`, and exposes `/healthz`.
+- `worker` runs `python -m app.worker` against Postgres + Redis using the same backend image (`INGEST_ENABLED=0` on `api` so ingestion runs in its dedicated container).
+- `web` (`frontend/Dockerfile`, `node:22-alpine` multi-stage Next.js standalone build, non-root user) serves the Next.js app on port `3000`.
+- Validate Compose syntax and Dockerfile invariants without Docker installed via `backend/.venv/bin/pytest tests/test_containers.py -v`.
+
+---
+
+## E2E
+
+End-to-end tests live in [`frontend/e2e/`](frontend/e2e/) using `@playwright/test` and [`frontend/playwright.config.ts`](frontend/playwright.config.ts).
+
+```bash
+cd frontend
+# In a fresh environment / CI, install Chromium once:
+# npx playwright install chromium --with-deps
+
+npm run e2e
+```
+
+Playwright automatically boots an isolated FastAPI server (`APP_ENV=test`, SQLite, `SEED_PROFILE=lite`, ephemeral test admin credentials via env vars) and the production Next.js server, covering:
+
+- National 37-unit map → Kano 44-LGA map → Bebeji ward map → matched ward polling unit table drill-down
+- Anchored hover tooltip placement beside hovered states
+- Mobile `390px` touch tap flow and layout overflow checks
+- Editorial `/admin/review` login, approving a pending `Unofficial` datapoint, and verifying the public ward page updates to `Verified`
+- Race selector office switching, footer credit link (`Crafted and Designed by InnovaTech`), `/elections` index, and constituency pages
+
+---
+
+## Load testing
+
+Public read endpoints and `/api/stream` SSE connections can be benchmarked with [Locust](load/locustfile.py) and [`load/run_load.py`](load/run_load.py):
+
+```bash
+python3 -m venv load/.venv
+load/.venv/bin/pip install -r load/requirements.txt
+
+DATABASE_URL="postgresql://nlr@127.0.0.1:5433/elections" \
+REDIS_URL="redis://127.0.0.1:6380/0" \
+  python3 load/run_load.py --duration 60s --users 50 --spawn-rate 10
+```
+
+See [`load/RESULTS.md`](load/RESULTS.md) for the recorded 60-second / 50-user benchmark results against PostgreSQL 17 and Redis, and the hot-spot optimizations applied.
+
+---
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every `push` and `pull_request` with no secrets required:
+
+- **`brand`**: executes `scripts/check-brand.sh` to enforce `brand.config.json` single-source branding
+- **`backend`**: Python 3.13, pip cache, `ruff check .`, and `pytest` on SQLite
+- **`backend-postgres-redis`**: PostgreSQL 17 + Redis 7 services, `alembic upgrade head`, and `pytest --postgres`
+- **`frontend`**: Node 22, `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`
+- **`e2e`**: installs Playwright Chromium and runs `npm run e2e` (uploading `playwright-report/` and `test-results/` on failure)
 
 ---
 
@@ -276,6 +344,7 @@ All product branding—name, short wordmark, tagline, domain, contact email, acc
 ```bash
 make lint   # Ruff (backend) + ESLint & tsc --noEmit (frontend)
 make test   # Pytest (SQLite default) + Vitest (frontend)
+cd frontend && npm run build && npm run e2e
 
 # Run backend tests against PostgreSQL & Redis:
 cd backend
