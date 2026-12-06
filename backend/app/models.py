@@ -56,7 +56,17 @@ class ConstituencyMember(SQLModel, table=True):
 
 
 class Race(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("election_id", "slug", name="uq_race_election_slug"),)
+    __table_args__ = (
+        UniqueConstraint("election_id", "slug", name="uq_race_election_slug"),
+        Index("ix_race_election_office_state", "election_id", "office", "state_slug"),
+        Index(
+            "ix_race_election_office_state_dist",
+            "election_id",
+            "office",
+            "state_slug",
+            "district_slug",
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     election_id: int = Field(foreign_key="election.id", index=True)
@@ -100,7 +110,10 @@ class LGA(SQLModel, table=True):
 
 
 class Ward(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("lga_id", "slug", name="uq_ward_lga_slug"),)
+    __table_args__ = (
+        UniqueConstraint("lga_id", "slug", name="uq_ward_lga_slug"),
+        Index("ix_ward_state_lga_slug", "state_slug", "lga_slug", "slug"),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     lga_id: int = Field(foreign_key="lga.id", index=True)

@@ -7,6 +7,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
@@ -121,9 +122,24 @@ def _public_etag_response(
     )
 
 
-def _static_etag_response(request: Request, payload: dict[str, Any]) -> Response:
+@lru_cache(maxsize=8)
+def _cached_static_bytes_etag(cache_id: str) -> tuple[bytes, str]:
+    if cache_id == "brand":
+        payload: Any = brand.to_public_dict()
+    elif cache_id == "parties":
+        payload = list_parties_payload()
+    elif cache_id == "admin_units":
+        path = APP_DATA_DIR / "admin-units.json"
+        with path.open("r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+    else:
+        raise ValueError(f"Unknown static payload id: {cache_id}")
     body_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    etag = compute_strong_etag(body_bytes)
+    return body_bytes, compute_strong_etag(body_bytes)
+
+
+def _static_etag_response(request: Request, cache_id: str) -> Response:
+    body_bytes, etag = _cached_static_bytes_etag(cache_id)
     if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(
             status_code=status.HTTP_304_NOT_MODIFIED,
@@ -255,20 +271,17 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/brand")
 def get_brand_info(request: Request) -> Response:
-    return _static_etag_response(request, brand.to_public_dict())
+    return _static_etag_response(request, "brand")
 
 
 @app.get("/api/parties")
 def get_parties(request: Request) -> Response:
-    return _static_etag_response(request, list_parties_payload())
+    return _static_etag_response(request, "parties")
 
 
 @app.get("/api/geo/admin-units")
 def get_admin_units(request: Request) -> Response:
-    path = APP_DATA_DIR / "admin-units.json"
-    with path.open("r", encoding="utf-8") as fh:
-        data = json.load(fh)
-    return _static_etag_response(request, data)
+    return _static_etag_response(request, "admin_units")
 
 
 @app.get("/api/elections")
@@ -460,22 +473,24 @@ def get_chamber_overview(
     state: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
     session: Session = Depends(get_session),
 ) -> Response:
-    if state:
-        st_obj = session.get(State, state)
-        if st_obj is None:
-            raise HTTPException(status_code=404, detail="State not found")
+    def _load() -> dict[str, Any]:
+        if state:
+            st_obj = session.get(State, state)
+            if st_obj is None:
+                raise HTTPException(status_code=404, detail="State not found")
+        return build_chamber_payload(
+            session,
+            election_slug=election,
+            office=office,
+            state_slug=state,
+        )
 
     cache_key = f"chamber:{election or ''}:{office}:{state or ''}"
     return _public_etag_response(
         request,
         cache_key=cache_key,
         endpoint="/api/chamber",
-        loader=lambda: build_chamber_payload(
-            session,
-            election_slug=election,
-            office=office,
-            state_slug=state,
-        ),
+        loader=_load,
     )
 
 
@@ -488,30 +503,32 @@ def get_constituency_results(
     election: str = Query(default="2027", max_length=64),
     session: Session = Depends(get_session),
 ) -> Response:
-    race_obj = session.exec(
-        select(Race)
-        .join(Election)
-        .where(
-            Election.slug == election,
-            Race.office == office,
-            Race.state_slug == state,
-            Race.district_slug == district,
-        )
-    ).first()
-    if race_obj is None:
-        raise HTTPException(status_code=404, detail="Constituency race not found")
-
-    cache_key = f"const-results:{race_obj.id}:{state}:{district}"
-    return _public_etag_response(
-        request,
-        cache_key=cache_key,
-        endpoint="/api/constituency-results",
-        loader=lambda: build_results_payload(
+    def _load() -> dict[str, Any]:
+        race_obj = session.exec(
+            select(Race)
+            .join(Election)
+            .where(
+                Election.slug == election,
+                Race.office == office,
+                Race.state_slug == state,
+                Race.district_slug == district,
+            )
+        ).first()
+        if race_obj is None:
+            raise HTTPException(status_code=404, detail="Constituency race not found")
+        return build_results_payload(
             session,
             race=race_obj,
             level="constituency",
             state_slug=state,
-        ),
+        )
+
+    cache_key = f"const-results:{election}:{office}:{state}:{district}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/constituency-results",
+        loader=_load,
     )
 
 
@@ -521,15 +538,17 @@ def get_state_history(
     state_slug: str,
     session: Session = Depends(get_session),
 ) -> Response:
-    st_obj = session.get(State, state_slug)
-    if st_obj is None:
-        raise HTTPException(status_code=404, detail="State not found")
+    def _load() -> dict[str, Any]:
+        st_obj = session.get(State, state_slug)
+        if st_obj is None:
+            raise HTTPException(status_code=404, detail="State not found")
+        return build_state_history_payload(session, state_slug=state_slug)
 
     return _public_etag_response(
         request,
         cache_key=f"state-history:{state_slug}",
         endpoint="/api/states/history",
-        loader=lambda: build_state_history_payload(session, state_slug=state_slug),
+        loader=_load,
     )
 
 
@@ -552,18 +571,11 @@ def get_results(
     if level == "ward" and not ward:
         raise HTTPException(status_code=400, detail="ward query parameter is required")
 
-    race_obj = resolve_race(session, race)
-    if race_obj is None:
-        raise HTTPException(status_code=404, detail="Race not found")
-
-    cache_key = (
-        f"results:{race_obj.id}:{level}:{state or ''}:{lga or ''}:{ward or ''}:{limit}:{offset}"
-    )
-    return _public_etag_response(
-        request,
-        cache_key=cache_key,
-        endpoint="/api/results",
-        loader=lambda: build_results_payload(
+    def _load() -> dict[str, Any]:
+        race_obj = resolve_race(session, race)
+        if race_obj is None:
+            raise HTTPException(status_code=404, detail="Race not found")
+        return build_results_payload(
             session,
             race=race_obj,
             level=level,
@@ -572,7 +584,16 @@ def get_results(
             ward_slug=ward,
             limit=limit,
             offset=offset,
-        ),
+        )
+
+    cache_key = (
+        f"results:q:{race or ''}:{level}:{state or ''}:{lga or ''}:{ward or ''}:{limit}:{offset}"
+    )
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/results",
+        loader=_load,
     )
 
 
@@ -587,16 +608,11 @@ def get_polling_units_paginated(
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
 ) -> Response:
-    race_obj = resolve_race(session, race)
-    if race_obj is None:
-        raise HTTPException(status_code=404, detail="Race not found")
-
-    cache_key = f"pu:{race_obj.id}:{state}:{lga}:{ward or ''}:{limit}:{offset}"
-    return _public_etag_response(
-        request,
-        cache_key=cache_key,
-        endpoint="/api/results/polling-units",
-        loader=lambda: build_polling_units_page(
+    def _load() -> dict[str, Any]:
+        race_obj = resolve_race(session, race)
+        if race_obj is None:
+            raise HTTPException(status_code=404, detail="Race not found")
+        return build_polling_units_page(
             session,
             race=race_obj,
             state_slug=state,
@@ -604,7 +620,14 @@ def get_polling_units_paginated(
             ward_slug=ward,
             limit=limit,
             offset=offset,
-        ),
+        )
+
+    cache_key = f"pu:q:{race or ''}:{state}:{lga}:{ward or ''}:{limit}:{offset}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/results/polling-units",
+        loader=_load,
     )
 
 

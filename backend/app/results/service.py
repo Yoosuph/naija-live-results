@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.delimitation import (
@@ -600,9 +601,27 @@ def _collect_sources(
     lga_slug: str | None = None,
     ward_slug: str | None = None,
 ) -> list[dict[str, Any]]:
-    stmt = select(DataPoint).where(
-        DataPoint.race_id == race_id,
-        DataPoint.status != "quarantined",
+    stmt = (
+        select(
+            DataPoint.source_id,
+            DataPoint.source_kind,
+            DataPoint.source_name,
+            DataPoint.source_url,
+            DataPoint.status,
+            func.count(),
+            func.max(DataPoint.fetched_at),
+        )
+        .where(
+            DataPoint.race_id == race_id,
+            DataPoint.status != "quarantined",
+        )
+        .group_by(
+            DataPoint.source_id,
+            DataPoint.source_kind,
+            DataPoint.source_name,
+            DataPoint.source_url,
+            DataPoint.status,
+        )
     )
     if state_slug:
         stmt = stmt.where(DataPoint.state_slug == state_slug)
@@ -610,35 +629,39 @@ def _collect_sources(
         stmt = stmt.where(DataPoint.lga_slug == lga_slug)
     if ward_slug:
         stmt = stmt.where(DataPoint.ward_slug == ward_slug)
-    dps = session.exec(stmt).all()
+
+    rows = session.exec(stmt).all()
     by_source: dict[str, dict[str, Any]] = {}
-    for dp in dps:
+    for source_id, source_kind, source_name, source_url, dp_status, cnt, max_fetched in rows:
         entry = by_source.setdefault(
-            dp.source_id,
+            source_id,
             {
-                "source_id": dp.source_id,
-                "source_kind": dp.source_kind,
-                "source_name": dp.source_name,
-                "source_url": dp.source_url,
+                "source_id": source_id,
+                "source_kind": source_kind,
+                "source_name": source_name,
+                "source_url": source_url,
                 "total_datapoints": 0,
                 "verified_count": 0,
                 "unofficial_count": 0,
                 "conflict_count": 0,
                 "rejected_count": 0,
-                "last_fetched_at": dp.fetched_at,
+                "last_fetched_at": max_fetched,
             },
         )
-        entry["total_datapoints"] += 1
-        key = f"{dp.status}_count"
+        cnt_int = int(cnt)
+        entry["total_datapoints"] += cnt_int
+        key = f"{dp_status}_count"
         if key in entry:
-            entry[key] += 1
-        if dp.fetched_at > entry["last_fetched_at"]:
-            entry["last_fetched_at"] = dp.fetched_at
+            entry[key] += cnt_int
+        if max_fetched is not None and (
+            entry["last_fetched_at"] is None or max_fetched > entry["last_fetched_at"]
+        ):
+            entry["last_fetched_at"] = max_fetched
 
     result = []
     for entry in by_source.values():
         last_dt = entry.pop("last_fetched_at")
-        entry["last_fetched_at"] = last_dt.isoformat()
+        entry["last_fetched_at"] = last_dt.isoformat() if last_dt else None
         entry["last_fetched_at_wat"] = format_wat(last_dt)
         result.append(entry)
     return sorted(result, key=lambda x: (-x["verified_count"], -x["total_datapoints"]))
