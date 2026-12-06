@@ -4,6 +4,7 @@ import json
 import logging
 
 import pytest
+from app.brand import get_brand
 from app.config import get_settings
 from app.main import app
 from app.models import AuditLog, DataPoint
@@ -141,7 +142,7 @@ def test_production_refuses_admin_actions_when_token_unset_or_default(
         monkeypatch.setenv("ADMIN_TOKEN", token_override)
     get_settings.cache_clear()
 
-    caplog.set_level(logging.ERROR, logger="app.main")
+    caplog.set_level(logging.ERROR, logger=get_brand().logger_name)
     headers = {"Authorization": "Bearer dev-admin-token"}
 
     try:
@@ -184,7 +185,7 @@ def test_production_allows_admin_with_custom_token_and_never_echoes_token(
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("ADMIN_TOKEN", custom_secret)
     get_settings.cache_clear()
-    caplog.set_level(logging.ERROR, logger="app.main")
+    caplog.set_level(logging.ERROR, logger=get_brand().logger_name)
 
     try:
         with TestClient(app) as tc:

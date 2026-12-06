@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from sqlmodel import Session, select
 
+from app.brand import get_brand
 from app.events import broadcaster
 from app.ingest.base import FetchContext, NormalisedResult, SourceAdapter
 from app.ingest.fetcher import PoliteFetcher
@@ -15,7 +16,7 @@ from app.ingest.registry import default_registry
 from app.models import AuditLog, Candidate, DataPoint, Election, Race, UnmappedUnit
 from app.results.service import apply_datapoints_for_unit
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(f"{get_brand().logger_name}.ingest.runner")
 
 
 @dataclass(slots=True)

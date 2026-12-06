@@ -8,9 +8,9 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
-DEFAULT_USER_AGENT = (
-    "NaijaLiveResultsBot/0.1 (+https://innovatech-ng.com; election-results-aggregator)"
-)
+from app.brand import get_brand
+
+DEFAULT_USER_AGENT = get_brand().user_agent
 
 
 @dataclass(slots=True)

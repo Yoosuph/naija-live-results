@@ -1,7 +1,7 @@
 [project]
 name = "naija-live-results-backend"
 version = "0.1.0"
-description = "Naija Live Results FastAPI backend and election ingestion engine"
+description = "Live election results FastAPI backend and election ingestion engine"
 requires-python = ">=3.13"
 
 [tool.ruff]

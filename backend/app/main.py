@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 from sse_starlette.sse import EventSourceResponse
 
+from app.brand import get_brand
 from app.config import APP_DATA_DIR, get_settings
 from app.db import get_engine, get_session, init_db
 from app.events import broadcaster
@@ -29,7 +30,8 @@ from app.results.service import (
     resolve_race,
 )
 
-logger = logging.getLogger(__name__)
+brand = get_brand()
+logger = logging.getLogger(f"{brand.logger_name}.main")
 
 
 @asynccontextmanager
@@ -70,9 +72,14 @@ async def lifespan(_app: FastAPI):
 
 settings = get_settings()
 app = FastAPI(
-    title="Naija Live Results API",
+    title=f"{brand.product_name} API",
     version="0.1.0",
-    description="Live Nigerian election results API (Demo platform)",
+    description=f"{brand.tagline} — {brand.social.description}",
+    contact={
+        "name": brand.credits.text,
+        "url": brand.credits.url,
+        "email": brand.contact_email,
+    },
     lifespan=lifespan,
 )
 
@@ -120,9 +127,15 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "demo": True,
+        "product": brand.product_name,
         "timestamp": now.isoformat(),
         "timestamp_wat": format_wat(now),
     }
+
+
+@app.get("/api/brand")
+def get_brand_info() -> dict[str, Any]:
+    return brand.to_public_dict()
 
 
 @app.get("/api/parties")

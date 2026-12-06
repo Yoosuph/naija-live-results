@@ -6,6 +6,7 @@ import logging
 
 from sqlmodel import Session
 
+from app.brand import get_brand
 from app.config import get_settings
 from app.db import get_engine, init_db
 from app.ingest.runner import run_ingest_once, run_ingest_watch
@@ -14,7 +15,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Naija Live Results ingestion runner")
+    brand = get_brand()
+    parser = argparse.ArgumentParser(description=f"{brand.product_name} ingestion runner")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--once", action="store_true", help="Run all adapters once and exit")
     mode.add_argument("--watch", action="store_true", help="Run adapters on a repeating interval")

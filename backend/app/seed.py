@@ -10,6 +10,7 @@ from pathlib import Path
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
+from app.brand import get_brand
 from app.config import APP_DATA_DIR
 from app.db import get_engine, init_db
 from app.models import (
@@ -1145,7 +1146,8 @@ def seed_database(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed Naija Live Results demo database")
+    brand = get_brand()
+    parser = argparse.ArgumentParser(description=f"Seed {brand.product_name} demo database")
     parser.add_argument("--no-reset", action="store_true", help="Skip if already seeded")
     args = parser.parse_args()
 
