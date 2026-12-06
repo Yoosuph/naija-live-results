@@ -329,7 +329,7 @@ See [`load/RESULTS.md`](load/RESULTS.md) for the recorded 60-second / 50-user be
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every `push` and `pull_request` with no secrets required:
+[`ci/github-actions-ci.yml`](ci/github-actions-ci.yml) is the CI workflow. It is staged outside `.github/workflows/` because the current GitHub token lacks the `workflow` scope; move it to `.github/workflows/ci.yml` to enable it. It runs on every `push` and `pull_request` with no secrets required:
 
 - **`brand`**: executes `scripts/check-brand.sh` to enforce `brand.config.json` single-source branding
 - **`backend`**: Python 3.13, pip cache, `ruff check .`, and `pytest` on SQLite
