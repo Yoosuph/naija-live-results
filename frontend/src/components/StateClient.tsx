@@ -9,6 +9,8 @@ import { formatNumber, formatPct } from "@/lib/format";
 import type { ResultsPayload } from "@/lib/types";
 import { CandidateSummary } from "./CandidateSummary";
 import { ChoroplethMap } from "./ChoroplethMap";
+import { LiveStatusLine } from "./LiveStatusLine";
+import { OfflineStaleNotice } from "./OfflineStaleNotice";
 import { SourcesPanel } from "./SourcesPanel";
 import { StateSilhouette } from "./StateSilhouette";
 import { DataStatusText } from "./StatusBadges";
@@ -50,6 +52,9 @@ export function StateClient({
     lastUpdatedWat,
     isPaused,
     connectionMode,
+    statusLine,
+    isOffline,
+    staleSavedAt,
     togglePause,
     refreshNow,
   } = useLiveResults({
@@ -137,30 +142,24 @@ export function StateClient({
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="tabular-nums">
-            <strong className="font-semibold text-[#333333]">
-              {isPaused ? "Paused" : connectionMode === "sse" ? "Live" : "Live (30s poll)"}
-            </strong>{" "}
-            · Updated <span className="text-[#333333]">{lastUpdatedWat}</span>
-          </span>
-          <button
-            type="button"
-            onClick={togglePause}
-            className="px-2 py-0.5 rounded-[2px] border border-[#CCCCCC] bg-white hover:bg-[#F4F4F4] text-[11px] font-semibold text-[#333333] cursor-pointer"
-          >
-            {isPaused ? "Resume" : "Pause"}
-          </button>
-          <button
-            type="button"
-            onClick={refreshNow}
-            disabled={refreshing}
-            className="px-2 py-0.5 rounded-[2px] border border-[#CCCCCC] bg-white hover:bg-[#F4F4F4] text-[11px] font-semibold text-[#333333] disabled:opacity-50 cursor-pointer"
-          >
-            {refreshing ? "Refreshing…" : "Refresh"}
-          </button>
-        </div>
+        <LiveStatusLine
+          statusLine={statusLine}
+          connectionMode={connectionMode}
+          isPaused={isPaused}
+          refreshing={refreshing}
+          onTogglePause={togglePause}
+          onRefreshNow={refreshNow}
+        />
       </div>
+
+      {isOffline && (
+        <OfflineStaleNotice
+          savedAt={staleSavedAt}
+          fallbackUpdatedAt={race.last_updated}
+          refreshing={refreshing}
+          onRetry={refreshNow}
+        />
+      )}
 
       {/* Centred State Silhouette, H1, Key Races Links, Intro */}
       <header className="text-center space-y-3">

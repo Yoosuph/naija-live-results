@@ -1,11 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchElections, fetchParties, fetchResults, getApiBaseUrl } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  buildResultsPath,
+  fetchElectionsResilient,
+  fetchPartiesResilient,
+  fetchResultsResilient,
+  getCachedEntrySync,
+  seedApiCache,
+} from "@/lib/api";
 import { formatWatTime } from "@/lib/format";
+import {
+  createInitialLiveStatus,
+  formatLiveStatusLine,
+  reduceLiveStatus,
+  type LiveConnectionState,
+} from "@/lib/live-status";
+import { startLiveStreamClient, type LiveStreamHandle } from "@/lib/live-stream";
 import type { ElectionItem, PartiesPayload, PartyMeta, ResultsPayload } from "@/lib/types";
 
-export type LiveConnectionMode = "sse" | "polling" | "paused";
+export type LiveConnectionMode = LiveConnectionState;
 
 interface UseLiveResultsOptions {
   raceParam?: string | number | null;
@@ -30,48 +44,135 @@ export function useLiveResults({
   const [loading, setLoading] = useState<boolean>(!initialResults);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [isPaused, setIsPaused] = useState<boolean>(false);
-  const [connectionMode, setConnectionMode] = useState<LiveConnectionMode>("sse");
-  const [lastUpdatedWat, setLastUpdatedWat] = useState<string>(
-    initialResults?.race.last_updated_time_wat ??
-      formatWatTime(initialResults?.race.last_updated)
+  const [isStale, setIsStale] = useState<boolean>(false);
+  const [staleSavedAt, setStaleSavedAt] = useState<string | null>(null);
+
+  const [statusCtx, dispatchStatus] = useReducer(
+    reduceLiveStatus,
+    {
+      lastUpdatedIso: initialResults?.race.last_updated ?? null,
+      lastUpdatedWat:
+        initialResults?.race.last_updated_time_wat ??
+        (initialResults?.race.last_updated
+          ? formatWatTime(initialResults.race.last_updated)
+          : null),
+      lastKnownSavedAt: initialResults?.race.last_updated ?? null,
+    },
+    createInitialLiveStatus
   );
 
-  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const streamRef = useRef<LiveStreamHandle | null>(null);
+  const partiesRef = useRef<PartiesPayload | null>(null);
+  partiesRef.current = parties;
+  const resultsRef = useRef<ResultsPayload | null>(results);
+  resultsRef.current = results;
+
+  const resultsPath = useMemo(
+    () =>
+      buildResultsPath({
+        race: raceParam,
+        level,
+        state: stateSlug,
+        lga: lgaSlug,
+      }),
+    [raceParam, level, stateSlug, lgaSlug]
+  );
+
+  // Seed persistent cache from SSR initial data or hydrate immediately from cache if SSR failed
+  useEffect(() => {
+    if (initialResults) {
+      seedApiCache(resultsPath, initialResults, initialResults.race.last_updated);
+    } else {
+      const cached = getCachedEntrySync<ResultsPayload>(resultsPath);
+      if (cached) {
+        setResults(cached.data);
+        setLoading(false);
+        setIsStale(true);
+        setStaleSavedAt(cached.savedAt);
+        dispatchStatus({
+          type: "POLL_FAILURE",
+          savedAt: cached.savedAt,
+        });
+      }
+    }
+    if (initialElections.length > 0) {
+      seedApiCache("/api/elections", { elections: initialElections });
+    } else {
+      const cachedElec = getCachedEntrySync<{ elections: ElectionItem[] }>("/api/elections");
+      if (cachedElec?.data?.elections) {
+        setElections(cachedElec.data.elections);
+      }
+    }
+  }, [initialResults, initialElections, resultsPath]);
 
   const loadData = useCallback(
-    async (silent = false) => {
+    async (silent = false): Promise<boolean> => {
       if (silent) {
         setRefreshing(true);
-      } else {
+      } else if (!resultsRef.current) {
         setLoading(true);
       }
+
       try {
-        const [resPayload, elecList, partiesData] = await Promise.all([
-          fetchResults({
+        const [resResult, elecResult, partiesResult] = await Promise.all([
+          fetchResultsResilient({
             race: raceParam,
             level,
             state: stateSlug,
             lga: lgaSlug,
           }),
-          fetchElections(),
-          parties ? Promise.resolve(parties) : fetchParties(),
+          fetchElectionsResilient().catch(() => null),
+          partiesRef.current
+            ? Promise.resolve(null)
+            : fetchPartiesResilient().catch(() => null),
         ]);
-        setResults(resPayload);
-        setElections(elecList);
-        if (!parties) setParties(partiesData);
-        setLastUpdatedWat(
-          resPayload.race.last_updated_time_wat ?? formatWatTime(resPayload.race.last_updated)
-        );
+
+        setResults(resResult.data);
+        if (elecResult) setElections(elecResult.data);
+        if (partiesResult) setParties(partiesResult.data);
+
+        const wat =
+          resResult.data.race.last_updated_time_wat ??
+          formatWatTime(resResult.data.race.last_updated);
+
+        if (resResult.isStale) {
+          setIsStale(true);
+          setStaleSavedAt(resResult.savedAt);
+          setError(resResult.error?.message ?? null);
+          dispatchStatus({
+            type: "POLL_FAILURE",
+            savedAt: resResult.savedAt,
+          });
+          return false;
+        }
+
+        setIsStale(false);
+        setStaleSavedAt(resResult.savedAt);
         setError(null);
+        dispatchStatus({
+          type: "POLL_SUCCESS",
+          lastUpdatedIso: resResult.data.race.last_updated,
+          lastUpdatedWat: wat,
+          savedAt: resResult.savedAt,
+        });
+        return true;
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Unable to load election results");
+        const msg = err instanceof Error ? err.message : "Unable to load election results";
+        setError(msg);
+        if (resultsRef.current) {
+          setIsStale(true);
+        }
+        dispatchStatus({
+          type: "POLL_FAILURE",
+          savedAt: staleSavedAt ?? resultsRef.current?.race.last_updated ?? null,
+        });
+        return false;
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [raceParam, level, stateSlug, lgaSlug, parties]
+    [raceParam, level, stateSlug, lgaSlug, staleSavedAt]
   );
 
   useEffect(() => {
@@ -79,72 +180,84 @@ export function useLiveResults({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raceParam, level, stateSlug, lgaSlug]);
 
+  // Listen to browser online/offline transitions
   useEffect(() => {
-    if (pollTimerRef.current) {
-      clearInterval(pollTimerRef.current);
-      pollTimerRef.current = null;
+    if (typeof window === "undefined") return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      dispatchStatus({ type: "BROWSER_OFFLINE" });
     }
 
-    if (isPaused) {
-      setConnectionMode("paused");
+    const onOffline = () => {
+      dispatchStatus({ type: "BROWSER_OFFLINE" });
+    };
+    const onOnline = () => {
+      dispatchStatus({ type: "BROWSER_ONLINE" });
+      void loadData(true);
+      streamRef.current?.reconnectNow();
+    };
+
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [loadData]);
+
+  // Manage live SSE stream with 30s heartbeat watchdog, backoff, polling fallback, and visibility awareness
+  useEffect(() => {
+    if (statusCtx.isPausedByUser || statusCtx.isBrowserOffline) {
+      streamRef.current?.stop();
+      streamRef.current = null;
       return;
     }
 
-    let closed = false;
-    let eventSource: EventSource | null = null;
-
-    const startPollingFallback = () => {
-      if (closed) return;
-      setConnectionMode("polling");
-      if (!pollTimerRef.current) {
-        pollTimerRef.current = setInterval(() => {
-          void loadData(true);
-        }, 30_000);
-      }
-    };
-
-    try {
-      const streamUrl = `${getApiBaseUrl()}/api/stream`;
-      eventSource = new EventSource(streamUrl);
-      setConnectionMode("sse");
-
-      eventSource.addEventListener("update", (event: MessageEvent<string>) => {
-        if (closed) return;
-        setConnectionMode("sse");
-        try {
-          const parsed = JSON.parse(event.data) as { lastUpdated?: string };
-          if (parsed.lastUpdated) {
-            setLastUpdatedWat(formatWatTime(parsed.lastUpdated));
-          }
-        } catch {
-          // ignore malformed event JSON
-        }
+    const handle = startLiveStreamClient({
+      streamPath: "/api/stream",
+      heartbeatTimeoutMs: 30_000,
+      reconnectBaseMs: 1_000,
+      reconnectMaxMs: 30_000,
+      maxSseFailures: 3,
+      pollIntervalMs: 30_000,
+      onConnecting: () => {
+        dispatchStatus({ type: "SSE_CONNECTING" });
+      },
+      onConnected: () => {
+        dispatchStatus({ type: "SSE_CONNECTED" });
+      },
+      onHeartbeat: () => {
+        dispatchStatus({ type: "SSE_HEARTBEAT" });
+      },
+      onUpdate: (payload) => {
+        dispatchStatus({
+          type: "SSE_UPDATE",
+          lastUpdatedIso: payload.lastUpdated ?? null,
+          lastUpdatedWat: payload.lastUpdatedWat ?? null,
+        });
         void loadData(true);
-      });
+      },
+      onReconnecting: () => {
+        dispatchStatus({ type: "SSE_ERROR_OR_TIMEOUT", maxSseFailures: 3 });
+      },
+      onFallbackPolling: () => {
+        dispatchStatus({ type: "SSE_ERROR_OR_TIMEOUT", maxSseFailures: 1 });
+      },
+      onPollTick: () => loadData(true),
+      onVisibilityReturn: () => {
+        dispatchStatus({ type: "TAB_VISIBLE" });
+        void loadData(true);
+      },
+    });
 
-      eventSource.addEventListener("ping", () => {
-        if (!closed) setConnectionMode("sse");
-      });
-
-      eventSource.onerror = () => {
-        if (closed) return;
-        eventSource?.close();
-        eventSource = null;
-        startPollingFallback();
-      };
-    } catch {
-      startPollingFallback();
-    }
+    streamRef.current = handle;
 
     return () => {
-      closed = true;
-      eventSource?.close();
-      if (pollTimerRef.current) {
-        clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
+      handle.stop();
+      if (streamRef.current === handle) {
+        streamRef.current = null;
       }
     };
-  }, [isPaused, loadData]);
+  }, [statusCtx.isPausedByUser, statusCtx.isBrowserOffline, loadData]);
 
   const partiesMap = useMemo(() => {
     const map: Record<string, PartyMeta> = {};
@@ -153,6 +266,28 @@ export function useLiveResults({
     }
     return map;
   }, [parties]);
+
+  const lastUpdatedWat =
+    statusCtx.lastUpdatedWat ??
+    results?.race.last_updated_time_wat ??
+    formatWatTime(results?.race.last_updated);
+
+  const statusLine = formatLiveStatusLine(statusCtx);
+  const isOffline = statusCtx.state === "offline" || isStale;
+
+  const togglePause = useCallback(() => {
+    dispatchStatus({
+      type: statusCtx.isPausedByUser ? "USER_RESUME" : "USER_PAUSE",
+    });
+  }, [statusCtx.isPausedByUser]);
+
+  const refreshNow = useCallback(() => {
+    void loadData(true).then((ok) => {
+      if (ok && !statusCtx.isPausedByUser) {
+        streamRef.current?.reconnectNow();
+      }
+    });
+  }, [loadData, statusCtx.isPausedByUser]);
 
   return {
     results,
@@ -163,9 +298,13 @@ export function useLiveResults({
     refreshing,
     error,
     lastUpdatedWat,
-    isPaused,
-    connectionMode,
-    togglePause: () => setIsPaused((p) => !p),
-    refreshNow: () => void loadData(true),
+    isPaused: statusCtx.isPausedByUser,
+    connectionMode: statusCtx.state,
+    statusLine,
+    isOffline,
+    isStale,
+    staleSavedAt,
+    togglePause,
+    refreshNow,
   };
 }

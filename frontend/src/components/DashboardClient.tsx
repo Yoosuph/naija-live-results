@@ -9,6 +9,7 @@ import { formatNumber, formatPct } from "@/lib/format";
 import type { ElectionItem, ResultsPayload } from "@/lib/types";
 import { CandidateSummary, NationalSummaryBar } from "./CandidateSummary";
 import { ChoroplethMap } from "./ChoroplethMap";
+import { OfflineStaleNotice } from "./OfflineStaleNotice";
 import { PresidentialRuleTracker } from "./PresidentialRuleTracker";
 import { RaceSelectorBar } from "./RaceSelectorBar";
 import { SeeMoreIndexBox } from "./SeeMoreIndexBox";
@@ -47,6 +48,9 @@ export function DashboardClient({
     lastUpdatedWat,
     isPaused,
     connectionMode,
+    statusLine,
+    isOffline,
+    staleSavedAt,
     togglePause,
     refreshNow,
   } = useLiveResults({
@@ -143,7 +147,7 @@ export function DashboardClient({
           <RaceSelectorBar
             elections={elections}
             activeRace={race}
-            lastUpdatedWat={lastUpdatedWat}
+            statusLine={statusLine}
             connectionMode={connectionMode}
             isPaused={isPaused}
             refreshing={refreshing}
@@ -151,6 +155,17 @@ export function DashboardClient({
             onRefreshNow={refreshNow}
             onSelectRace={handleSelectRace}
           />
+
+          {isOffline && (
+            <div className="mb-4">
+              <OfflineStaleNotice
+                savedAt={staleSavedAt}
+                fallbackUpdatedAt={race.last_updated}
+                refreshing={refreshing}
+                onRetry={refreshNow}
+              />
+            </div>
+          )}
 
           <h1 className="text-[28px] sm:text-[44px] leading-[1.1] font-bold text-[#333333] text-center tracking-[0.01em] mt-4 mb-7">
             {h1Title}

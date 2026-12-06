@@ -2,11 +2,12 @@
 
 import type { LiveConnectionMode } from "@/hooks/useLiveResults";
 import type { ElectionItem, RaceSummary } from "@/lib/types";
+import { LiveStatusLine } from "./LiveStatusLine";
 
 interface RaceSelectorBarProps {
   elections: ElectionItem[];
   activeRace: RaceSummary | null;
-  lastUpdatedWat: string;
+  statusLine: string;
   connectionMode: LiveConnectionMode;
   isPaused: boolean;
   refreshing: boolean;
@@ -26,7 +27,7 @@ const OFFICE_LABELS: Record<string, string> = {
 export function RaceSelectorBar({
   elections,
   activeRace,
-  lastUpdatedWat,
+  statusLine,
   connectionMode,
   isPaused,
   refreshing,
@@ -44,12 +45,6 @@ export function RaceSelectorBar({
   const racesInOffice = activeElection
     ? activeElection.races.filter((r) => r.office === (activeRace?.office ?? "presidential"))
     : [];
-
-  const liveStatusText = isPaused
-    ? "Paused"
-    : connectionMode === "sse"
-      ? "Live"
-      : "Live (30s poll)";
 
   return (
     <div className="border-b border-[#EEEEEE] pb-2.5 mb-5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#666666]">
@@ -130,29 +125,14 @@ export function RaceSelectorBar({
       </div>
 
       {/* Plain-text live status + Pause + Refresh */}
-      <div className="flex flex-wrap items-center gap-2.5 text-[12px]">
-        <span className="tabular-nums text-[#666666]">
-          <strong className="font-semibold text-[#333333]">{liveStatusText}</strong> · Updated{" "}
-          <span className="text-[#333333]">{lastUpdatedWat}</span>
-        </span>
-        <button
-          type="button"
-          onClick={onTogglePause}
-          aria-label={isPaused ? "Resume live updates" : "Pause live updates"}
-          className="px-2 py-0.5 rounded-[2px] border border-[#CCCCCC] bg-white hover:bg-[#F4F4F4] text-[11px] font-semibold text-[#333333] cursor-pointer"
-        >
-          {isPaused ? "Resume" : "Pause"}
-        </button>
-        <button
-          type="button"
-          onClick={onRefreshNow}
-          disabled={refreshing}
-          aria-label="Refresh results now"
-          className="px-2 py-0.5 rounded-[2px] border border-[#CCCCCC] bg-white hover:bg-[#F4F4F4] text-[11px] font-semibold text-[#333333] disabled:opacity-50 cursor-pointer"
-        >
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
-      </div>
+      <LiveStatusLine
+        statusLine={statusLine}
+        connectionMode={connectionMode}
+        isPaused={isPaused}
+        refreshing={refreshing}
+        onTogglePause={onTogglePause}
+        onRefreshNow={onRefreshNow}
+      />
     </div>
   );
 }
