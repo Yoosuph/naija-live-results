@@ -205,4 +205,58 @@ describe("ChoroplethMap", () => {
 
     expect(onSelectUnit).toHaveBeenCalledWith("kano-municipal");
   });
+
+  it("positions the tooltip beside the hovered unit rather than in a fixed corner", async () => {
+    const { container } = render(
+      <ChoroplethMap
+        title="Results by state"
+        geojsonUrl="/geo/nigeria-states.geojson"
+        units={[makeUnit("kano", "Kano")]}
+        unitKindLabel="State"
+        onSelectUnit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("path[data-unit-slug]")).toHaveLength(37);
+    });
+
+    const stage = screen.getByTestId("map-stage");
+    const kanoPath = container.querySelector('path[data-unit-slug="kano"]') as SVGPathElement;
+
+    vi.spyOn(stage, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 800,
+      bottom: 500,
+      width: 800,
+      height: 500,
+      toJSON() {
+        return {};
+      },
+    } as DOMRect);
+    vi.spyOn(kanoPath, "getBoundingClientRect").mockReturnValue({
+      x: 200,
+      y: 150,
+      left: 200,
+      top: 150,
+      right: 280,
+      bottom: 210,
+      width: 80,
+      height: 60,
+      toJSON() {
+        return {};
+      },
+    } as DOMRect);
+
+    fireEvent.pointerEnter(kanoPath, { pointerType: "mouse", clientX: 230, clientY: 170 });
+
+    const tooltip = await screen.findByTestId("map-tooltip");
+    expect(tooltip).toHaveAttribute("data-side", "right");
+    const left = Number.parseFloat((tooltip as HTMLElement).style.left);
+    expect(left).toBeGreaterThanOrEqual(280);
+    expect(left).toBeLessThan(500);
+  });
 });

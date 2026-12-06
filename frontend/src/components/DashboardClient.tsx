@@ -139,7 +139,7 @@ export function DashboardClient({
   }
 
   return (
-    <div>
+    <div className="page-enter">
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6 space-y-10">
         <div>
           <RaceSelectorBar
@@ -364,7 +364,7 @@ export function DashboardClient({
                         : null;
 
                     return (
-                      <tr key={u.slug} className="hover:bg-[#FAFAFA]">
+                      <tr key={u.slug} className="news-row hover:bg-[#FAFAFA]">
                         <td className="py-1.5 pr-2 font-semibold">
                           <Link
                             href={`/${encodeURIComponent(electionSlug)}/${encodeURIComponent(
@@ -454,7 +454,7 @@ export function DashboardClient({
                           r.office
                         )}?race=${r.id}`;
                   return (
-                    <tr key={r.id} className={r.id === race.id ? "bg-[#F4F4F4]" : ""}>
+                    <tr key={r.id} className={`news-row ${r.id === race.id ? "bg-[#F4F4F4]" : ""}`}>
                       <td className="py-2 pr-2 font-semibold text-[#333333]">
                         <div>{r.name}</div>
                         <div className="sm:hidden text-[10.5px] font-normal uppercase text-[#787878]">

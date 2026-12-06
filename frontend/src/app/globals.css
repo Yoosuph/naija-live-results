@@ -29,3 +29,67 @@ body {
 .table-scroll::-webkit-scrollbar-thumb {
   background: #cccccc;
 }
+
+/* Tasteful newsroom motion (150–400ms, ease-out). Disabled when the user prefers reduced motion. */
+.page-enter {
+  animation: page-fade-in 320ms ease-out both;
+}
+
+.section-enter {
+  animation: section-fade-in 320ms ease-out both;
+}
+
+.map-canvas-enter {
+  animation: map-fade-in 280ms ease-out both;
+}
+
+.map-tooltip {
+  animation: tooltip-fade 180ms ease-out both;
+}
+
+.map-unit {
+  transition: fill 250ms ease;
+}
+
+.vote-bar-fill {
+  transition: width 320ms ease-out;
+}
+
+.news-row {
+  transition: background-color 180ms ease;
+}
+
+@keyframes page-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes section-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes map-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes tooltip-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .section-enter,
+  .map-canvas-enter,
+  .map-tooltip {
+    animation: none;
+  }
+
+  .map-unit,
+  .vote-bar-fill,
+  .news-row {
+    transition: none;
+  }
+}

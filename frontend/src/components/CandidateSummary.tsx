@@ -1,4 +1,8 @@
+"use client";
+
+import { useBarReady } from "@/hooks/useBarReady";
 import { resolvePartyColors } from "@/lib/colors";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { formatNumber, formatPct, formatSignedPctDiff } from "@/lib/format";
 import type { CallStatus, CandidateResult, PartyMeta, PresidentialRuleSummary } from "@/lib/types";
 import { DataStatusText } from "./StatusBadges";
@@ -55,6 +59,7 @@ export function NationalSummaryBar({
       .slice(0, 3)
       .map((c) => `${c.party} (${c.states_25pct_count}/24)`)
       .join(", ") ?? "";
+  const barsReady = useBarReady();
 
   return (
     <section aria-label="National race summary">
@@ -80,7 +85,7 @@ export function NationalSummaryBar({
                 className="text-[24px] sm:text-[26px] font-bold leading-tight tabular-nums"
                 style={{ color }}
               >
-                {formatPct(c.pct)}
+                <AnimatedNumber value={c.pct} format={formatPct} />
               </div>
             </div>
           );
@@ -100,9 +105,9 @@ export function NationalSummaryBar({
             return (
               <div
                 key={c.id}
-                style={{ width: `${c.pct}%`, backgroundColor: color }}
+                style={{ width: barsReady ? `${c.pct}%` : "0%", backgroundColor: color }}
                 title={`${c.name} (${c.party}): ${formatPct(c.pct)}`}
-                className="h-full border-r border-white last:border-r-0"
+                className="vote-bar-fill h-full border-r border-white last:border-r-0"
               />
             );
           })}
@@ -154,6 +159,7 @@ export function CandidateSummary({
   const otherVotes = minorCandidates.reduce((acc, c) => acc + c.votes, 0);
   const otherPct =
     validVotes > 0 ? Math.round((otherVotes / validVotes) * 1000) / 10 : 0;
+  const barsReady = useBarReady();
 
   return (
     <section aria-label="Candidate results table">
@@ -190,7 +196,7 @@ export function CandidateSummary({
                 <tr
                   key={c.id}
                   style={isWinnerRow ? { backgroundColor: tint } : undefined}
-                  className="border-b border-[#EEEEEE]"
+                  className="news-row border-b border-[#EEEEEE]"
                 >
                   <td colSpan={4} className="p-0">
                     <div className="grid grid-cols-[1fr_5.5rem_6.5rem] sm:grid-cols-[1fr_6rem_7rem_6rem] items-center min-h-[38px]">
@@ -208,10 +214,10 @@ export function CandidateSummary({
                         )}
                       </div>
                       <div className="py-2 px-3 text-right text-[12.6px] tabular-nums text-[#000000]">
-                        {formatPct(c.pct)}
+                        <AnimatedNumber value={c.pct} format={formatPct} />
                       </div>
                       <div className="py-2 px-3 text-right text-[12.6px] tabular-nums text-[#000000]">
-                        {formatNumber(c.votes)}
+                        <AnimatedNumber value={c.votes} format={(n) => formatNumber(Math.round(n))} />
                       </div>
                       <div className="py-2 pl-3 pr-1 text-right text-[11px] tabular-nums text-[#666666] hidden sm:block">
                         {formatSignedPctDiff(c.change_vs_previous_pct)}
@@ -220,9 +226,11 @@ export function CandidateSummary({
                     {/* 4px party bar under every candidate row */}
                     <div className="w-full h-[4px] bg-transparent">
                       <div
-                        className="h-[4px]"
+                        className="vote-bar-fill h-[4px]"
                         style={{
-                          width: `${Math.min(100, Math.max(c.pct > 0 ? 0.5 : 0, c.pct))}%`,
+                          width: barsReady
+                            ? `${Math.min(100, Math.max(c.pct > 0 ? 0.5 : 0, c.pct))}%`
+                            : "0%",
                           backgroundColor: color,
                         }}
                       />
@@ -247,8 +255,8 @@ export function CandidateSummary({
                   </div>
                   <div className="w-full h-[4px] bg-transparent">
                     <div
-                      className="h-[4px] bg-[#8C8C8C]"
-                      style={{ width: `${Math.min(100, Math.max(0, otherPct))}%` }}
+                      className="vote-bar-fill h-[4px] bg-[#8C8C8C]"
+                      style={{ width: barsReady ? `${Math.min(100, Math.max(0, otherPct))}%` : "0%" }}
                     />
                   </div>
                 </td>

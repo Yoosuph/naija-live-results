@@ -123,7 +123,7 @@ export function StateClient({
   }
 
   return (
-    <div className="max-w-[900px] mx-auto px-4 sm:px-6 space-y-9">
+    <div className="page-enter max-w-[900px] mx-auto px-4 sm:px-6 space-y-9">
       {/* Top breadcrumb + plain-text live status */}
       <div className="border-b border-[#EEEEEE] pb-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#666666]">
         <div className="flex flex-wrap items-center gap-2">
@@ -333,7 +333,7 @@ export function StateClient({
                     : null;
 
                 return (
-                  <tr key={u.slug} className="hover:bg-[#FAFAFA]">
+                  <tr key={u.slug} className="news-row hover:bg-[#FAFAFA]">
                     <td className="py-1.5 pr-2 font-semibold whitespace-nowrap">
                       <Link
                         href={`/${encodeURIComponent(electionSlug)}/${encodeURIComponent(

@@ -89,7 +89,7 @@ export function LgaClient({
   const stateUrl = `${nationalUrl.split("?")[0]}/state/${encodeURIComponent(stateSlug)}${raceQuery}`;
 
   return (
-    <div className="max-w-[900px] mx-auto px-4 sm:px-6 space-y-9">
+    <div className="page-enter max-w-[900px] mx-auto px-4 sm:px-6 space-y-9">
       {/* Breadcrumb & plain-text live status */}
       <div className="border-b border-[#EEEEEE] pb-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#666666]">
         <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +227,7 @@ export function LgaClient({
 
                 return (
                   <Fragment key={ward.slug}>
-                    <tr className="hover:bg-[#FAFAFA]">
+                    <tr className="news-row hover:bg-[#FAFAFA]">
                       <td className="py-2 pr-2 font-semibold text-[#333333]">
                         <button
                           type="button"

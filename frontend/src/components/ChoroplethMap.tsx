@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { geoMercator, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/lib/colors";
 import { callStatusLabel, formatNumber, formatPct } from "@/lib/format";
 import { rewindGeoJsonForD3 } from "@/lib/geo";
+import { placeTooltip, type TooltipPlacement } from "@/lib/tooltip-position";
 import {
   DEFAULT_MAP_TRANSFORM,
   KEYBOARD_PAN_STEP,
@@ -78,6 +79,10 @@ export function ChoroplethMap({
   const [transform, setTransform] = useState<MapTransform>(DEFAULT_MAP_TRANSFORM);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const mapStageRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
+  const [tooltipPos, setTooltipPos] = useState<TooltipPlacement | null>(null);
   const transformRef = useRef<MapTransform>(transform);
   transformRef.current = transform;
 
@@ -126,7 +131,73 @@ export function ChoroplethMap({
     setTransform(DEFAULT_MAP_TRANSFORM);
     setHoveredSlug(null);
     setSelectedSlug(null);
+    setTooltipPos(null);
+    pointerPosRef.current = null;
   }, [geojsonUrl]);
+
+  const updateTooltipPosition = useCallback((clientX?: number, clientY?: number, slug?: string | null) => {
+    const stage = mapStageRef.current;
+    if (!stage) return;
+    const stageRect = stage.getBoundingClientRect();
+    if (stageRect.width <= 0 || stageRect.height <= 0) {
+      setTooltipPos({ left: 8, top: 8, side: "right" });
+      return;
+    }
+
+    if (clientX != null && clientY != null) {
+      pointerPosRef.current = { x: clientX, y: clientY };
+    }
+
+    const tip = tooltipRef.current;
+    const tipWidth = tip?.offsetWidth || 224;
+    const tipHeight = tip?.offsetHeight || 180;
+    const target = slug ?? selectedSlug ?? hoveredSlug;
+    let shape: { x: number; y: number; width: number; height: number } | undefined;
+    if (target) {
+      const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(target) : target.replace(/["\\]/g, "\\$&");
+      const path = stage.querySelector(`[data-unit-slug="${escaped}"]`);
+      if (path) {
+        const r = path.getBoundingClientRect();
+        if (r.width > 0 || r.height > 0) {
+          shape = {
+            x: r.left - stageRect.left,
+            y: r.top - stageRect.top,
+            width: r.width,
+            height: r.height,
+          };
+        }
+      }
+    }
+
+    const pointer = pointerPosRef.current;
+    const point = pointer
+      ? { x: pointer.x - stageRect.left, y: pointer.y - stageRect.top }
+      : undefined;
+
+    if (!shape && !point) {
+      setTooltipPos({ left: 8, top: 8, side: "right" });
+      return;
+    }
+    setTooltipPos(
+      placeTooltip({
+        containerWidth: stageRect.width,
+        containerHeight: stageRect.height,
+        tipWidth,
+        tipHeight,
+        point,
+        shape,
+      })
+    );
+  }, [hoveredSlug, selectedSlug]);
+
+  useLayoutEffect(() => {
+    if (!hoveredSlug && !selectedSlug) {
+      pointerPosRef.current = null;
+      setTooltipPos(null);
+      return;
+    }
+    updateTooltipPosition(undefined, undefined, selectedSlug ?? hoveredSlug);
+  }, [hoveredSlug, selectedSlug, transform, viewMode, isFullScreen, svgWidth, svgHeight, updateTooltipPosition]);
 
   useEffect(() => {
     let cancelled = false;
@@ -513,6 +584,7 @@ export function ChoroplethMap({
       if (selectedSlug === slug) {
         onSelectUnit(slug);
       } else {
+        pointerPosRef.current = null;
         setSelectedSlug(slug);
         setHoveredSlug(slug);
       }
@@ -603,13 +675,18 @@ export function ChoroplethMap({
             Loading boundary geometry…
           </div>
         ) : (
-          <div className="border border-[#EEEEEE] bg-white overflow-hidden">
+          <div
+            ref={mapStageRef}
+            data-testid="map-stage"
+            className="relative border border-[#EEEEEE] bg-white overflow-hidden map-canvas-enter"
+          >
             <svg
               ref={svgRef}
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               preserveAspectRatio="xMidYMid meet"
               onPointerDown={handleSvgPointerDown}
               className={svgSizeClass}
+              key={geojsonUrl}
               role="img"
               aria-label={`${title}. Interactive choropleth map. Use Tab and Enter to open a ${unitKindLabel}, or + / - / 0 and arrow keys to zoom and pan.`}
             >
@@ -690,18 +767,28 @@ export function ChoroplethMap({
                           tabIndex={0}
                           role="button"
                           aria-label={ariaDesc}
-                          className="cursor-pointer focus:outline-none"
+                          className="map-unit cursor-pointer focus:outline-none"
                           onPointerEnter={(e) => {
                             if (e.pointerType === "mouse") {
                               setHoveredSlug(item.slug);
+                              updateTooltipPosition(e.clientX, e.clientY, item.slug);
+                            }
+                          }}
+                          onPointerMove={(e) => {
+                            if (e.pointerType === "mouse") {
+                              updateTooltipPosition(e.clientX, e.clientY, item.slug);
                             }
                           }}
                           onPointerLeave={(e) => {
                             if (e.pointerType === "mouse") {
+                              pointerPosRef.current = null;
                               setHoveredSlug((cur) => (cur === item.slug ? null : cur));
                             }
                           }}
-                          onFocus={() => setHoveredSlug(item.slug)}
+                          onFocus={() => {
+                            pointerPosRef.current = null;
+                            setHoveredSlug(item.slug);
+                          }}
                           onBlur={() => setHoveredSlug((cur) => (cur === item.slug ? null : cur))}
                           onClick={() => handleUnitActivate(item.slug)}
                           onKeyDown={(e) => {
@@ -775,26 +862,21 @@ export function ChoroplethMap({
                   })}
               </g>
             </svg>
-          </div>
-        )}
-
-        <p className="text-[11px] text-[#787878] mt-1.5">
-          <span className="hidden sm:inline">
-            Ctrl/Cmd + scroll or +/− to zoom · Arrow keys to pan · Click a {unitKindLabel} to open
-          </span>
-          <span className="sm:hidden">
-            Pinch or +/− to zoom · Drag to pan · Tap a {unitKindLabel} to inspect
-          </span>
-        </p>
-
-        {/* Newsroom white tooltip with 1px #CCCCCC border */}
         {activeSlug && (
           <div
+            ref={tooltipRef}
             role="status"
             aria-live="polite"
-            className={`sm:absolute sm:top-10 sm:right-2 mt-2 sm:mt-0 w-full sm:w-56 bg-white border border-[#CCCCCC] p-3 text-[#333333] z-10 ${
+            data-testid="map-tooltip"
+            data-side={tooltipPos?.side ?? "right"}
+            className={`map-tooltip absolute z-20 w-56 max-w-[calc(100%-16px)] bg-white border border-[#CCCCCC] p-3 text-[#333333] shadow-none ${
               selectedSlug ? "pointer-events-auto" : "pointer-events-none"
             }`}
+            style={{
+              left: tooltipPos?.left ?? 8,
+              top: tooltipPos?.top ?? 8,
+              visibility: tooltipPos ? "visible" : "hidden",
+            }}
           >
             <div className="flex items-start justify-between gap-2 border-b border-[#EEEEEE] pb-1 mb-1.5">
               <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
@@ -871,6 +953,17 @@ export function ChoroplethMap({
             )}
           </div>
         )}
+          </div>
+        )}
+
+        <p className="text-[11px] text-[#787878] mt-1.5">
+          <span className="hidden sm:inline">
+            Ctrl/Cmd + scroll or +/− to zoom · Arrow keys to pan · Click a {unitKindLabel} to open
+          </span>
+          <span className="sm:hidden">
+            Pinch or +/− to zoom · Drag to pan · Tap a {unitKindLabel} to inspect
+          </span>
+        </p>
       </div>
 
       {/* Vertical square-swatch legend to the right on desktop, under on mobile */}
@@ -1074,7 +1167,7 @@ export function ChoroplethMap({
                   u.leader_tint
                 );
                 return (
-                  <tr key={u.slug} className="hover:bg-[#F4F4F4]">
+                  <tr key={u.slug} className="news-row hover:bg-[#F4F4F4]">
                     <td className="py-2 pr-3 font-semibold text-[#333333]">
                       <button
                         type="button"
