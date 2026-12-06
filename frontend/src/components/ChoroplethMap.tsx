@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { geoMercator, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import {
@@ -10,6 +10,18 @@ import {
 } from "@/lib/colors";
 import { callStatusLabel, formatNumber, formatPct } from "@/lib/format";
 import { rewindGeoJsonForD3 } from "@/lib/geo";
+import {
+  DEFAULT_MAP_TRANSFORM,
+  KEYBOARD_PAN_STEP,
+  KEYBOARD_ZOOM_STEP,
+  MAX_MAP_ZOOM,
+  MIN_MAP_ZOOM,
+  clampMapTransform,
+  formatMapTransform,
+  panMapBy,
+  zoomAtPoint,
+  type MapTransform,
+} from "@/lib/map-zoom";
 import type {
   GeoFeatureProperties,
   PartyMeta,
@@ -35,6 +47,11 @@ const geoCache = new Map<string, FeatureCollection<Geometry, GeoFeaturePropertie
 
 type TableSortField = "name" | "leader_pct" | "margin_pct" | "reporting_pct" | "valid_votes";
 
+interface PointerPos {
+  x: number;
+  y: number;
+}
+
 export function ChoroplethMap({
   title,
   geojsonUrl,
@@ -52,13 +69,69 @@ export function ChoroplethMap({
   );
   const [geoError, setGeoError] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"map" | "table">("map");
   const [sortField, setSortField] = useState<TableSortField>("name");
   const [sortAsc, setSortAsc] = useState<boolean>(true);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
+  const [transform, setTransform] = useState<MapTransform>(DEFAULT_MAP_TRANSFORM);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const transformRef = useRef<MapTransform>(transform);
+  transformRef.current = transform;
+
+  const pointersRef = useRef<Map<number, PointerPos>>(new Map());
+  const lastPointerTypeRef = useRef<string>("mouse");
+  const didDragRef = useRef<boolean>(false);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startTransform: MapTransform;
+  } | null>(null);
+  const pinchStateRef = useRef<{
+    startDist: number;
+    midSvgX: number;
+    midSvgY: number;
+    startTransform: MapTransform;
+  } | null>(null);
+
+  // Use portrait-friendly SVG coordinate box on phones (<640px)
+  const svgWidth = isMobileViewport ? 440 : width;
+  const svgHeight = isMobileViewport
+    ? unitKindLabel === "LGA"
+      ? 560
+      : 470
+    : height;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsMobileViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // Re-clamp transform if viewport dimensions change
+  useEffect(() => {
+    setTransform((cur) => clampMapTransform(cur, svgWidth, svgHeight));
+  }, [svgWidth, svgHeight]);
+
+  // Reset zoom and selection when switching boundary file
+  useEffect(() => {
+    setTransform(DEFAULT_MAP_TRANSFORM);
+    setHoveredSlug(null);
+    setSelectedSlug(null);
+  }, [geojsonUrl]);
 
   useEffect(() => {
     let cancelled = false;
     setHoveredSlug(null);
+    setSelectedSlug(null);
     const cached = geoCache.get(geojsonUrl);
     if (cached) {
       setGeoData(cached);
@@ -88,6 +161,225 @@ export function ChoroplethMap({
     };
   }, [geojsonUrl]);
 
+  const clientToSvgCoords = useCallback(
+    (clientX: number, clientY: number): PointerPos => {
+      const svg = svgRef.current;
+      if (!svg) return { x: svgWidth / 2, y: svgHeight / 2 };
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return { x: svgWidth / 2, y: svgHeight / 2 };
+      }
+      return {
+        x: ((clientX - rect.left) / rect.width) * svgWidth,
+        y: ((clientY - rect.top) / rect.height) * svgHeight,
+      };
+    },
+    [svgWidth, svgHeight]
+  );
+
+  // Desktop Ctrl/Cmd + wheel/trackpad zoom without hijacking normal page scroll
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        return;
+      }
+      e.preventDefault();
+      const anchor = clientToSvgCoords(e.clientX, e.clientY);
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      setTransform((cur) =>
+        zoomAtPoint(cur, cur.k * factor, anchor.x, anchor.y, svgWidth, svgHeight)
+      );
+    };
+
+    svg.addEventListener("wheel", handleWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", handleWheel);
+  }, [clientToSvgCoords, svgWidth, svgHeight, geoData, viewMode, isFullScreen]);
+
+  // Global pointer move/up listeners so panning/pinching stays smooth without stealing path clicks
+  useEffect(() => {
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!pointersRef.current.has(e.pointerId)) return;
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const active = Array.from(pointersRef.current.values());
+      if (active.length === 2 && pinchStateRef.current) {
+        const [p1, p2] = active;
+        if (!p1 || !p2) return;
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (pinchStateRef.current.startDist > 0) {
+          const ratio = dist / pinchStateRef.current.startDist;
+          if (Math.abs(ratio - 1) > 0.02) {
+            didDragRef.current = true;
+          }
+          const nextK = pinchStateRef.current.startTransform.k * ratio;
+          setTransform(
+            zoomAtPoint(
+              pinchStateRef.current.startTransform,
+              nextK,
+              pinchStateRef.current.midSvgX,
+              pinchStateRef.current.midSvgY,
+              svgWidth,
+              svgHeight
+            )
+          );
+        }
+        return;
+      }
+
+      if (active.length === 1 && dragStateRef.current?.pointerId === e.pointerId) {
+        const dxScreen = e.clientX - dragStateRef.current.startClientX;
+        const dyScreen = e.clientY - dragStateRef.current.startClientY;
+        if (Math.hypot(dxScreen, dyScreen) > 5) {
+          didDragRef.current = true;
+        }
+        if (dragStateRef.current.startTransform.k > MIN_MAP_ZOOM) {
+          const svg = svgRef.current;
+          const rect = svg?.getBoundingClientRect();
+          const scaleX = rect && rect.width > 0 ? svgWidth / rect.width : 1;
+          const scaleY = rect && rect.height > 0 ? svgHeight / rect.height : 1;
+          setTransform(
+            panMapBy(
+              dragStateRef.current.startTransform,
+              dxScreen * scaleX,
+              dyScreen * scaleY,
+              svgWidth,
+              svgHeight
+            )
+          );
+        }
+      }
+    };
+
+    const handlePointerEnd = (e: PointerEvent) => {
+      if (!pointersRef.current.has(e.pointerId)) return;
+      pointersRef.current.delete(e.pointerId);
+      if (pointersRef.current.size < 2) {
+        pinchStateRef.current = null;
+      }
+      if (dragStateRef.current?.pointerId === e.pointerId) {
+        dragStateRef.current = null;
+      }
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerEnd);
+    window.addEventListener("pointercancel", handlePointerEnd);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerEnd);
+      window.removeEventListener("pointercancel", handlePointerEnd);
+    };
+  }, [svgWidth, svgHeight]);
+
+  // Prevent background scrolling when full-screen map is open
+  useEffect(() => {
+    if (!isFullScreen || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullScreen]);
+
+  const zoomIn = useCallback(() => {
+    setTransform((cur) =>
+      zoomAtPoint(
+        cur,
+        cur.k * KEYBOARD_ZOOM_STEP,
+        svgWidth / 2,
+        svgHeight / 2,
+        svgWidth,
+        svgHeight
+      )
+    );
+  }, [svgWidth, svgHeight]);
+
+  const zoomOut = useCallback(() => {
+    setTransform((cur) =>
+      zoomAtPoint(
+        cur,
+        cur.k / KEYBOARD_ZOOM_STEP,
+        svgWidth / 2,
+        svgHeight / 2,
+        svgWidth,
+        svgHeight
+      )
+    );
+  }, [svgWidth, svgHeight]);
+
+  const resetZoom = useCallback(() => {
+    setTransform(DEFAULT_MAP_TRANSFORM);
+  }, []);
+
+  const handleSvgPointerDown = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      lastPointerTypeRef.current = e.pointerType || "mouse";
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointersRef.current.size === 1) {
+        didDragRef.current = false;
+        dragStateRef.current = {
+          pointerId: e.pointerId,
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          startTransform: transformRef.current,
+        };
+      } else if (pointersRef.current.size === 2) {
+        didDragRef.current = true;
+        dragStateRef.current = null;
+        const pts = Array.from(pointersRef.current.values());
+        const p1 = pts[0];
+        const p2 = pts[1];
+        if (p1 && p2) {
+          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          const mid = clientToSvgCoords((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+          pinchStateRef.current = {
+            startDist: dist,
+            midSvgX: mid.x,
+            midSvgY: mid.y,
+            startTransform: transformRef.current,
+          };
+        }
+      }
+    },
+    [clientToSvgCoords]
+  );
+
+  const handleMapKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        zoomIn();
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        zoomOut();
+      } else if (e.key === "0") {
+        e.preventDefault();
+        resetZoom();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setTransform((cur) => panMapBy(cur, KEYBOARD_PAN_STEP, 0, svgWidth, svgHeight));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setTransform((cur) => panMapBy(cur, -KEYBOARD_PAN_STEP, 0, svgWidth, svgHeight));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setTransform((cur) => panMapBy(cur, 0, KEYBOARD_PAN_STEP, svgWidth, svgHeight));
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setTransform((cur) => panMapBy(cur, 0, -KEYBOARD_PAN_STEP, svgWidth, svgHeight));
+      } else if (e.key === "Escape") {
+        setSelectedSlug(null);
+        setHoveredSlug(null);
+        setIsFullScreen(false);
+      }
+    },
+    [zoomIn, zoomOut, resetZoom, svgWidth, svgHeight]
+  );
+
   const unitBySlug = useMemo(() => {
     const map = new Map<string, UnitResult>();
     for (const u of units) {
@@ -106,7 +398,7 @@ export function ChoroplethMap({
     const projection = geoMercator().fitExtent(
       [
         [14, 14],
-        [width - 14, height - 14],
+        [svgWidth - 14, svgHeight - 14],
       ],
       geoData
     );
@@ -126,7 +418,7 @@ export function ChoroplethMap({
         unit,
       };
     });
-  }, [geoData, unitBySlug, width, height]);
+  }, [geoData, unitBySlug, svgWidth, svgHeight]);
 
   const activeParties = useMemo(() => {
     const seen = new Map<string, { party: string; color: string; tint: string }>();
@@ -150,29 +442,30 @@ export function ChoroplethMap({
     return Array.from(seen.values());
   }, [units, partiesMap]);
 
-  const hoveredPath = hoveredSlug ? paths.find((p) => p.slug === hoveredSlug) ?? null : null;
-  const hoveredUnit = hoveredSlug ? unitBySlug.get(hoveredSlug) ?? null : null;
-  const hoveredFeatureName = hoveredPath?.name ?? hoveredUnit?.name ?? "";
+  const activeSlug = selectedSlug ?? hoveredSlug;
+  const activePath = activeSlug ? paths.find((p) => p.slug === activeSlug) ?? null : null;
+  const activeUnit = activeSlug ? unitBySlug.get(activeSlug) ?? null : null;
+  const activeFeatureName = activePath?.name ?? activeUnit?.name ?? "";
 
-  const hoveredPartyRows = useMemo(() => {
-    if (!hoveredUnit || hoveredUnit.call_status === "no_results" || hoveredUnit.valid_votes <= 0) {
+  const activePartyRows = useMemo(() => {
+    if (!activeUnit || activeUnit.call_status === "no_results" || activeUnit.valid_votes <= 0) {
       return [];
     }
-    const entries = Object.entries(hoveredUnit.votes_by_party ?? {})
+    const entries = Object.entries(activeUnit.votes_by_party ?? {})
       .filter(([, votes]) => votes > 0)
       .sort((a, b) => b[1] - a[1]);
 
-    if (entries.length === 0 && hoveredUnit.leader_party) {
+    if (entries.length === 0 && activeUnit.leader_party) {
       const resolved = resolvePartyColors(
-        hoveredUnit.leader_party,
+        activeUnit.leader_party,
         partiesMap,
-        hoveredUnit.leader_color,
-        hoveredUnit.leader_tint
+        activeUnit.leader_color,
+        activeUnit.leader_tint
       );
       return [
         {
-          party: hoveredUnit.leader_party,
-          pct: hoveredUnit.leader_pct,
+          party: activeUnit.leader_party,
+          pct: activeUnit.leader_pct,
           color: resolved.color,
         },
       ];
@@ -182,11 +475,11 @@ export function ChoroplethMap({
       const resolved = resolvePartyColors(party, partiesMap);
       return {
         party,
-        pct: (votes / hoveredUnit.valid_votes) * 100,
+        pct: (votes / activeUnit.valid_votes) * 100,
         color: resolved.color,
       };
     });
-  }, [hoveredUnit, partiesMap]);
+  }, [activeUnit, partiesMap]);
 
   const sortedUnits = useMemo(() => {
     const copy = [...units];
@@ -211,101 +504,136 @@ export function ChoroplethMap({
     }
   }
 
-  return (
-    <section aria-label={title}>
-      <div className="dotted-line pb-1 mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h3 className="text-[19.6px] font-bold text-[#333333]">{title}</h3>
-          {highlight25Candidate && (
-            <p className="text-[12px] text-[#666666] mt-0.5">
-              Showing ≥25% threshold for{" "}
-              <strong className="text-[#333333]">
-                {highlight25Candidate.name} ({highlight25Candidate.party})
-              </strong>{" "}
-              ({highlight25Candidate.states_25pct_count} of 37 units).{" "}
-              {onClearHighlight25 && (
-                <button
-                  type="button"
-                  onClick={onClearHighlight25}
-                  className="text-[#4774CC] hover:underline cursor-pointer ml-1"
+  function handleUnitActivate(slug: string) {
+    if (didDragRef.current) {
+      return;
+    }
+    const pointerType = lastPointerTypeRef.current;
+    if (pointerType === "touch" || pointerType === "pen") {
+      if (selectedSlug === slug) {
+        onSelectUnit(slug);
+      } else {
+        setSelectedSlug(slug);
+        setHoveredSlug(slug);
+      }
+      return;
+    }
+    onSelectUnit(slug);
+  }
+
+  const isAtDefaultZoom =
+    transform.k <= MIN_MAP_ZOOM && transform.x === 0 && transform.y === 0;
+  const mobileHeightClass =
+    unitKindLabel === "LGA" ? "min-h-[60vh] sm:min-h-0" : "min-h-[50vh] sm:min-h-0";
+  const svgSizeClass = isFullScreen
+    ? "w-full h-[65vh] sm:h-[75vh] block select-none touch-none"
+    : unitKindLabel === "LGA"
+      ? "w-full h-[60vh] sm:h-auto block select-none touch-none"
+      : "w-full h-[50vh] sm:h-auto block select-none touch-none";
+
+  const mapContent = (
+    <div className={isFullScreen ? "flex flex-col flex-1 gap-4" : "flex flex-col md:flex-row md:items-center gap-5"}>
+      {/* Map SVG container */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={`${title} interactive map controls and canvas`}
+        onKeyDown={handleMapKeyDown}
+        className={`relative flex-1 min-w-0 bg-white focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#333333] ${
+          isFullScreen ? "flex flex-col" : mobileHeightClass
+        }`}
+      >
+        {/* Plain 1px #333 zoom/reset/fullscreen controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Map zoom controls">
+            <button
+              type="button"
+              onClick={zoomIn}
+              disabled={transform.k >= MAX_MAP_ZOOM}
+              aria-label="Zoom in"
+              title="Zoom in (+)"
+              className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-bold text-[#333333] disabled:opacity-40 cursor-pointer"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={zoomOut}
+              disabled={transform.k <= MIN_MAP_ZOOM}
+              aria-label="Zoom out"
+              title="Zoom out (-)"
+              className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-bold text-[#333333] disabled:opacity-40 cursor-pointer"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={resetZoom}
+              disabled={isAtDefaultZoom}
+              aria-label="Reset map zoom"
+              title="Reset zoom (0)"
+              className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-semibold text-[#333333] disabled:opacity-40 cursor-pointer"
+            >
+              Reset
+            </button>
+            <span
+              className="text-[11px] text-[#666666] tabular-nums ml-1"
+              data-testid="map-zoom-level"
+            >
+              {transform.k.toFixed(1)}×
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsFullScreen((prev) => !prev)}
+            aria-pressed={isFullScreen}
+            className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-semibold text-[#333333] cursor-pointer"
+          >
+            {isFullScreen ? "Exit full screen" : "Full screen map"}
+          </button>
+        </div>
+
+        {geoError ? (
+          <div className="p-6 text-center text-[13px] text-[#B5443B] border border-[#EEEEEE]">
+            {geoError}
+          </div>
+        ) : !geoData ? (
+          <div className="h-[50vh] sm:h-[460px] flex items-center justify-center bg-[#EEEEEE] text-[13px] text-[#666666]">
+            Loading boundary geometry…
+          </div>
+        ) : (
+          <div className="border border-[#EEEEEE] bg-white overflow-hidden">
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+              preserveAspectRatio="xMidYMid meet"
+              onPointerDown={handleSvgPointerDown}
+              className={svgSizeClass}
+              role="img"
+              aria-label={`${title}. Interactive choropleth map. Use Tab and Enter to open a ${unitKindLabel}, or + / - / 0 and arrow keys to zoom and pan.`}
+            >
+              <defs>
+                <pattern
+                  id="hatch-too-early"
+                  width="6"
+                  height="6"
+                  patternTransform="rotate(45 0 0)"
+                  patternUnits="userSpaceOnUse"
                 >
-                  Clear highlight
-                </button>
-              )}
-            </p>
-          )}
-        </div>
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="6"
+                    stroke="#999999"
+                    strokeWidth="1.2"
+                    strokeOpacity="0.65"
+                  />
+                </pattern>
+              </defs>
 
-        <div role="tablist" aria-label="Results display mode" className="flex items-center gap-3 text-[13px]">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "map"}
-            onClick={() => setViewMode("map")}
-            className={`cursor-pointer ${
-              viewMode === "map"
-                ? "font-bold text-[#333333] underline underline-offset-4"
-                : "text-[#4774CC] hover:underline"
-            }`}
-          >
-            Map
-          </button>
-          <span className="text-[#CCCCCC]" aria-hidden="true">|</span>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "table"}
-            onClick={() => setViewMode("table")}
-            className={`cursor-pointer ${
-              viewMode === "table"
-                ? "font-bold text-[#333333] underline underline-offset-4"
-                : "text-[#4774CC] hover:underline"
-            }`}
-          >
-            Accessible table ({units.length})
-          </button>
-        </div>
-      </div>
-
-      {viewMode === "map" ? (
-        <div className="flex flex-col md:flex-row md:items-center gap-5">
-          {/* Map SVG container */}
-          <div className="relative flex-1 min-w-0 bg-white">
-            {geoError ? (
-              <div className="p-6 text-center text-[13px] text-[#B5443B] border border-[#EEEEEE]">
-                {geoError}
-              </div>
-            ) : !geoData ? (
-              <div className="h-[340px] sm:h-[460px] flex items-center justify-center text-[13px] text-[#787878]">
-                Loading boundary geometry…
-              </div>
-            ) : (
-              <svg
-                viewBox={`0 0 ${width} ${height}`}
-                className="w-full h-auto block select-none"
-                role="img"
-                aria-label={`${title}. Interactive choropleth map. Use Tab and Enter to open a ${unitKindLabel}.`}
-              >
-                <defs>
-                  <pattern
-                    id="hatch-too-early"
-                    width="6"
-                    height="6"
-                    patternTransform="rotate(45 0 0)"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <line
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="6"
-                      stroke="#999999"
-                      strokeWidth="1.2"
-                      strokeOpacity="0.65"
-                    />
-                  </pattern>
-                </defs>
-
+              <g data-testid="map-viewport-group" transform={formatMapTransform(transform)}>
                 <g>
                   {paths.map((item) => {
                     const u = item.unit;
@@ -358,15 +686,24 @@ export function ChoroplethMap({
                           fill={fill}
                           stroke="#FFFFFF"
                           strokeWidth={1}
+                          vectorEffect="non-scaling-stroke"
                           tabIndex={0}
                           role="button"
                           aria-label={ariaDesc}
                           className="cursor-pointer focus:outline-none"
-                          onMouseEnter={() => setHoveredSlug(item.slug)}
-                          onMouseLeave={() => setHoveredSlug((cur) => (cur === item.slug ? null : cur))}
+                          onPointerEnter={(e) => {
+                            if (e.pointerType === "mouse") {
+                              setHoveredSlug(item.slug);
+                            }
+                          }}
+                          onPointerLeave={(e) => {
+                            if (e.pointerType === "mouse") {
+                              setHoveredSlug((cur) => (cur === item.slug ? null : cur));
+                            }
+                          }}
                           onFocus={() => setHoveredSlug(item.slug)}
                           onBlur={() => setHoveredSlug((cur) => (cur === item.slug ? null : cur))}
-                          onClick={() => onSelectUnit(item.slug)}
+                          onClick={() => handleUnitActivate(item.slug)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
@@ -381,6 +718,7 @@ export function ChoroplethMap({
                             pointerEvents="none"
                             stroke="#FFFFFF"
                             strokeWidth={1}
+                            vectorEffect="non-scaling-stroke"
                           />
                         )}
                       </g>
@@ -388,13 +726,14 @@ export function ChoroplethMap({
                   })}
                 </g>
 
-                {/* Crisp 1.5px #333333 outline on hovered/focused unit */}
-                {hoveredPath && (
+                {/* Crisp 1.5px #333333 outline on hovered/selected unit */}
+                {activePath && (
                   <path
-                    d={hoveredPath.d}
+                    d={activePath.d}
                     fill="none"
                     stroke="#333333"
                     strokeWidth={1.5}
+                    vectorEffect="non-scaling-stroke"
                     pointerEvents="none"
                   />
                 )}
@@ -406,12 +745,13 @@ export function ChoroplethMap({
                       !["lagos", "fct", "abia", "anambra", "imo", "ebonyi", "ekiti"].includes(
                         item.slug
                       ) &&
-                      hoveredSlug !== item.slug
+                      activeSlug !== item.slug
                     ) {
                       return null;
                     }
                     const [cx, cy] = item.centroid;
                     if (Number.isNaN(cx) || Number.isNaN(cy)) return null;
+                    const labelSize = 9 / Math.max(1, Math.sqrt(transform.k));
                     return (
                       <text
                         key={`lbl-${item.slug}`}
@@ -420,11 +760,12 @@ export function ChoroplethMap({
                         textAnchor="middle"
                         dominantBaseline="central"
                         pointerEvents="none"
-                        className="text-[9px] font-bold fill-[#333333]"
+                        fontSize={labelSize}
+                        className="font-bold fill-[#333333]"
                         style={{
                           paintOrder: "stroke",
                           stroke: "#FFFFFF",
-                          strokeWidth: 2.5,
+                          strokeWidth: 2.5 / Math.max(1, Math.sqrt(transform.k)),
                           strokeLinejoin: "round",
                         }}
                       >
@@ -432,141 +773,251 @@ export function ChoroplethMap({
                       </text>
                     );
                   })}
-              </svg>
+              </g>
+            </svg>
+          </div>
+        )}
+
+        <p className="text-[11px] text-[#787878] mt-1.5">
+          <span className="hidden sm:inline">
+            Ctrl/Cmd + scroll or +/− to zoom · Arrow keys to pan · Click a {unitKindLabel} to open
+          </span>
+          <span className="sm:hidden">
+            Pinch or +/− to zoom · Drag to pan · Tap a {unitKindLabel} to inspect
+          </span>
+        </p>
+
+        {/* Newsroom white tooltip with 1px #CCCCCC border */}
+        {activeSlug && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`sm:absolute sm:top-10 sm:right-2 mt-2 sm:mt-0 w-full sm:w-56 bg-white border border-[#CCCCCC] p-3 text-[#333333] z-10 ${
+              selectedSlug ? "pointer-events-auto" : "pointer-events-none"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-[#EEEEEE] pb-1 mb-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
+                {activeFeatureName}
+              </p>
+              {selectedSlug && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSlug(null);
+                    setHoveredSlug(null);
+                  }}
+                  aria-label="Close unit summary"
+                  className="text-[11px] text-[#666666] hover:text-[#000000] leading-none cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {activeUnit && activeUnit.call_status !== "no_results" ? (
+              <div className="space-y-1 text-[12px]">
+                {activePartyRows.map((row) => (
+                  <div key={row.party} className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 shrink-0"
+                        style={{ backgroundColor: row.color }}
+                      />
+                      <span className="text-[#333333] truncate">{row.party}</span>
+                    </span>
+                    <span className="tabular-nums font-semibold text-[#333333]">
+                      {formatPct(row.pct)}
+                    </span>
+                  </div>
+                ))}
+
+                <div className="flex items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-[#EEEEEE] text-[11px] text-[#666666]">
+                  <span>Registered voters</span>
+                  <span className="tabular-nums">
+                    {formatNumber(activeUnit.registered_voters)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[11px] italic text-[#999999]">
+                  <span>{formatPct(activeUnit.reporting_pct, 0)} in</span>
+                  <span className="not-italic text-[#666666]">
+                    {callStatusLabel(activeUnit.call_status)}
+                  </span>
+                </div>
+
+                {highlight25Candidate && (
+                  <div className="pt-1 border-t border-[#EEEEEE] text-[11px] text-[#333333]">
+                    {qualifying25Set?.has(activeSlug)
+                      ? `✓ ${highlight25Candidate.party} ≥25%`
+                      : `${highlight25Candidate.party} <25%`}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#787878]">No results collated yet</p>
             )}
 
-            {/* Newsroom white tooltip with 1px #CCCCCC border */}
-            {hoveredSlug && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="sm:absolute sm:top-2 sm:right-2 mt-2 sm:mt-0 w-full sm:w-56 bg-white border border-[#CCCCCC] p-3 text-[#333333] pointer-events-none z-10"
-              >
-                <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333] border-b border-[#EEEEEE] pb-1 mb-1.5">
-                  {hoveredFeatureName}
-                </p>
-
-                {hoveredUnit && hoveredUnit.call_status !== "no_results" ? (
-                  <div className="space-y-1 text-[12px]">
-                    {hoveredPartyRows.map((row) => (
-                      <div key={row.party} className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 shrink-0"
-                            style={{ backgroundColor: row.color }}
-                          />
-                          <span className="text-[#333333] truncate">{row.party}</span>
-                        </span>
-                        <span className="tabular-nums font-semibold text-[#333333]">
-                          {formatPct(row.pct)}
-                        </span>
-                      </div>
-                    ))}
-
-                    <div className="flex items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-[#EEEEEE] text-[11px] text-[#666666]">
-                      <span>Registered voters</span>
-                      <span className="tabular-nums">
-                        {formatNumber(hoveredUnit.registered_voters)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-[11px] italic text-[#999999]">
-                      <span>{formatPct(hoveredUnit.reporting_pct, 0)} in</span>
-                      <span className="not-italic text-[#666666]">
-                        {callStatusLabel(hoveredUnit.call_status)}
-                      </span>
-                    </div>
-
-                    {highlight25Candidate && (
-                      <div className="pt-1 border-t border-[#EEEEEE] text-[11px] text-[#333333]">
-                        {qualifying25Set?.has(hoveredSlug)
-                          ? `✓ ${highlight25Candidate.party} ≥25%`
-                          : `${highlight25Candidate.party} <25%`}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-[#787878]">No results collated yet</p>
-                )}
+            {selectedSlug && (
+              <div className="pt-2 mt-2 border-t border-[#EEEEEE]">
+                <button
+                  type="button"
+                  onClick={() => onSelectUnit(activeSlug)}
+                  className="text-[12px] font-semibold text-[#4774CC] hover:underline cursor-pointer"
+                >
+                  View {unitKindLabel} ›
+                </button>
               </div>
             )}
           </div>
+        )}
+      </div>
 
-          {/* Vertical square-swatch legend to the right on desktop, under on mobile */}
-          <aside
-            aria-label="Map legend"
-            className="md:w-44 shrink-0 text-[12px] text-[#666666] space-y-2.5"
-          >
-            {highlight25Candidate ? (
-              <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
-                  25% Rule ({highlight25Candidate.party})
-                </p>
-                <div className="flex items-center gap-2">
+      {/* Vertical square-swatch legend to the right on desktop, under on mobile */}
+      <aside
+        aria-label="Map legend"
+        className={`${isFullScreen ? "w-full border-t border-[#EEEEEE] pt-3" : "md:w-44 shrink-0"} text-[12px] text-[#666666] space-y-2.5`}
+      >
+        {highlight25Candidate ? (
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
+              25% Rule ({highlight25Candidate.party})
+            </p>
+            <div className="flex items-center gap-2">
+              <span
+                className="w-3 h-3 shrink-0"
+                style={{
+                  backgroundColor: resolvePartyColors(
+                    highlight25Candidate.party,
+                    partiesMap,
+                    highlight25Candidate.party_color,
+                    highlight25Candidate.party_tint
+                  ).color,
+                }}
+              />
+              <span>≥25% valid votes</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 shrink-0 bg-[#EFEFEF] border border-[#DDDDDD]" />
+              <span>&lt;25% valid votes</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
+              <span>No results</span>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap md:flex-col gap-x-5 gap-y-2">
+              {activeParties.map((p) => (
+                <div key={p.party} className="flex items-center gap-2">
                   <span
                     className="w-3 h-3 shrink-0"
-                    style={{
-                      backgroundColor: resolvePartyColors(
-                        highlight25Candidate.party,
-                        partiesMap,
-                        highlight25Candidate.party_color,
-                        highlight25Candidate.party_tint
-                      ).color,
-                    }}
+                    style={{ backgroundColor: p.tint }}
+                    title={`${p.party} leading`}
                   />
-                  <span>≥25% valid votes</span>
+                  <span
+                    className="w-3 h-3 shrink-0"
+                    style={{ backgroundColor: p.color }}
+                    title={`${p.party} winner`}
+                  />
+                  <span className="text-[#333333] font-semibold">{p.party}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 shrink-0 bg-[#EFEFEF] border border-[#DDDDDD]" />
-                  <span>&lt;25% valid votes</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
-                  <span>No results</span>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex flex-wrap md:flex-col gap-x-5 gap-y-2">
-                  {activeParties.map((p) => (
-                    <div key={p.party} className="flex items-center gap-2">
-                      <span
-                        className="w-3 h-3 shrink-0"
-                        style={{ backgroundColor: p.tint }}
-                        title={`${p.party} leading`}
-                      />
-                      <span
-                        className="w-3 h-3 shrink-0"
-                        style={{ backgroundColor: p.color }}
-                        title={`${p.party} winner`}
-                      />
-                      <span className="text-[#333333] font-semibold">{p.party}</span>
-                    </div>
-                  ))}
-                </div>
+              ))}
+            </div>
 
-                <div className="pt-2 border-t border-[#EEEEEE] space-y-1.5 text-[11px] text-[#787878]">
-                  <p>Light square = Leading · Solid = Winner</p>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-3 h-3 shrink-0 border border-[#CCCCCC]"
-                      style={{
-                        backgroundColor: "#E5E5E5",
-                        backgroundImage:
-                          "repeating-linear-gradient(45deg, rgba(153,153,153,0.65) 0 1.5px, transparent 1.5px 4.5px)",
-                      }}
-                    />
-                    <span>Too early (&lt;15% in)</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
-                    <span>No results</span>
-                  </div>
-                </div>
+            <div className="pt-2 border-t border-[#EEEEEE] space-y-1.5 text-[11px] text-[#787878]">
+              <p>Light square = Leading · Solid = Winner</p>
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-3 h-3 shrink-0 border border-[#CCCCCC]"
+                  style={{
+                    backgroundColor: "#E5E5E5",
+                    backgroundImage:
+                      "repeating-linear-gradient(45deg, rgba(153,153,153,0.65) 0 1.5px, transparent 1.5px 4.5px)",
+                  }}
+                />
+                <span>Too early (&lt;15% in)</span>
               </div>
-            )}
-          </aside>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
+                <span>No results</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+
+  return (
+    <section
+      aria-label={title}
+      className={
+        isFullScreen
+          ? "fixed inset-0 z-50 bg-white flex flex-col p-3 sm:p-5 overflow-y-auto"
+          : undefined
+      }
+    >
+      <div className="dotted-line pb-1 mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="text-[19.6px] font-bold text-[#333333]">{title}</h3>
+          {highlight25Candidate && (
+            <p className="text-[12px] text-[#666666] mt-0.5">
+              Showing ≥25% threshold for{" "}
+              <strong className="text-[#333333]">
+                {highlight25Candidate.name} ({highlight25Candidate.party})
+              </strong>{" "}
+              ({highlight25Candidate.states_25pct_count} of 37 units).{" "}
+              {onClearHighlight25 && (
+                <button
+                  type="button"
+                  onClick={onClearHighlight25}
+                  className="text-[#4774CC] hover:underline cursor-pointer ml-1"
+                >
+                  Clear highlight
+                </button>
+              )}
+            </p>
+          )}
         </div>
+
+        <div role="tablist" aria-label="Results display mode" className="flex items-center gap-3 text-[13px]">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "map"}
+            onClick={() => setViewMode("map")}
+            className={`cursor-pointer ${
+              viewMode === "map"
+                ? "font-bold text-[#333333] underline underline-offset-4"
+                : "text-[#4774CC] hover:underline"
+            }`}
+          >
+            Map
+          </button>
+          <span className="text-[#CCCCCC]" aria-hidden="true">|</span>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "table"}
+            onClick={() => {
+              setIsFullScreen(false);
+              setViewMode("table");
+            }}
+            className={`cursor-pointer ${
+              viewMode === "table"
+                ? "font-bold text-[#333333] underline underline-offset-4"
+                : "text-[#4774CC] hover:underline"
+            }`}
+          >
+            Accessible table ({units.length})
+          </button>
+        </div>
+      </div>
+
+      {viewMode === "map" ? (
+        mapContent
       ) : (
         /* Accessible Table Alternative */
         <div className="table-scroll overflow-x-auto">
