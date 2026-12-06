@@ -1,0 +1,104 @@
+# Render Blueprint – DEMO deployment (free plans).
+# Service names are deliberately product-neutral so renaming the product (brand.config.json)
+# never requires recreating infrastructure.
+#
+# Not included on free plans:
+#   - a separate ingestion worker (Render has no free background workers). The API runs the
+#     ingestion loop in-process instead (INGEST_ENABLED=1). For production, add a `worker`
+#     service running `python -m app.worker` on a paid plan and set INGEST_ENABLED=0 on the API.
+# Free-plan limits: web services sleep after 15 min idle (~1 min cold start), free Postgres
+# expires 30 days after creation, free Key Value is in-memory only.
+#
+# Set after first deploy (public URLs are only known once services exist):
+#   results-web: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SITE_URL
+#   results-api: CORS_ORIGINS
+
+databases:
+  - name: results-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: []
+
+services:
+  - type: keyvalue
+    name: results-cache
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  - type: web
+    name: results-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: bash scripts/render-start.sh
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - backend/**
+        - brand.config.json
+        - render.yaml
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.4"
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        fromDatabase:
+          name: results-db
+          property: connectionString
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: results-cache
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: ADMIN_BOOTSTRAP_USERNAME
+        value: yusuf
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        generateValue: true
+      - key: SEED_DEMO_IF_EMPTY
+        value: "1"
+      - key: INGEST_ENABLED
+        value: "1"
+      - key: INGEST_INTERVAL_SECONDS
+        value: "60"
+      - key: CORS_ORIGINS
+        value: http://localhost:3000
+
+  - type: web
+    name: results-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -H 0.0.0.0 -p $PORT
+    healthCheckPath: /about
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - frontend/**
+        - brand.config.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_API_URL
+        value: http://localhost:8000

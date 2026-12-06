@@ -1,0 +1,62 @@
+"""Production bootstrap: run migrations, seed DEMO data if empty, ensure the bootstrap admin.
+
+Used by the Render start command (see render.yaml). Safe to run on every start:
+- `alembic upgrade head` is idempotent.
+- The demo seed is skipped when the database already holds states.
+- The bootstrap admin is created (or its password updated) from env vars
+  ADMIN_BOOTSTRAP_USERNAME / ADMIN_BOOTSTRAP_PASSWORD. Values are never logged.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from sqlmodel import Session
+
+from app.auth import create_admin_user
+from app.db import get_engine, init_db
+from app.seed import seed_database
+
+log = logging.getLogger("bootstrap")
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+def run_migrations() -> None:
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND_DIR, check=True
+    )
+
+
+def ensure_demo_seed() -> dict[str, int]:
+    init_db()
+    with Session(get_engine()) as session:
+        return seed_database(session, reset=False)
+
+
+def ensure_bootstrap_admin() -> bool:
+    username = os.environ.get("ADMIN_BOOTSTRAP_USERNAME", "").strip()
+    password = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD", "")
+    if not username or not password:
+        return False
+    with Session(get_engine()) as session:
+        create_admin_user(
+            session, username=username, password=password, role="admin", update_if_exists=True
+        )
+    return True
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    run_migrations()
+    if os.environ.get("SEED_DEMO_IF_EMPTY", "1") == "1":
+        stats = ensure_demo_seed()
+        log.info("demo seed: %s", "skipped (already seeded)" if stats.get("skipped") else "created")
+    log.info("bootstrap admin ensured: %s", ensure_bootstrap_admin())
+
+
+if __name__ == "__main__":
+    main()
