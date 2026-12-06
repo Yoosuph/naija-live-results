@@ -15,14 +15,17 @@ import subprocess
 import sys
 from pathlib import Path
 
+from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app.auth import create_admin_user
 from app.db import get_engine, init_db
-from app.models import Constituency, ResultRow, State, Ward
+from app.models import Constituency, PollingUnit, ResultRow, State, Ward
 from app.seed import seed_database
 
 log = logging.getLogger("bootstrap")
+
+MIN_FULL_PU_COUNT = 170_000
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -43,7 +46,14 @@ def ensure_demo_seed() -> dict[str, int]:
             session.exec(select(Ward).where(col(Ward.slug).startswith("demo-ward-"))).first()
             is not None
         )
-        if (has_states and (not has_results or not has_constituencies)) or has_legacy_wards:
+        pu_count = session.exec(select(func.count()).select_from(PollingUnit)).one()
+        # Older deploys seeded only a few units per ward; the directory now has every INEC unit.
+        has_partial_pus = has_states and pu_count < MIN_FULL_PU_COUNT
+        if (
+            (has_states and (not has_results or not has_constituencies))
+            or has_legacy_wards
+            or has_partial_pus
+        ):
             return seed_database(session, reset=True)
         return seed_database(session, reset=False)
 

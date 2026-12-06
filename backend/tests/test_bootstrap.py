@@ -82,3 +82,24 @@ def test_ensure_demo_seed_reseeds_legacy_demo_wards_and_matches_inec_registry(
             assert pu.code in bebeji_pu_codes
             assert pu.inec_code == pu.code
             assert pu.name == bebeji_pu_codes[pu.code]
+
+
+def test_ensure_demo_seed_reseeds_when_only_some_polling_units_exist(
+    db_session: Session,
+    monkeypatch,
+) -> None:
+    """Older deploys seeded a few units per ward; bootstrap must top up to the full directory."""
+    monkeypatch.setenv("SEED_PROFILE", "lite")
+    bootstrap.ensure_demo_seed()
+    with Session(get_engine()) as s:
+        first = s.exec(select(PollingUnit).limit(1)).one()
+        from sqlalchemy import delete
+
+        s.exec(delete(PollingUnit).where(PollingUnit.id != first.id))  # type: ignore[call-overload]
+        s.commit()
+    bootstrap.ensure_demo_seed()
+    with Session(get_engine()) as s:
+        from sqlalchemy import func
+
+        count = s.exec(select(func.count()).select_from(PollingUnit)).one()
+    assert count >= bootstrap.MIN_FULL_PU_COUNT
