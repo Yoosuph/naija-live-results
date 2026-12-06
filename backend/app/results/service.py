@@ -17,6 +17,7 @@ from app.delimitation import (
     ASSEMBLY_COUNT_NOTE,
     DEMO_MAPPING_NOTE,
     FCT_NO_ASSEMBLY_NOTE,
+    FEDERAL_MAPPING_NOTE,
     load_constituency_counts,
 )
 from app.models import (
@@ -2004,7 +2005,16 @@ def build_chamber_payload(
         if state_slug == "fct":
             notes.append(FCT_NO_ASSEMBLY_NOTE)
     if office in ("senate", "house_of_reps", "state_assembly", "area_council"):
-        notes.append(DEMO_MAPPING_NOTE)
+        has_demo_mapping = (
+            session.exec(
+                select(Constituency.id).where(
+                    Constituency.office == office,
+                    Constituency.is_demo_mapping == True,  # noqa: E712
+                )
+            ).first()
+            is not None
+        )
+        notes.append(DEMO_MAPPING_NOTE if has_demo_mapping else FEDERAL_MAPPING_NOTE)
 
     # 1. State-level chamber view (district map + constituency board + state seat tally)
     if state_slug:

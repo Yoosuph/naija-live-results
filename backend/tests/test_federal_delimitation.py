@@ -68,3 +68,24 @@ def test_build_specs_keeps_state_assembly_demo() -> None:
     assert by[("senate", False)] == 109 and by[("senate", True)] == 0
     assert by[("house_of_reps", False)] == 360 and by[("house_of_reps", True)] == 0
     assert by[("state_assembly", True)] == 991
+
+
+def test_chamber_notes_credit_real_federal_mapping(db_session) -> None:
+    from app.delimitation import DEMO_MAPPING_NOTE, FEDERAL_MAPPING_NOTE
+    from app.models import Constituency
+    from app.results.service import build_chamber_payload
+
+    db_session.add(
+        Constituency(
+            office="house_of_reps",
+            state_slug="lagos",
+            slug="ikeja",
+            name="Ikeja Federal Constituency",
+            is_demo_mapping=False,
+            mapping_note=FEDERAL_MAPPING_NOTE,
+        )
+    )
+    db_session.commit()
+    payload = build_chamber_payload(db_session, election_slug="2027", office="house_of_reps")
+    assert FEDERAL_MAPPING_NOTE in payload["notes"]
+    assert DEMO_MAPPING_NOTE not in payload["notes"]
