@@ -8,7 +8,9 @@ import { formatNumber, formatPct } from "@/lib/format";
 import type { ResultsPayload } from "@/lib/types";
 import { CandidateSummary } from "./CandidateSummary";
 import { LiveStatusLine } from "./LiveStatusLine";
+import { LgaSkeleton } from "./LoadingSkeletons";
 import { OfflineStaleNotice } from "./OfflineStaleNotice";
+import { SectionErrorBoundary } from "./SectionErrorBoundary";
 import { SourcesPanel } from "./SourcesPanel";
 import { DataStatusText } from "./StatusBadges";
 
@@ -58,11 +60,7 @@ export function LgaClient({
   }
 
   if (loading && !results) {
-    return (
-      <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 text-center text-[14px] text-[#666666]">
-        Loading LGA &amp; ward results…
-      </div>
-    );
+    return <LgaSkeleton />;
   }
 
   if (error && !results) {
@@ -144,25 +142,28 @@ export function LgaClient({
       </header>
 
       {/* Candidate results table */}
-      <CandidateSummary
-        title="Results"
-        candidates={candidates}
-        validVotes={summary.valid_votes}
-        rejectedVotes={summary.rejected_votes}
-        unitsReported={summary.units_reported}
-        unitsExpected={summary.units_expected}
-        reportingPct={summary.reporting_pct}
-        turnoutPct={summary.turnout_pct}
-        callStatus={summary.call_status}
-        declaredByInec={race.declared_by_inec}
-        status={summary.status}
-        sourceName={summary.source_name}
-        lastUpdatedWat={lastUpdatedWat}
-        partiesMap={partiesMap}
-        baselineLabel="vs 2023"
-      />
+      <SectionErrorBoundary sectionName="LGA candidate results">
+        <CandidateSummary
+          title="Results"
+          candidates={candidates}
+          validVotes={summary.valid_votes}
+          rejectedVotes={summary.rejected_votes}
+          unitsReported={summary.units_reported}
+          unitsExpected={summary.units_expected}
+          reportingPct={summary.reporting_pct}
+          turnoutPct={summary.turnout_pct}
+          callStatus={summary.call_status}
+          declaredByInec={race.declared_by_inec}
+          status={summary.status}
+          sourceName={summary.source_name}
+          lastUpdatedWat={lastUpdatedWat}
+          partiesMap={partiesMap}
+          baselineLabel="vs 2023"
+        />
+      </SectionErrorBoundary>
 
       {/* Wards & Polling Units compact board table */}
+      <SectionErrorBoundary sectionName="wards and polling units table">
       <section aria-label="Wards and polling units">
         <div className="dotted-line pb-1 mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-[19.6px] font-bold text-[#333333]">
@@ -381,8 +382,11 @@ export function LgaClient({
           </table>
         </div>
       </section>
+      </SectionErrorBoundary>
 
-      <SourcesPanel sources={sources} title={`Sources reporting in ${lgaName} LGA`} />
+      <SectionErrorBoundary sectionName="LGA sources panel">
+        <SourcesPanel sources={sources} title={`Sources reporting in ${lgaName} LGA`} />
+      </SectionErrorBoundary>
     </div>
   );
 }

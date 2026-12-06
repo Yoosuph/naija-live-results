@@ -3,6 +3,7 @@ import { Source_Sans_3 } from "next/font/google";
 import type { CSSProperties, ReactNode } from "react";
 import "./globals.css";
 import { DemoBanner } from "@/components/DemoBanner";
+import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { brand } from "@/lib/brand";
@@ -67,6 +68,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-screen flex flex-col bg-white text-[#333333] text-[14px] leading-[1.4] antialiased">
         <DemoBanner />
+        <ServiceWorkerRegistrar />
         <SiteHeader />
         <main className="flex-1 w-full bg-white py-5 sm:py-6">{children}</main>
         <SiteFooter />

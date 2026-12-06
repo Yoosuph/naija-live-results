@@ -10,7 +10,9 @@ import type { ResultsPayload } from "@/lib/types";
 import { CandidateSummary } from "./CandidateSummary";
 import { ChoroplethMap } from "./ChoroplethMap";
 import { LiveStatusLine } from "./LiveStatusLine";
+import { StateSkeleton } from "./LoadingSkeletons";
 import { OfflineStaleNotice } from "./OfflineStaleNotice";
+import { SectionErrorBoundary } from "./SectionErrorBoundary";
 import { SourcesPanel } from "./SourcesPanel";
 import { StateSilhouette } from "./StateSilhouette";
 import { DataStatusText } from "./StatusBadges";
@@ -85,11 +87,7 @@ export function StateClient({
   }
 
   if (loading && !results) {
-    return (
-      <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 text-center text-[14px] text-[#666666]">
-        Loading state results…
-      </div>
-    );
+    return <StateSkeleton />;
   }
 
   if (error && !results) {
@@ -202,35 +200,40 @@ export function StateClient({
       </header>
 
       {/* State Race Results Table */}
-      <CandidateSummary
-        title={officeLabel}
-        candidates={candidates}
-        validVotes={summary.valid_votes}
-        rejectedVotes={summary.rejected_votes}
-        unitsReported={summary.units_reported}
-        unitsExpected={summary.units_expected}
-        reportingPct={summary.reporting_pct}
-        turnoutPct={summary.turnout_pct}
-        callStatus={summary.call_status}
-        declaredByInec={race.declared_by_inec}
-        status={summary.status}
-        sourceName={summary.source_name}
-        lastUpdatedWat={lastUpdatedWat}
-        partiesMap={partiesMap}
-        baselineLabel="vs 2023"
-      />
+      <SectionErrorBoundary sectionName="state candidate results">
+        <CandidateSummary
+          title={officeLabel}
+          candidates={candidates}
+          validVotes={summary.valid_votes}
+          rejectedVotes={summary.rejected_votes}
+          unitsReported={summary.units_reported}
+          unitsExpected={summary.units_expected}
+          reportingPct={summary.reporting_pct}
+          turnoutPct={summary.turnout_pct}
+          callStatus={summary.call_status}
+          declaredByInec={race.declared_by_inec}
+          status={summary.status}
+          sourceName={summary.source_name}
+          lastUpdatedWat={lastUpdatedWat}
+          partiesMap={partiesMap}
+          baselineLabel="vs 2023"
+        />
+      </SectionErrorBoundary>
 
       {/* State LGA Choropleth Map (prominent, full column width) */}
-      <ChoroplethMap
-        title={`${officeLabel} results by LGA`}
-        geojsonUrl={`/geo/states/${encodeURIComponent(stateSlug)}.geojson`}
-        units={units}
-        unitKindLabel="LGA"
-        partiesMap={partiesMap}
-        onSelectUnit={goToLga}
-      />
+      <SectionErrorBoundary sectionName="state LGA map">
+        <ChoroplethMap
+          title={`${officeLabel} results by LGA`}
+          geojsonUrl={`/geo/states/${encodeURIComponent(stateSlug)}.geojson`}
+          units={units}
+          unitKindLabel="LGA"
+          partiesMap={partiesMap}
+          onSelectUnit={goToLga}
+        />
+      </SectionErrorBoundary>
 
       {/* Compact LGA Board Table */}
+      <SectionErrorBoundary sectionName="LGA results table">
       <section aria-label="Results by LGA">
         <div className="dotted-line pb-1 mb-3 flex flex-wrap items-baseline justify-between gap-3">
           <h3 className="text-[19.6px] font-bold text-[#333333]">
@@ -388,8 +391,11 @@ export function StateClient({
           </table>
         </div>
       </section>
+      </SectionErrorBoundary>
 
-      <SourcesPanel sources={sources} title={`Sources reporting in ${stateName}`} />
+      <SectionErrorBoundary sectionName="state sources panel">
+        <SourcesPanel sources={sources} title={`Sources reporting in ${stateName}`} />
+      </SectionErrorBoundary>
     </div>
   );
 }

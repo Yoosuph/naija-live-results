@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { DashboardClient } from "@/components/DashboardClient";
 import { loadDashboardInitialData } from "@/lib/server-api";
 
@@ -32,6 +33,9 @@ export default async function RaceDashboardPage({
   searchParams: Promise<{ race?: string }>;
 }) {
   const { election, office } = await params;
+  if (!(office in OFFICE_LABELS)) {
+    notFound();
+  }
   const sp = await searchParams;
   const { raceParam, initialResults, initialElections } = await loadDashboardInitialData({
     election,

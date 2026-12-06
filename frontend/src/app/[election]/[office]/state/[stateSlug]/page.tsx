@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import adminUnitsJson from "@/data/admin-units.json";
 import { StateClient } from "@/components/StateClient";
 import { loadScopedInitialData } from "@/lib/server-api";
@@ -28,6 +29,9 @@ export default async function StateResultsPage({
   searchParams: Promise<{ race?: string }>;
 }) {
   const { election, office, stateSlug } = await params;
+  if (!ADMIN_UNITS[stateSlug]) {
+    notFound();
+  }
   const sp = await searchParams;
   const { raceParam, initialResults } = await loadScopedInitialData({
     election,

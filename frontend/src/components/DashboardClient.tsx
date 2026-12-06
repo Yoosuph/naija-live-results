@@ -9,9 +9,11 @@ import { formatNumber, formatPct } from "@/lib/format";
 import type { ElectionItem, ResultsPayload } from "@/lib/types";
 import { CandidateSummary, NationalSummaryBar } from "./CandidateSummary";
 import { ChoroplethMap } from "./ChoroplethMap";
+import { DashboardSkeleton } from "./LoadingSkeletons";
 import { OfflineStaleNotice } from "./OfflineStaleNotice";
 import { PresidentialRuleTracker } from "./PresidentialRuleTracker";
 import { RaceSelectorBar } from "./RaceSelectorBar";
+import { SectionErrorBoundary } from "./SectionErrorBoundary";
 import { SeeMoreIndexBox } from "./SeeMoreIndexBox";
 import { SourcesPanel } from "./SourcesPanel";
 import { CallStatusText, DataStatusText } from "./StatusBadges";
@@ -61,11 +63,7 @@ export function DashboardClient({
   });
 
   if (loading && !results) {
-    return (
-      <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-12 text-center text-[14px] text-[#666666]">
-        Loading live election results…
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (error && !results) {
@@ -255,48 +253,55 @@ export function DashboardClient({
             </Link>
           </section>
         ) : (
-          <ChoroplethMap
-            title="Results by state"
-            geojsonUrl="/geo/nigeria-states.geojson"
-            units={units}
-            unitKindLabel="State"
-            highlight25Candidate={highlight25Candidate}
-            onClearHighlight25={() => setHighlight25CandidateId(null)}
-            partiesMap={partiesMap}
-            onSelectUnit={handleSelectMapUnit}
-          />
+          <SectionErrorBoundary sectionName="results by state map">
+            <ChoroplethMap
+              title="Results by state"
+              geojsonUrl="/geo/nigeria-states.geojson"
+              units={units}
+              unitKindLabel="State"
+              highlight25Candidate={highlight25Candidate}
+              onClearHighlight25={() => setHighlight25CandidateId(null)}
+              partiesMap={partiesMap}
+              onSelectUnit={handleSelectMapUnit}
+            />
+          </SectionErrorBoundary>
         )}
 
         {/* Candidate Results Table */}
-        <CandidateSummary
-          title={officeHeading}
-          candidates={candidates}
-          validVotes={summary.valid_votes}
-          rejectedVotes={summary.rejected_votes}
-          unitsReported={summary.units_reported}
-          unitsExpected={summary.units_expected}
-          reportingPct={summary.reporting_pct}
-          turnoutPct={summary.turnout_pct}
-          callStatus={summary.call_status}
-          declaredByInec={race.declared_by_inec}
-          status={summary.status}
-          sourceName={summary.source_name}
-          lastUpdatedWat={lastUpdatedWat}
-          partiesMap={partiesMap}
-        />
+        <SectionErrorBoundary sectionName="candidate results table">
+          <CandidateSummary
+            title={officeHeading}
+            candidates={candidates}
+            validVotes={summary.valid_votes}
+            rejectedVotes={summary.rejected_votes}
+            unitsReported={summary.units_reported}
+            unitsExpected={summary.units_expected}
+            reportingPct={summary.reporting_pct}
+            turnoutPct={summary.turnout_pct}
+            callStatus={summary.call_status}
+            declaredByInec={race.declared_by_inec}
+            status={summary.status}
+            sourceName={summary.source_name}
+            lastUpdatedWat={lastUpdatedWat}
+            partiesMap={partiesMap}
+          />
+        </SectionErrorBoundary>
 
         {/* Presidential 25% Rule Tracker */}
         {presidential_rule && (
-          <PresidentialRuleTracker
-            rule={presidential_rule}
-            selectedCandidateId={highlight25CandidateId}
-            onToggleCandidateLayer={setHighlight25CandidateId}
-            partiesMap={partiesMap}
-          />
+          <SectionErrorBoundary sectionName="25% spread requirement tracker">
+            <PresidentialRuleTracker
+              rule={presidential_rule}
+              selectedCandidateId={highlight25CandidateId}
+              onToggleCandidateLayer={setHighlight25CandidateId}
+              partiesMap={partiesMap}
+            />
+          </SectionErrorBoundary>
         )}
 
         {/* Compact Results by State Board (37 rows) */}
         {!isStateScopedRace && units.length > 0 && (
+          <SectionErrorBoundary sectionName="state collation board">
           <section aria-label="Results by state board">
             <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-2">
               State collation board
@@ -418,9 +423,11 @@ export function DashboardClient({
               </table>
             </div>
           </section>
+          </SectionErrorBoundary>
         )}
 
         {/* Key Races Table */}
+        <SectionErrorBoundary sectionName="key races table">
         <section aria-label="Key races">
           <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
             Key races
@@ -479,9 +486,12 @@ export function DashboardClient({
             </table>
           </div>
         </section>
+        </SectionErrorBoundary>
 
         {/* Data Sources */}
-        <SourcesPanel sources={sources} title="Sources & verification" />
+        <SectionErrorBoundary sectionName="sources panel">
+          <SourcesPanel sources={sources} title="Sources & verification" />
+        </SectionErrorBoundary>
       </div>
 
       <SeeMoreIndexBox />

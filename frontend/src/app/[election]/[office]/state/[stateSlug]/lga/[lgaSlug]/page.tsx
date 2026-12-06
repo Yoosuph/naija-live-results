@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import adminUnitsJson from "@/data/admin-units.json";
 import { LgaClient } from "@/components/LgaClient";
 import { loadScopedInitialData } from "@/lib/server-api";
@@ -30,6 +31,10 @@ export default async function LgaResultsPage({
   searchParams: Promise<{ race?: string }>;
 }) {
   const { election, office, stateSlug, lgaSlug } = await params;
+  const stateEntry = ADMIN_UNITS[stateSlug];
+  if (!stateEntry || !stateEntry.lgas.some((l) => l.slug === lgaSlug)) {
+    notFound();
+  }
   const sp = await searchParams;
   const { raceParam, initialResults } = await loadScopedInitialData({
     election,
