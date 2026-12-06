@@ -20,3 +20,6 @@ ignore = ["B008"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 pythonpath = ["."]
+markers = [
+    "postgres: tests that can run against Postgres when TEST_DATABASE_URL is configured",
+]

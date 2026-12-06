@@ -313,7 +313,7 @@ def detect_conflicts(
     """
     grouped: dict[tuple[str, str], list[Observation]] = defaultdict(list)
     for obs in observations:
-        if obs.status == "rejected":
+        if obs.status in ("rejected", "quarantined"):
             continue
         grouped[(obs.unit_key, obs.candidate_id)].append(obs)
 
@@ -365,7 +365,7 @@ def _observation_priority(obs: Observation) -> tuple[int, float, datetime]:
 
 def select_winning_observation(observations: Sequence[Observation]) -> Observation | None:
     """Apply display merge rule: verified INEC > verified other > highest-confidence unofficial."""
-    active = [obs for obs in observations if obs.status != "rejected"]
+    active = [obs for obs in observations if obs.status not in ("rejected", "quarantined")]
     if not active:
         return None
     return max(active, key=_observation_priority)

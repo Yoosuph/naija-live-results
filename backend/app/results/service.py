@@ -168,6 +168,7 @@ def apply_datapoints_for_unit(
         DataPoint.lga_slug == lga_slug,
         DataPoint.ward_slug == ward_slug,
         DataPoint.pu_code == pu_code,
+        DataPoint.status != "quarantined",
     )
     dps = list(session.exec(stmt).all())
     if not dps:
@@ -584,7 +585,10 @@ def _collect_sources(
     state_slug: str | None = None,
     lga_slug: str | None = None,
 ) -> list[dict[str, Any]]:
-    stmt = select(DataPoint).where(DataPoint.race_id == race_id)
+    stmt = select(DataPoint).where(
+        DataPoint.race_id == race_id,
+        DataPoint.status != "quarantined",
+    )
     if state_slug:
         stmt = stmt.where(DataPoint.state_slug == state_slug)
     if lga_slug:
@@ -630,6 +634,8 @@ def build_results_payload(
     level: str = "national",
     state_slug: str | None = None,
     lga_slug: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
 ) -> dict[str, Any]:
     election = session.get(Election, race.election_id)
     candidates = list(
@@ -853,6 +859,9 @@ def build_results_payload(
         }
     )
 
+    total_units = len(units_payload)
+    paged_units = units_payload[offset : offset + limit]
+
     return {
         "race": {
             "id": race.id,
@@ -880,9 +889,70 @@ def build_results_payload(
         "lga": lga_meta,
         "summary": summary_payload,
         "candidates": candidate_cards,
-        "units": units_payload,
+        "units": paged_units,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total": total_units,
+            "has_more": (offset + len(paged_units)) < total_units,
+        },
         "presidential_rule": presidential_rule_payload,
         "sources": _collect_sources(
             session, race.id or 0, state_slug=state_slug, lga_slug=lga_slug
         ),
+    }
+
+
+def build_polling_units_page(
+    session: Session,
+    *,
+    race: Race,
+    state_slug: str,
+    lga_slug: str,
+    ward_slug: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    candidates = list(
+        session.exec(
+            select(Candidate).where(Candidate.race_id == race.id).order_by(Candidate.sort_order)
+        ).all()
+    )
+    cand_by_id = {str(c.id): c for c in candidates if c.id is not None}
+
+    stmt = select(ResultRow).where(
+        ResultRow.race_id == race.id,
+        ResultRow.level == "pu",
+        ResultRow.state_slug == state_slug,
+        ResultRow.lga_slug == lga_slug,
+    )
+    if ward_slug:
+        stmt = stmt.where(ResultRow.ward_slug == ward_slug)
+
+    all_rows = list(
+        session.exec(stmt.order_by(ResultRow.ward_slug, ResultRow.pu_code)).all()
+    )
+    total = len(all_rows)
+    page_rows = all_rows[offset : offset + limit]
+    items = [
+        _serialize_unit_row(
+            row,
+            cand_by_id,
+            declared_by_inec=race.declared_by_inec,
+            slug=row.pu_code,
+        )
+        for row in page_rows
+    ]
+    return {
+        "race_id": race.id,
+        "state_slug": state_slug,
+        "lga_slug": lga_slug,
+        "ward_slug": ward_slug,
+        "items": items,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "total": total,
+            "has_more": (offset + len(items)) < total,
+        },
     }

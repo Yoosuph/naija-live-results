@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Column, UniqueConstraint
+from sqlalchemy import JSON, Column, Index, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -100,6 +100,19 @@ class Candidate(SQLModel, table=True):
 
 
 class ResultRow(SQLModel, table=True):
+    __table_args__ = (
+        Index("ix_resultrow_race_level_state", "race_id", "level", "state_slug"),
+        Index(
+            "ix_resultrow_race_level_unit",
+            "race_id",
+            "level",
+            "state_slug",
+            "lga_slug",
+            "ward_slug",
+            "pu_code",
+        ),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     race_id: int = Field(foreign_key="race.id", index=True)
     level: str = Field(index=True)  # national|state|lga|ward|pu
@@ -124,6 +137,21 @@ class ResultRow(SQLModel, table=True):
 
 
 class DataPoint(SQLModel, table=True):
+    __table_args__ = (
+        Index(
+            "ix_datapoint_race_level_unit",
+            "race_id",
+            "level",
+            "state_slug",
+            "lga_slug",
+            "ward_slug",
+            "pu_code",
+        ),
+        Index("ix_datapoint_status_fetched", "status", "fetched_at"),
+        Index("ix_datapoint_source_fetched", "source_id", "fetched_at"),
+        UniqueConstraint("source_id", "conflict_key", "content_hash", name="uq_dp_src_key_hash"),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     race_id: int = Field(foreign_key="race.id", index=True)
     level: str = Field(default="pu", index=True)
@@ -137,16 +165,20 @@ class DataPoint(SQLModel, table=True):
     accredited_voters: int | None = Field(default=None)
     valid_votes: int | None = Field(default=None)
     rejected_votes: int | None = Field(default=None)
+    total_votes_cast: int | None = Field(default=None)
     source_id: str = Field(index=True)
     source_kind: str = Field(default="partner", index=True)  # official|media|partner|llm
     source_name: str
     source_url: str
     fetched_at: datetime = Field(default_factory=utcnow, index=True)
     confidence: float = Field(default=0.8)
-    status: str = Field(default="unofficial", index=True)  # unofficial|verified|rejected|conflict
+    # unofficial|verified|rejected|conflict|quarantined
+    status: str = Field(default="unofficial", index=True)
     verified_by: str | None = Field(default=None)
     verified_at: datetime | None = Field(default=None)
     conflict_key: str | None = Field(default=None, index=True)
+    content_hash: str | None = Field(default=None, index=True)
+    quarantine_reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     notes: str | None = Field(default=None)
 
 
@@ -168,5 +200,39 @@ class AuditLog(SQLModel, table=True):
     action: str = Field(index=True)
     datapoint_id: int | None = Field(default=None, index=True)
     actor: str = Field(default="admin")
+    actor_role: str | None = Field(default=None)
+    before_json: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    after_json: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     details: str
+    request_id: str | None = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class AdminUser(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    username: str = Field(index=True, unique=True, max_length=64)
+    password_hash: str
+    role: str = Field(default="reviewer", index=True)  # viewer|reviewer|admin
+    is_active: bool = Field(default=True)
+    failed_attempts: int = Field(default=0)
+    locked_until: datetime | None = Field(default=None)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class SourceStatus(SQLModel, table=True):
+    source_id: str = Field(primary_key=True)
+    source_name: str
+    source_kind: str
+    circuit_state: str = Field(default="closed", index=True)  # closed|open|half_open
+    failure_count: int = Field(default=0)
+    consecutive_successes: int = Field(default=0)
+    last_failure_at: datetime | None = Field(default=None)
+    opened_at: datetime | None = Field(default=None)
+    next_retry_at: datetime | None = Field(default=None)
+    last_success_at: datetime | None = Field(default=None)
+    last_error: str | None = Field(default=None)
+    total_successes: int = Field(default=0)
+    total_failures: int = Field(default=0)
+    total_quarantines: int = Field(default=0)
+    updated_at: datetime = Field(default_factory=utcnow)
