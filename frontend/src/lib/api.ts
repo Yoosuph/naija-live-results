@@ -395,9 +395,10 @@ async function fetchJson<T>(path: string, init?: ApiFetchOptions): Promise<T> {
 
 export function buildResultsPath(params: {
   race?: string | number | null;
-  level?: "national" | "state" | "lga";
+  level?: "national" | "state" | "lga" | "ward";
   state?: string;
   lga?: string;
+  ward?: string;
 }): string {
   const search = new URLSearchParams();
   if (params.race !== undefined && params.race !== null && String(params.race).trim() !== "") {
@@ -406,6 +407,7 @@ export function buildResultsPath(params: {
   if (params.level) search.set("level", params.level);
   if (params.state) search.set("state", params.state);
   if (params.lga) search.set("lga", params.lga);
+  if (params.ward) search.set("ward", params.ward);
   const qs = search.toString();
   return `/api/results${qs ? `?${qs}` : ""}`;
 }
@@ -446,9 +448,10 @@ export async function fetchRaces(
 export async function fetchResults(
   params: {
     race?: string | number | null;
-    level?: "national" | "state" | "lga";
+    level?: "national" | "state" | "lga" | "ward";
     state?: string;
     lga?: string;
+    ward?: string;
   },
   options?: ApiFetchOptions
 ): Promise<ResultsPayload> {
@@ -458,9 +461,10 @@ export async function fetchResults(
 export async function fetchResultsResilient(
   params: {
     race?: string | number | null;
-    level?: "national" | "state" | "lga";
+    level?: "national" | "state" | "lga" | "ward";
     state?: string;
     lga?: string;
+    ward?: string;
   },
   options?: ApiFetchOptions
 ): Promise<ApiFetchResult<ResultsPayload>> {

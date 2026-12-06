@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parsePuDirectoryJson } from "@/lib/pu-directory";
 import type { UnitResult } from "@/lib/types";
 import { ChoroplethMap } from "../ChoroplethMap";
 
@@ -54,6 +55,8 @@ describe("ChoroplethMap", () => {
   beforeEach(() => {
     const nigeriaRaw = readGeoFile("nigeria-states.geojson");
     const kanoRaw = readGeoFile("states/kano.geojson");
+    const ikejaWardsRaw = readGeoFile("wards/lagos/ikeja.geojson");
+    const bebejiWardsRaw = readGeoFile("wards/kano/bebeji.geojson");
 
     vi.stubGlobal(
       "fetch",
@@ -64,6 +67,12 @@ describe("ChoroplethMap", () => {
         }
         if (url.includes("states/kano.geojson")) {
           return new Response(kanoRaw, { status: 200 });
+        }
+        if (url.includes("wards/lagos/ikeja.geojson")) {
+          return new Response(ikejaWardsRaw, { status: 200 });
+        }
+        if (url.includes("wards/kano/bebeji.geojson")) {
+          return new Response(bebejiWardsRaw, { status: 200 });
         }
         return new Response("Not found", { status: 404 });
       })
@@ -258,5 +267,128 @@ describe("ChoroplethMap", () => {
     const left = Number.parseFloat((tooltip as HTMLElement).style.left);
     expect(left).toBeGreaterThanOrEqual(280);
     expect(left).toBeLessThan(500);
+  });
+
+  it("renders unmatched ward polygons in neutral grey with non-clickable tooltip", async () => {
+    const onSelectUnit = vi.fn();
+    const matchedWard = {
+      ...makeUnit("anifowoshe-ikeja", "Anifowoshe/ikeja"),
+      call_status: "leading" as const,
+    };
+
+    const { container } = render(
+      <ChoroplethMap
+        title="Results by ward"
+        geojsonUrl="/geo/wards/lagos/ikeja.geojson"
+        units={[matchedWard]}
+        unitKindLabel="Ward"
+        onSelectUnit={onSelectUnit}
+      />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("path[data-unmatched-key]")).toHaveLength(12);
+    });
+
+    const matchedPath = container.querySelector(
+      'path[data-unit-slug="anifowoshe-ikeja"]'
+    ) as SVGPathElement;
+    expect(matchedPath).not.toBeNull();
+    expect(matchedPath.getAttribute("fill")).toBe("#D6E3F0");
+    fireEvent.click(matchedPath);
+    expect(onSelectUnit).toHaveBeenCalledWith("anifowoshe-ikeja");
+
+    onSelectUnit.mockClear();
+    const unmatchedPath = container.querySelector("path[data-unmatched-key]") as SVGPathElement;
+    expect(unmatchedPath.getAttribute("fill")).toBe("#E5E5E5");
+    fireEvent.pointerEnter(unmatchedPath, { pointerType: "mouse", clientX: 120, clientY: 120 });
+
+    const tooltip = await screen.findByTestId("map-tooltip");
+    expect(tooltip).toHaveTextContent("No INEC ward matched");
+
+    fireEvent.click(unmatchedPath);
+    fireEvent.keyDown(unmatchedPath, { key: "Enter" });
+    expect(onSelectUnit).not.toHaveBeenCalled();
+  });
+
+  it("renders PU dots from the directory format, scales on zoom, and shows honest coverage", async () => {
+    const bebejiPusRaw = JSON.parse(readGeoFile("pus/kano/bebeji.json")) as unknown;
+    const puDirectory = parsePuDirectoryJson(bebejiPusRaw);
+    const seededPu: UnitResult = {
+      ...makeUnit("19/04/01/001", "Anadariya, Cikin Gari I"),
+      state_slug: "kano",
+      lga_slug: "bebeji",
+      ward_slug: "anadariya",
+      pu_code: "19/04/01/001",
+      valid_votes: 210,
+    };
+
+    const { container } = render(
+      <ChoroplethMap
+        title="Results by ward"
+        geojsonUrl="/geo/wards/kano/bebeji.geojson"
+        units={[makeUnit("anadariya", "Anadariya")]}
+        unitKindLabel="Ward"
+        pollingUnits={puDirectory}
+        seededPollingUnits={[seededPu]}
+        showPollingUnitsToggle={true}
+        defaultShowPollingUnits={false}
+        onSelectUnit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("path[data-unit-slug]")).toHaveLength(14);
+    });
+
+    expect(container.querySelectorAll("circle[data-pu-code]")).toHaveLength(0);
+
+    const toggleBtn = screen.getByRole("button", { name: /Polling units/i });
+    fireEvent.click(toggleBtn);
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("circle[data-pu-code]")).toHaveLength(92);
+    });
+
+    expect(screen.getByTestId("pu-coverage-note")).toHaveTextContent(
+      "Locations shown for 92 of 161 polling units. Others have no checked location."
+    );
+
+    // Zoom in -> dot radius shrinks in SVG space so screen size stays ~2.5px
+    const seededDot = container.querySelector(
+      'circle[data-pu-code="19/04/01/001"]'
+    ) as SVGCircleElement;
+    expect(Number.parseFloat(seededDot.getAttribute("r") ?? "0")).toBeCloseTo(2.5, 2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(Number.parseFloat(seededDot.getAttribute("r") ?? "0")).toBeLessThan(2);
+
+    // Hovering an unseeded PU dot shows the not-in-demo message
+    const unseededDot = container.querySelector(
+      'circle[data-pu-code="19/04/01/002"]'
+    ) as SVGCircleElement;
+    fireEvent.pointerEnter(unseededDot, { pointerType: "mouse", clientX: 150, clientY: 150 });
+
+    const tooltip = await screen.findByTestId("map-tooltip");
+    expect(tooltip).toHaveTextContent("19/04/01/002");
+    expect(tooltip).toHaveTextContent("Location approximate (INEC PU locator)");
+    expect(tooltip).toHaveTextContent("Results for this unit are not in the demo data");
+  });
+
+  it("falls back to table with a short note when ward geojson returns 404", async () => {
+    const { container } = render(
+      <ChoroplethMap
+        title="Results by ward"
+        geojsonUrl="/geo/wards/missing/unknown-lga.geojson"
+        units={[makeUnit("ward-a", "Ward A")]}
+        unitKindLabel="Ward"
+        onSelectUnit={vi.fn()}
+      />
+    );
+
+    const note = await screen.findByTestId("map-404-note");
+    expect(note).toHaveTextContent("Ward boundary map is unavailable for this LGA");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ward A" })).toBeInTheDocument();
   });
 });

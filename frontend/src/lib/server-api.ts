@@ -63,15 +63,16 @@ export async function loadDashboardInitialData(options: {
 export async function loadScopedInitialData(options: {
   election: string;
   office: string;
-  level: "state" | "lga";
+  level: "state" | "lga" | "ward";
   stateSlug: string;
   lgaSlug?: string;
+  wardSlug?: string;
   raceQuery?: string;
 }): Promise<{
   raceParam: string | number | null;
   initialResults: ResultsPayload | null;
 }> {
-  const { election, office, level, stateSlug, lgaSlug, raceQuery } = options;
+  const { election, office, level, stateSlug, lgaSlug, wardSlug, raceQuery } = options;
   try {
     let raceParam: string | number | null = raceQuery?.trim() || null;
     if (!raceParam) {
@@ -98,6 +99,7 @@ export async function loadScopedInitialData(options: {
         level,
         state: stateSlug,
         lga: lgaSlug,
+        ward: wardSlug,
       },
       { revalidate: SERVER_RESULTS_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
     );

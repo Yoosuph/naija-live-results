@@ -1,12 +1,15 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLiveResults } from "@/hooks/useLiveResults";
 import { getContrastTextColor, resolvePartyColors } from "@/lib/colors";
 import { formatNumber, formatPct } from "@/lib/format";
-import type { ResultsPayload } from "@/lib/types";
+import { fetchPuDirectory, type PuDirectoryEntry } from "@/lib/pu-directory";
+import type { ResultsPayload, UnitResult } from "@/lib/types";
 import { CandidateSummary } from "./CandidateSummary";
+import { ChoroplethMap } from "./ChoroplethMap";
 import { LiveStatusLine } from "./LiveStatusLine";
 import { LgaSkeleton } from "./LoadingSkeletons";
 import { OfflineStaleNotice } from "./OfflineStaleNotice";
@@ -31,7 +34,26 @@ export function LgaClient({
   raceParam,
   initialResults = null,
 }: LgaClientProps) {
+  const router = useRouter();
   const [expandedWards, setExpandedWards] = useState<Record<string, boolean>>({});
+  const [puDirectory, setPuDirectory] = useState<PuDirectoryEntry[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const url = `/geo/pus/${encodeURIComponent(stateSlug)}/${encodeURIComponent(lgaSlug)}.json`;
+    fetchPuDirectory(url, controller.signal)
+      .then((entries) => {
+        if (!controller.signal.aborted) {
+          setPuDirectory(entries);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPuDirectory([]);
+        }
+      });
+    return () => controller.abort();
+  }, [stateSlug, lgaSlug]);
 
   const {
     results,
@@ -54,6 +76,11 @@ export function LgaClient({
     lgaSlug,
     initialResults,
   });
+
+  const allSeededPus = useMemo(
+    () => (results?.units ?? []).flatMap((w) => w.polling_units ?? []),
+    [results?.units]
+  );
 
   function toggleWard(wardSlug: string) {
     setExpandedWards((prev) => ({ ...prev, [wardSlug]: !prev[wardSlug] }));
@@ -87,6 +114,22 @@ export function LgaClient({
   const raceQuery = `?race=${race.id}`;
   const nationalUrl = `/${encodeURIComponent(electionSlug)}/${encodeURIComponent(office)}${raceQuery}`;
   const stateUrl = `${nationalUrl.split("?")[0]}/state/${encodeURIComponent(stateSlug)}${raceQuery}`;
+  const lgaBaseUrl = `${nationalUrl.split("?")[0]}/state/${encodeURIComponent(stateSlug)}/lga/${encodeURIComponent(lgaSlug)}`;
+
+  function wardUrlFor(wardSlug: string, puCode?: string) {
+    const base = `${lgaBaseUrl}/ward/${encodeURIComponent(wardSlug)}${raceQuery}`;
+    return puCode ? `${base}&pu=${encodeURIComponent(puCode)}` : base;
+  }
+
+  function handleSelectWard(wardSlug: string) {
+    router.push(wardUrlFor(wardSlug));
+  }
+
+  function handleSelectPollingUnit(pu: PuDirectoryEntry, seededResult: UnitResult | null) {
+    if (seededResult?.ward_slug) {
+      router.push(wardUrlFor(seededResult.ward_slug, pu.code));
+    }
+  }
 
   return (
     <div className="page-enter max-w-[900px] mx-auto px-4 sm:px-6 space-y-9">
@@ -162,6 +205,25 @@ export function LgaClient({
         />
       </SectionErrorBoundary>
 
+      {/* Ward Choropleth Map + optional Polling Unit dots */}
+      <SectionErrorBoundary sectionName="ward choropleth map">
+        <ChoroplethMap
+          title="Results by ward"
+          geojsonUrl={`/geo/wards/${encodeURIComponent(stateSlug)}/${encodeURIComponent(lgaSlug)}.geojson`}
+          units={units}
+          unitKindLabel="Ward"
+          partiesMap={partiesMap}
+          pollingUnits={puDirectory}
+          seededPollingUnits={allSeededPus}
+          showPollingUnitsToggle={true}
+          defaultShowPollingUnits={false}
+          hideTableOn404={true}
+          mapSourceNote="Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University, CC BY-SA 4.0 · Polling units: INEC register; locations from INEC PU locator, approximate"
+          onSelectUnit={handleSelectWard}
+          onSelectPollingUnit={handleSelectPollingUnit}
+        />
+      </SectionErrorBoundary>
+
       {/* Wards & Polling Units compact board table */}
       <SectionErrorBoundary sectionName="wards and polling units table">
       <section aria-label="Wards and polling units">
@@ -184,8 +246,8 @@ export function LgaClient({
         </div>
 
         <p className="text-[12px] text-[#787878] mb-3">
-          Ward polygon geometries are not included in this build; wards and individual polling units
-          are presented in the table below. Click any ward row to inspect Form EC8A polling units.
+          Select a ward name to open its zoomed ward map and full INEC polling unit directory, or
+          expand any row below to inspect seeded Form EC8A tallies.
         </p>
 
         <div className="table-scroll overflow-x-auto">
@@ -232,15 +294,19 @@ export function LgaClient({
                         <button
                           type="button"
                           aria-expanded={isOpen}
+                          aria-label={`${isOpen ? "Collapse" : "Expand"} ${ward.name} polling units`}
                           onClick={() => toggleWard(ward.slug)}
-                          className="text-left text-[#333333] hover:text-[#4774CC] cursor-pointer"
+                          className="inline-block w-4 text-left text-[#666666] hover:text-[#000000] cursor-pointer"
                         >
-                          <span className="inline-block w-3.5 text-[#666666]" aria-hidden="true">
-                            {isOpen ? "▾" : "▸"}
-                          </span>
-                          <span>{ward.name}</span>{" "}
-                          <span className="font-normal text-[#787878]">({pus.length} PUs)</span>
+                          {isOpen ? "▾" : "▸"}
                         </button>
+                        <Link
+                          href={wardUrlFor(ward.slug)}
+                          className="text-[#333333] hover:text-[#4774CC] hover:underline"
+                        >
+                          {ward.name}
+                        </Link>{" "}
+                        <span className="font-normal text-[#787878]">({pus.length} seeded)</span>
                       </td>
                       <td className="py-2 px-1.5 text-right text-[10px] text-[#999999] tabular-nums whitespace-nowrap">
                         <span className="hidden sm:inline">

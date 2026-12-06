@@ -29,9 +29,10 @@ export type LiveConnectionMode = LiveConnectionState;
 
 interface UseLiveResultsOptions {
   raceParam?: string | number | null;
-  level: "national" | "state" | "lga";
+  level: "national" | "state" | "lga" | "ward";
   stateSlug?: string;
   lgaSlug?: string;
+  wardSlug?: string;
   initialResults?: ResultsPayload | null;
   initialElections?: ElectionItem[];
 }
@@ -41,6 +42,7 @@ export function useLiveResults({
   level,
   stateSlug,
   lgaSlug,
+  wardSlug,
   initialResults = null,
   initialElections = [],
 }: UseLiveResultsOptions) {
@@ -81,8 +83,9 @@ export function useLiveResults({
         level,
         state: stateSlug,
         lga: lgaSlug,
+        ward: wardSlug,
       }),
-    [raceParam, level, stateSlug, lgaSlug]
+    [raceParam, level, stateSlug, lgaSlug, wardSlug]
   );
 
   const getCurrentRouteKey = useCallback(() => {
@@ -150,6 +153,7 @@ export function useLiveResults({
             level,
             state: stateSlug,
             lga: lgaSlug,
+            ward: wardSlug,
           }),
           fetchElectionsResilient().catch(() => null),
           partiesRef.current
@@ -217,7 +221,7 @@ export function useLiveResults({
         setRefreshing(false);
       }
     },
-    [raceParam, level, stateSlug, lgaSlug, resultsPath, getCurrentRouteKey, readCachedResultsForScope]
+    [raceParam, level, stateSlug, lgaSlug, wardSlug, resultsPath, getCurrentRouteKey, readCachedResultsForScope]
   );
 
   const loadDataRef = useRef(loadData);
@@ -226,7 +230,7 @@ export function useLiveResults({
   useEffect(() => {
     void loadData(Boolean(initialResults));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raceParam, level, stateSlug, lgaSlug]);
+  }, [raceParam, level, stateSlug, lgaSlug, wardSlug]);
 
   // Listen to browser online/offline transitions
   useEffect(() => {

@@ -29,19 +29,33 @@ import type {
   PresidentialRuleCandidate,
   UnitResult,
 } from "@/lib/types";
-import { CallStatusText } from "./StatusBadges";
+import {
+  computePuCoverage,
+  formatPuCoverageText,
+  getLocatedPus,
+  type PuDirectoryEntry,
+} from "@/lib/pu-directory";
+import { CallStatusText, DataStatusText } from "./StatusBadges";
 
 interface ChoroplethMapProps {
   title: string;
   geojsonUrl: string;
   units: UnitResult[];
   onSelectUnit: (slug: string) => void;
-  unitKindLabel?: "State" | "LGA";
+  unitKindLabel?: "State" | "LGA" | "Ward";
   highlight25Candidate?: PresidentialRuleCandidate | null;
   onClearHighlight25?: () => void;
   partiesMap?: Record<string, PartyMeta>;
   width?: number;
   height?: number;
+  focusUnitSlug?: string | null;
+  pollingUnits?: PuDirectoryEntry[];
+  seededPollingUnits?: UnitResult[];
+  showPollingUnitsToggle?: boolean;
+  defaultShowPollingUnits?: boolean;
+  onSelectPollingUnit?: (pu: PuDirectoryEntry, seededResult: UnitResult | null) => void;
+  hideTableOn404?: boolean;
+  mapSourceNote?: string;
 }
 
 const geoCache = new Map<string, FeatureCollection<Geometry, GeoFeatureProperties>>();
@@ -52,6 +66,11 @@ interface PointerPos {
   x: number;
   y: number;
 }
+
+type ActiveMapTarget =
+  | { kind: "unit"; key: string; slug: string }
+  | { kind: "unmatched"; key: string; name: string }
+  | { kind: "pu"; key: string; pu: PuDirectoryEntry };
 
 export function ChoroplethMap({
   title,
@@ -64,13 +83,23 @@ export function ChoroplethMap({
   partiesMap,
   width = 820,
   height = 580,
+  focusUnitSlug = null,
+  pollingUnits = [],
+  seededPollingUnits = [],
+  showPollingUnitsToggle = false,
+  defaultShowPollingUnits = false,
+  onSelectPollingUnit,
+  hideTableOn404 = false,
+  mapSourceNote,
 }: ChoroplethMapProps) {
   const [geoData, setGeoData] = useState<FeatureCollection<Geometry, GeoFeatureProperties> | null>(
     () => geoCache.get(geojsonUrl) ?? null
   );
   const [geoError, setGeoError] = useState<string | null>(null);
-  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [geoNotFound, setGeoNotFound] = useState<boolean>(false);
+  const [hoveredTarget, setHoveredTarget] = useState<ActiveMapTarget | null>(null);
+  const [selectedTarget, setSelectedTarget] = useState<ActiveMapTarget | null>(null);
+  const [showPollingUnits, setShowPollingUnits] = useState<boolean>(defaultShowPollingUnits);
   const [viewMode, setViewMode] = useState<"map" | "table">("map");
   const [sortField, setSortField] = useState<TableSortField>("name");
   const [sortAsc, setSortAsc] = useState<boolean>(true);
@@ -105,7 +134,7 @@ export function ChoroplethMap({
   // Use portrait-friendly SVG coordinate box on phones (<640px)
   const svgWidth = isMobileViewport ? 440 : width;
   const svgHeight = isMobileViewport
-    ? unitKindLabel === "LGA"
+    ? unitKindLabel === "LGA" || unitKindLabel === "Ward"
       ? 560
       : 470
     : height;
@@ -129,89 +158,120 @@ export function ChoroplethMap({
   // Reset zoom and selection when switching boundary file
   useEffect(() => {
     setTransform(DEFAULT_MAP_TRANSFORM);
-    setHoveredSlug(null);
-    setSelectedSlug(null);
+    setHoveredTarget(null);
+    setSelectedTarget(null);
     setTooltipPos(null);
     pointerPosRef.current = null;
   }, [geojsonUrl]);
 
-  const updateTooltipPosition = useCallback((clientX?: number, clientY?: number, slug?: string | null) => {
-    const stage = mapStageRef.current;
-    if (!stage) return;
-    const stageRect = stage.getBoundingClientRect();
-    if (stageRect.width <= 0 || stageRect.height <= 0) {
-      setTooltipPos({ left: 8, top: 8, side: "right" });
-      return;
-    }
+  const updateTooltipPosition = useCallback(
+    (clientX?: number, clientY?: number, targetOverride?: ActiveMapTarget | null) => {
+      const stage = mapStageRef.current;
+      if (!stage) return;
+      const stageRect = stage.getBoundingClientRect();
+      if (stageRect.width <= 0 || stageRect.height <= 0) {
+        setTooltipPos({ left: 8, top: 8, side: "right" });
+        return;
+      }
 
-    if (clientX != null && clientY != null) {
-      pointerPosRef.current = { x: clientX, y: clientY };
-    }
+      if (clientX != null && clientY != null) {
+        pointerPosRef.current = { x: clientX, y: clientY };
+      }
 
-    const tip = tooltipRef.current;
-    const tipWidth = tip?.offsetWidth || 224;
-    const tipHeight = tip?.offsetHeight || 180;
-    const target = slug ?? selectedSlug ?? hoveredSlug;
-    let shape: { x: number; y: number; width: number; height: number } | undefined;
-    if (target) {
-      const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(target) : target.replace(/["\\]/g, "\\$&");
-      const path = stage.querySelector(`[data-unit-slug="${escaped}"]`);
-      if (path) {
-        const r = path.getBoundingClientRect();
-        if (r.width > 0 || r.height > 0) {
-          shape = {
-            x: r.left - stageRect.left,
-            y: r.top - stageRect.top,
-            width: r.width,
-            height: r.height,
-          };
+      const tip = tooltipRef.current;
+      const tipWidth = tip?.offsetWidth || 224;
+      const tipHeight = tip?.offsetHeight || 180;
+      const target = targetOverride ?? selectedTarget ?? hoveredTarget;
+      let shape: { x: number; y: number; width: number; height: number } | undefined;
+      if (target) {
+        const escapeVal = (v: string) =>
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(v)
+            : v.replace(/["\\]/g, "\\$&");
+        const selector =
+          target.kind === "unit"
+            ? `[data-unit-slug="${escapeVal(target.slug)}"]`
+            : target.kind === "unmatched"
+              ? `[data-unmatched-key="${escapeVal(target.key)}"]`
+              : `[data-pu-code="${escapeVal(target.pu.code)}"]`;
+        const el = stage.querySelector(selector);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 || r.height > 0) {
+            shape = {
+              x: r.left - stageRect.left,
+              y: r.top - stageRect.top,
+              width: r.width,
+              height: r.height,
+            };
+          }
         }
       }
-    }
 
-    const pointer = pointerPosRef.current;
-    const point = pointer
-      ? { x: pointer.x - stageRect.left, y: pointer.y - stageRect.top }
-      : undefined;
+      const pointer = pointerPosRef.current;
+      const point = pointer
+        ? { x: pointer.x - stageRect.left, y: pointer.y - stageRect.top }
+        : undefined;
 
-    if (!shape && !point) {
-      setTooltipPos({ left: 8, top: 8, side: "right" });
-      return;
-    }
-    setTooltipPos(
-      placeTooltip({
-        containerWidth: stageRect.width,
-        containerHeight: stageRect.height,
-        tipWidth,
-        tipHeight,
-        point,
-        shape,
-      })
-    );
-  }, [hoveredSlug, selectedSlug]);
+      if (!shape && !point) {
+        setTooltipPos({ left: 8, top: 8, side: "right" });
+        return;
+      }
+      setTooltipPos(
+        placeTooltip({
+          containerWidth: stageRect.width,
+          containerHeight: stageRect.height,
+          tipWidth,
+          tipHeight,
+          point,
+          shape,
+        })
+      );
+    },
+    [hoveredTarget, selectedTarget]
+  );
 
   useLayoutEffect(() => {
-    if (!hoveredSlug && !selectedSlug) {
+    const active = selectedTarget ?? hoveredTarget;
+    if (!active) {
       pointerPosRef.current = null;
       setTooltipPos(null);
       return;
     }
-    updateTooltipPosition(undefined, undefined, selectedSlug ?? hoveredSlug);
-  }, [hoveredSlug, selectedSlug, transform, viewMode, isFullScreen, svgWidth, svgHeight, updateTooltipPosition]);
+    updateTooltipPosition(undefined, undefined, active);
+  }, [
+    hoveredTarget,
+    selectedTarget,
+    transform,
+    viewMode,
+    isFullScreen,
+    svgWidth,
+    svgHeight,
+    updateTooltipPosition,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
-    setHoveredSlug(null);
-    setSelectedSlug(null);
+    setHoveredTarget(null);
+    setSelectedTarget(null);
+    setGeoNotFound(false);
     const cached = geoCache.get(geojsonUrl);
     if (cached) {
       setGeoData(cached);
       setGeoError(null);
+      setGeoNotFound(false);
       return;
     }
 
     fetch(geojsonUrl)
       .then((res) => {
+        if (res.status === 404) {
+          const err = new Error("Map geometry not found (404)") as Error & {
+            isNotFound?: boolean;
+          };
+          err.isNotFound = true;
+          throw err;
+        }
         if (!res.ok) throw new Error(`Failed to load map geometry (${res.status})`);
         return res.json() as Promise<FeatureCollection<Geometry, GeoFeatureProperties>>;
       })
@@ -221,9 +281,12 @@ export function ChoroplethMap({
         geoCache.set(geojsonUrl, rewound);
         setGeoData(rewound);
         setGeoError(null);
+        setGeoNotFound(false);
       })
       .catch((err) => {
         if (cancelled) return;
+        const isNotFound = Boolean((err as { isNotFound?: boolean } | null)?.isNotFound);
+        setGeoNotFound(isNotFound);
         setGeoError(err instanceof Error ? err.message : "Unable to load map boundaries");
       });
 
@@ -443,8 +506,8 @@ export function ChoroplethMap({
         e.preventDefault();
         setTransform((cur) => panMapBy(cur, 0, -KEYBOARD_PAN_STEP, svgWidth, svgHeight));
       } else if (e.key === "Escape") {
-        setSelectedSlug(null);
-        setHoveredSlug(null);
+        setSelectedTarget(null);
+        setHoveredTarget(null);
         setIsFullScreen(false);
       }
     },
@@ -464,32 +527,106 @@ export function ChoroplethMap({
     return new Set(highlight25Candidate.states_25pct_slugs);
   }, [highlight25Candidate]);
 
-  const paths = useMemo(() => {
-    if (!geoData) return [];
-    const projection = geoMercator().fitExtent(
-      [
-        [14, 14],
-        [svgWidth - 14, svgHeight - 14],
-      ],
-      geoData
-    );
-    const pathGenerator = geoPath(projection);
+  const seededPuMap = useMemo(() => {
+    const map = new Map<string, UnitResult>();
+    for (const pu of seededPollingUnits) {
+      const code = pu.pu_code ?? pu.slug;
+      if (code) map.set(code, pu);
+    }
+    return map;
+  }, [seededPollingUnits]);
 
-    return geoData.features.map((feature) => {
+  const puCoverage = useMemo(() => computePuCoverage(pollingUnits), [pollingUnits]);
+  const locatedPus = useMemo(() => getLocatedPus(pollingUnits), [pollingUnits]);
+
+  const { paths, projection, hasUnmatchedPolygons, missingFocusPolygon } = useMemo(() => {
+    if (!geoData) {
+      return {
+        paths: [] as Array<{
+          featureKey: string;
+          slug: string | null;
+          name: string;
+          d: string;
+          centroid: [number, number];
+          unit: UnitResult | undefined;
+          isContext: boolean;
+        }>,
+        projection: null as ReturnType<typeof geoMercator> | null,
+        hasUnmatchedPolygons: false,
+        missingFocusPolygon: false,
+      };
+    }
+
+    const focusedFeature = focusUnitSlug
+      ? geoData.features.find((f) => f.properties.slug === focusUnitSlug) ?? null
+      : null;
+
+    const fitTarget: FeatureCollection<Geometry, GeoFeatureProperties> = focusedFeature
+      ? { type: "FeatureCollection", features: [focusedFeature] }
+      : geoData;
+
+    const pad = focusedFeature ? 28 : 14;
+    const proj = geoMercator().fitExtent(
+      [
+        [pad, pad],
+        [svgWidth - pad, svgHeight - pad],
+      ],
+      fitTarget
+    );
+    const pathGenerator = geoPath(proj);
+
+    let anyUnmatched = false;
+    const mapped = geoData.features.map((feature, idx) => {
       const props = feature.properties;
-      const slug = props.slug;
-      const unit = unitBySlug.get(slug);
+      const slug = props.slug ?? null;
+      if (slug === null) anyUnmatched = true;
+      const unit = slug ? unitBySlug.get(slug) : undefined;
       const d = pathGenerator(feature) ?? "";
       const centroid = pathGenerator.centroid(feature);
+      const featureKey = slug ?? `unmatched-${idx}-${props.grid3_name ?? props.name ?? idx}`;
+      const isContext = Boolean(focusUnitSlug && slug !== focusUnitSlug);
       return {
+        featureKey,
         slug,
         name: unit?.name ?? props.name,
         d,
         centroid,
         unit,
+        isContext,
       };
     });
-  }, [geoData, unitBySlug, svgWidth, svgHeight]);
+
+    return {
+      paths: mapped,
+      projection: proj,
+      hasUnmatchedPolygons: anyUnmatched,
+      missingFocusPolygon: Boolean(focusUnitSlug && !focusedFeature),
+    };
+  }, [geoData, unitBySlug, focusUnitSlug, svgWidth, svgHeight]);
+
+  const puDots = useMemo(() => {
+    if (!projection || !showPollingUnits || locatedPus.length === 0) return [];
+    const out: Array<{
+      pu: PuDirectoryEntry;
+      x: number;
+      y: number;
+      seeded: UnitResult | null;
+    }> = [];
+    for (const pu of locatedPus) {
+      if (pu.lat === null || pu.lon === null) continue;
+      const coords = projection([pu.lon, pu.lat]);
+      if (!coords) continue;
+      const [x, y] = coords;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      out.push({
+        pu,
+        x,
+        y,
+        seeded: seededPuMap.get(pu.code) ?? null,
+      });
+    }
+    return out;
+  }, [projection, showPollingUnits, locatedPus, seededPuMap]);
 
   const activeParties = useMemo(() => {
     const seen = new Map<string, { party: string; color: string; tint: string }>();
@@ -513,10 +650,27 @@ export function ChoroplethMap({
     return Array.from(seen.values());
   }, [units, partiesMap]);
 
-  const activeSlug = selectedSlug ?? hoveredSlug;
-  const activePath = activeSlug ? paths.find((p) => p.slug === activeSlug) ?? null : null;
-  const activeUnit = activeSlug ? unitBySlug.get(activeSlug) ?? null : null;
-  const activeFeatureName = activePath?.name ?? activeUnit?.name ?? "";
+  const activeTarget = selectedTarget ?? hoveredTarget;
+  const activeSlug = activeTarget?.kind === "unit" ? activeTarget.slug : null;
+  const activePath = activeTarget
+    ? activeTarget.kind === "unit"
+      ? paths.find((p) => p.slug === activeTarget.slug) ?? null
+      : activeTarget.kind === "unmatched"
+        ? paths.find((p) => p.featureKey === activeTarget.key) ?? null
+        : null
+    : null;
+  const activeUnit =
+    activeTarget?.kind === "unit"
+      ? unitBySlug.get(activeTarget.slug) ?? null
+      : activeTarget?.kind === "pu"
+        ? seededPuMap.get(activeTarget.pu.code) ?? null
+        : null;
+  const activeFeatureName =
+    activeTarget?.kind === "pu"
+      ? activeTarget.pu.name
+      : activeTarget?.kind === "unmatched"
+        ? activeTarget.name
+        : activePath?.name ?? activeUnit?.name ?? "";
 
   const activePartyRows = useMemo(() => {
     if (!activeUnit || activeUnit.call_status === "no_results" || activeUnit.valid_votes <= 0) {
@@ -579,29 +733,57 @@ export function ChoroplethMap({
     if (didDragRef.current) {
       return;
     }
+    const target: ActiveMapTarget = { kind: "unit", key: slug, slug };
     const pointerType = lastPointerTypeRef.current;
     if (pointerType === "touch" || pointerType === "pen") {
-      if (selectedSlug === slug) {
+      if (selectedTarget?.kind === "unit" && selectedTarget.slug === slug) {
         onSelectUnit(slug);
       } else {
         pointerPosRef.current = null;
-        setSelectedSlug(slug);
-        setHoveredSlug(slug);
+        setSelectedTarget(target);
+        setHoveredTarget(target);
       }
       return;
     }
     onSelectUnit(slug);
   }
 
+  function handlePuActivate(pu: PuDirectoryEntry, seeded: UnitResult | null) {
+    if (didDragRef.current) {
+      return;
+    }
+    const target: ActiveMapTarget = { kind: "pu", key: `pu:${pu.code}`, pu };
+    const pointerType = lastPointerTypeRef.current;
+    if (pointerType === "touch" || pointerType === "pen") {
+      if (selectedTarget?.kind === "pu" && selectedTarget.pu.code === pu.code && seeded && onSelectPollingUnit) {
+        onSelectPollingUnit(pu, seeded);
+      } else {
+        pointerPosRef.current = null;
+        setSelectedTarget(target);
+        setHoveredTarget(target);
+      }
+      return;
+    }
+    setSelectedTarget(target);
+    setHoveredTarget(target);
+    if (onSelectPollingUnit) {
+      onSelectPollingUnit(pu, seeded);
+    }
+  }
+
   const isAtDefaultZoom =
     transform.k <= MIN_MAP_ZOOM && transform.x === 0 && transform.y === 0;
   const mobileHeightClass =
-    unitKindLabel === "LGA" ? "min-h-[60vh] sm:min-h-0" : "min-h-[50vh] sm:min-h-0";
+    unitKindLabel === "LGA" || unitKindLabel === "Ward"
+      ? "min-h-[60vh] sm:min-h-0"
+      : "min-h-[50vh] sm:min-h-0";
   const svgSizeClass = isFullScreen
     ? "w-full h-[65vh] sm:h-[75vh] block select-none touch-none"
-    : unitKindLabel === "LGA"
+    : unitKindLabel === "LGA" || unitKindLabel === "Ward"
       ? "w-full h-[60vh] sm:h-auto block select-none touch-none"
       : "w-full h-[50vh] sm:h-auto block select-none touch-none";
+
+  const showCoverageLine = pollingUnits.length > 0 && (showPollingUnits || Boolean(focusUnitSlug));
 
   const mapContent = (
     <div className={isFullScreen ? "flex flex-col flex-1 gap-4" : "flex flex-col md:flex-row md:items-center gap-5"}>
@@ -615,9 +797,9 @@ export function ChoroplethMap({
           isFullScreen ? "flex flex-col" : mobileHeightClass
         }`}
       >
-        {/* Plain 1px #333 zoom/reset/fullscreen controls */}
+        {/* Plain 1px #333 zoom/reset/PU-toggle/fullscreen controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Map zoom controls">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Map zoom controls">
             <button
               type="button"
               onClick={zoomIn}
@@ -656,15 +838,45 @@ export function ChoroplethMap({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsFullScreen((prev) => !prev)}
-            aria-pressed={isFullScreen}
-            className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-semibold text-[#333333] cursor-pointer"
-          >
-            {isFullScreen ? "Exit full screen" : "Full screen map"}
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showPollingUnitsToggle && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPollingUnits((prev) => {
+                    if (prev && activeTarget?.kind === "pu") {
+                      setSelectedTarget(null);
+                      setHoveredTarget(null);
+                    }
+                    return !prev;
+                  });
+                }}
+                aria-pressed={showPollingUnits}
+                className={`px-2.5 py-0.5 border border-[#333333] text-[12px] font-semibold cursor-pointer ${
+                  showPollingUnits
+                    ? "bg-[#333333] text-white"
+                    : "bg-white text-[#333333] hover:bg-[#F4F4F4]"
+                }`}
+              >
+                Polling units{puCoverage.located > 0 ? ` (${formatNumber(puCoverage.located)})` : ""}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsFullScreen((prev) => !prev)}
+              aria-pressed={isFullScreen}
+              className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-semibold text-[#333333] cursor-pointer"
+            >
+              {isFullScreen ? "Exit full screen" : "Full screen map"}
+            </button>
+          </div>
         </div>
+
+        {missingFocusPolygon && (
+          <p className="bg-[#F4F4F4] border-l-2 border-[#999999] px-3 py-2 text-[12px] text-[#666666] mb-2">
+            No matched GRID3 boundary polygon for this INEC ward; showing LGA context.
+          </p>
+        )}
 
         {geoError ? (
           <div className="p-6 text-center text-[13px] text-[#B5443B] border border-[#EEEEEE]">
@@ -688,7 +900,7 @@ export function ChoroplethMap({
               className={svgSizeClass}
               key={geojsonUrl}
               role="img"
-              aria-label={`${title}. Interactive choropleth map. Use Tab and Enter to open a ${unitKindLabel}, or + / - / 0 and arrow keys to zoom and pan.`}
+              aria-label={`${title}. Interactive choropleth map. Use Tab and Enter to inspect a ${unitKindLabel}, or + / - / 0 and arrow keys to zoom and pan.`}
             >
               <defs>
                 <pattern
@@ -713,12 +925,29 @@ export function ChoroplethMap({
               <g data-testid="map-viewport-group" transform={formatMapTransform(transform)}>
                 <g>
                   {paths.map((item) => {
+                    if (item.isContext) {
+                      return (
+                        <path
+                          key={item.featureKey}
+                          d={item.d}
+                          fill="#F5F5F5"
+                          stroke="#DDDDDD"
+                          strokeWidth={0.8}
+                          vectorEffect="non-scaling-stroke"
+                          pointerEvents="none"
+                        />
+                      );
+                    }
+
                     const u = item.unit;
+                    const isUnmatched = item.slug === null;
 
                     let fill = NO_RESULTS_FILL;
                     let showHatch = false;
 
-                    if (qualifying25Set && highlight25Candidate) {
+                    if (isUnmatched) {
+                      fill = NO_RESULTS_FILL;
+                    } else if (qualifying25Set && highlight25Candidate && item.slug) {
                       const has25 = qualifying25Set.has(item.slug);
                       if (!u || u.call_status === "no_results") {
                         fill = NO_RESULTS_FILL;
@@ -747,56 +976,79 @@ export function ChoroplethMap({
                       showHatch = u.call_status === "too_early_to_call";
                     }
 
-                    const ariaDesc = u
-                      ? `${item.name}: ${
-                          u.call_status === "no_results"
-                            ? "No results yet"
-                            : `${u.leader_party ?? "Leader"} ${formatPct(u.leader_pct)}, margin ${formatPct(u.margin_pct)}, ${formatPct(u.reporting_pct, 0)} in, ${callStatusLabel(u.call_status)}`
-                        }. Press Enter to inspect.`
-                      : `${item.name}. Press Enter to inspect.`;
+                    const targetForItem: ActiveMapTarget = isUnmatched
+                      ? { kind: "unmatched", key: item.featureKey, name: item.name }
+                      : { kind: "unit", key: item.featureKey, slug: item.slug as string };
+
+                    const ariaDesc = isUnmatched
+                      ? `${item.name}: No INEC ward matched`
+                      : u
+                        ? `${item.name}: ${
+                            u.call_status === "no_results"
+                              ? "No results yet"
+                              : `${u.leader_party ?? "Leader"} ${formatPct(u.leader_pct)}, margin ${formatPct(u.margin_pct)}, ${formatPct(u.reporting_pct, 0)} in, ${callStatusLabel(u.call_status)}`
+                          }${focusUnitSlug ? "" : ". Press Enter to inspect."}`
+                        : `${item.name}${focusUnitSlug ? "" : ". Press Enter to inspect."}`;
 
                     return (
-                      <g key={item.slug}>
+                      <g key={item.featureKey}>
                         <path
                           d={item.d}
-                          data-unit-slug={item.slug}
+                          data-unit-slug={item.slug ?? undefined}
+                          data-unmatched-key={isUnmatched ? item.featureKey : undefined}
                           fill={fill}
-                          stroke="#FFFFFF"
+                          stroke={focusUnitSlug ? "#666666" : "#FFFFFF"}
                           strokeWidth={1}
                           vectorEffect="non-scaling-stroke"
                           tabIndex={0}
-                          role="button"
+                          role={isUnmatched || focusUnitSlug ? undefined : "button"}
                           aria-label={ariaDesc}
-                          className="map-unit cursor-pointer focus:outline-none"
+                          className={`map-unit focus:outline-none ${
+                            isUnmatched || focusUnitSlug ? "cursor-default" : "cursor-pointer"
+                          }`}
                           onPointerEnter={(e) => {
                             if (e.pointerType === "mouse") {
-                              setHoveredSlug(item.slug);
-                              updateTooltipPosition(e.clientX, e.clientY, item.slug);
+                              setHoveredTarget(targetForItem);
+                              updateTooltipPosition(e.clientX, e.clientY, targetForItem);
                             }
                           }}
                           onPointerMove={(e) => {
                             if (e.pointerType === "mouse") {
-                              updateTooltipPosition(e.clientX, e.clientY, item.slug);
+                              updateTooltipPosition(e.clientX, e.clientY, targetForItem);
                             }
                           }}
                           onPointerLeave={(e) => {
                             if (e.pointerType === "mouse") {
                               pointerPosRef.current = null;
-                              setHoveredSlug((cur) => (cur === item.slug ? null : cur));
+                              setHoveredTarget((cur) =>
+                                cur && cur.key === targetForItem.key ? null : cur
+                              );
                             }
                           }}
                           onFocus={() => {
                             pointerPosRef.current = null;
-                            setHoveredSlug(item.slug);
+                            setHoveredTarget(targetForItem);
                           }}
-                          onBlur={() => setHoveredSlug((cur) => (cur === item.slug ? null : cur))}
-                          onClick={() => handleUnitActivate(item.slug)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              onSelectUnit(item.slug);
-                            }
-                          }}
+                          onBlur={() =>
+                            setHoveredTarget((cur) =>
+                              cur && cur.key === targetForItem.key ? null : cur
+                            )
+                          }
+                          onClick={
+                            isUnmatched || focusUnitSlug || !item.slug
+                              ? undefined
+                              : () => handleUnitActivate(item.slug as string)
+                          }
+                          onKeyDown={
+                            isUnmatched || focusUnitSlug || !item.slug
+                              ? undefined
+                              : (e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    onSelectUnit(item.slug as string);
+                                  }
+                                }
+                          }
                         />
                         {showHatch && (
                           <path
@@ -825,14 +1077,95 @@ export function ChoroplethMap({
                   />
                 )}
 
+                {/* Polling Unit location dots (approx. 2.5px radius scaled with zoom) */}
+                {showPollingUnits && puDots.length > 0 && (
+                  <g data-testid="pu-dots-layer">
+                    {puDots.map((dot) => {
+                      const isActiveDot =
+                        activeTarget?.kind === "pu" && activeTarget.pu.code === dot.pu.code;
+                      const dotTarget: ActiveMapTarget = {
+                        kind: "pu",
+                        key: `pu:${dot.pu.code}`,
+                        pu: dot.pu,
+                      };
+                      const baseR = (isActiveDot ? 3.8 : 2.5) / transform.k;
+                      const strokeW = 1 / transform.k;
+                      const dotAria = `${dot.pu.name} (${dot.pu.code}). Location approximate (INEC PU locator). ${
+                        dot.seeded
+                          ? dot.seeded.call_status === "no_results"
+                            ? "Seeded in demo, no results yet."
+                            : `Leader ${dot.seeded.leader_party ?? "—"} ${formatPct(dot.seeded.leader_pct)}.`
+                          : "Results for this unit are not in the demo data."
+                      }`;
+
+                      return (
+                        <circle
+                          key={`pu-${dot.pu.code}`}
+                          data-pu-code={dot.pu.code}
+                          cx={dot.x}
+                          cy={dot.y}
+                          r={baseR}
+                          fill={isActiveDot ? "#000000" : "#333333"}
+                          stroke="#FFFFFF"
+                          strokeWidth={strokeW}
+                          tabIndex={0}
+                          role="button"
+                          aria-label={dotAria}
+                          className="cursor-pointer focus:outline-none"
+                          onPointerEnter={(e) => {
+                            if (e.pointerType === "mouse") {
+                              setHoveredTarget(dotTarget);
+                              updateTooltipPosition(e.clientX, e.clientY, dotTarget);
+                            }
+                          }}
+                          onPointerMove={(e) => {
+                            if (e.pointerType === "mouse") {
+                              updateTooltipPosition(e.clientX, e.clientY, dotTarget);
+                            }
+                          }}
+                          onPointerLeave={(e) => {
+                            if (e.pointerType === "mouse") {
+                              pointerPosRef.current = null;
+                              setHoveredTarget((cur) =>
+                                cur && cur.key === dotTarget.key ? null : cur
+                              );
+                            }
+                          }}
+                          onFocus={() => {
+                            pointerPosRef.current = null;
+                            setHoveredTarget(dotTarget);
+                          }}
+                          onBlur={() =>
+                            setHoveredTarget((cur) =>
+                              cur && cur.key === dotTarget.key ? null : cur
+                            )
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePuActivate(dot.pu, dot.seeded);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handlePuActivate(dot.pu, dot.seeded);
+                            }
+                          }}
+                        />
+                      );
+                    })}
+                  </g>
+                )}
+
                 {/* Subtle FCT / small-state labels */}
                 {unitKindLabel === "State" &&
                   paths.map((item) => {
                     if (
-                      !["lagos", "fct", "abia", "anambra", "imo", "ebonyi", "ekiti"].includes(
+                      !item.slug ||
+                      (!["lagos", "fct", "abia", "anambra", "imo", "ebonyi", "ekiti"].includes(
                         item.slug
                       ) &&
-                      activeSlug !== item.slug
+                        activeSlug !== item.slug)
                     ) {
                       return null;
                     }
@@ -841,7 +1174,7 @@ export function ChoroplethMap({
                     const labelSize = 9 / Math.max(1, Math.sqrt(transform.k));
                     return (
                       <text
-                        key={`lbl-${item.slug}`}
+                        key={`lbl-${item.featureKey}`}
                         x={cx}
                         y={cy}
                         textAnchor="middle"
@@ -862,7 +1195,7 @@ export function ChoroplethMap({
                   })}
               </g>
             </svg>
-        {activeSlug && (
+        {activeTarget && (
           <div
             ref={tooltipRef}
             role="status"
@@ -870,7 +1203,7 @@ export function ChoroplethMap({
             data-testid="map-tooltip"
             data-side={tooltipPos?.side ?? "right"}
             className={`map-tooltip absolute z-20 w-56 max-w-[calc(100%-16px)] bg-white border border-[#CCCCCC] p-3 text-[#333333] shadow-none ${
-              selectedSlug ? "pointer-events-auto" : "pointer-events-none"
+              selectedTarget ? "pointer-events-auto" : "pointer-events-none"
             }`}
             style={{
               left: tooltipPos?.left ?? 8,
@@ -879,25 +1212,84 @@ export function ChoroplethMap({
             }}
           >
             <div className="flex items-start justify-between gap-2 border-b border-[#EEEEEE] pb-1 mb-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
-                {activeFeatureName}
-              </p>
-              {selectedSlug && (
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333] break-words">
+                  {activeFeatureName}
+                </p>
+                {activeTarget.kind === "pu" && (
+                  <p className="text-[10.5px] text-[#666666] tabular-nums mt-0.5">
+                    {activeTarget.pu.code}
+                  </p>
+                )}
+              </div>
+              {selectedTarget && (
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedSlug(null);
-                    setHoveredSlug(null);
+                    setSelectedTarget(null);
+                    setHoveredTarget(null);
                   }}
                   aria-label="Close unit summary"
-                  className="text-[11px] text-[#666666] hover:text-[#000000] leading-none cursor-pointer"
+                  className="text-[11px] text-[#666666] hover:text-[#000000] leading-none cursor-pointer shrink-0"
                 >
                   ×
                 </button>
               )}
             </div>
 
-            {activeUnit && activeUnit.call_status !== "no_results" ? (
+            {activeTarget.kind === "unmatched" ? (
+              <p className="text-[11px] text-[#787878]">No INEC ward matched</p>
+            ) : activeTarget.kind === "pu" ? (
+              <div className="space-y-1.5 text-[11.5px]">
+                <p className="text-[10.5px] text-[#787878]">
+                  Location approximate (INEC PU locator)
+                </p>
+                {activeUnit ? (
+                  activeUnit.call_status !== "no_results" ? (
+                    <div className="space-y-1 pt-1 border-t border-[#EEEEEE] text-[12px]">
+                      {activePartyRows.map((row) => (
+                        <div key={row.party} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 shrink-0"
+                              style={{ backgroundColor: row.color }}
+                            />
+                            <span className="text-[#333333] truncate">{row.party}</span>
+                          </span>
+                          <span className="tabular-nums font-semibold text-[#333333]">
+                            {formatPct(row.pct)}
+                          </span>
+                        </div>
+                      ))}
+                      <div className="pt-1 border-t border-[#EEEEEE] flex items-center justify-between text-[11px] text-[#666666]">
+                        <span>{formatNumber(activeUnit.valid_votes)} valid votes</span>
+                        <DataStatusText status={activeUnit.status} />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#787878] pt-1 border-t border-[#EEEEEE]">
+                      No results collated yet
+                    </p>
+                  )
+                ) : (
+                  <p className="text-[11px] text-[#787878] pt-1 border-t border-[#EEEEEE]">
+                    Results for this unit are not in the demo data
+                  </p>
+                )}
+
+                {selectedTarget?.kind === "pu" && activeUnit && onSelectPollingUnit && (
+                  <div className="pt-1.5 border-t border-[#EEEEEE]">
+                    <button
+                      type="button"
+                      onClick={() => onSelectPollingUnit(selectedTarget.pu, activeUnit)}
+                      className="text-[12px] font-semibold text-[#4774CC] hover:underline cursor-pointer"
+                    >
+                      View PU result ›
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : activeUnit && activeUnit.call_status !== "no_results" ? (
               <div className="space-y-1 text-[12px]">
                 {activePartyRows.map((row) => (
                   <div key={row.party} className="flex items-center justify-between gap-2">
@@ -928,7 +1320,7 @@ export function ChoroplethMap({
                   </span>
                 </div>
 
-                {highlight25Candidate && (
+                {highlight25Candidate && activeSlug && (
                   <div className="pt-1 border-t border-[#EEEEEE] text-[11px] text-[#333333]">
                     {qualifying25Set?.has(activeSlug)
                       ? `✓ ${highlight25Candidate.party} ≥25%`
@@ -940,7 +1332,7 @@ export function ChoroplethMap({
               <p className="text-[11px] text-[#787878]">No results collated yet</p>
             )}
 
-            {selectedSlug && (
+            {selectedTarget?.kind === "unit" && activeSlug && !focusUnitSlug && (
               <div className="pt-2 mt-2 border-t border-[#EEEEEE]">
                 <button
                   type="button"
@@ -958,12 +1350,26 @@ export function ChoroplethMap({
 
         <p className="text-[11px] text-[#787878] mt-1.5">
           <span className="hidden sm:inline">
-            Ctrl/Cmd + scroll or +/− to zoom · Arrow keys to pan · Click a {unitKindLabel} to open
+            Ctrl/Cmd + scroll or +/− to zoom · Arrow keys to pan
+            {focusUnitSlug ? " · Hover or click a dot to inspect" : ` · Click a ${unitKindLabel} to open`}
           </span>
           <span className="sm:hidden">
-            Pinch or +/− to zoom · Drag to pan · Tap a {unitKindLabel} to inspect
+            Pinch or +/− to zoom · Drag to pan
+            {focusUnitSlug ? " · Tap a dot to inspect" : ` · Tap a ${unitKindLabel} to inspect`}
           </span>
         </p>
+
+        {showCoverageLine && (
+          <p className="text-[12px] text-[#666666] mt-1 tabular-nums" data-testid="pu-coverage-note">
+            {formatPuCoverageText(puCoverage.total, puCoverage.located)}
+          </p>
+        )}
+
+        {mapSourceNote && (
+          <p className="text-[11px] text-[#787878] mt-1" data-testid="map-source-note">
+            {mapSourceNote}
+          </p>
+        )}
       </div>
 
       {/* Vertical square-swatch legend to the right on desktop, under on mobile */}
@@ -1034,14 +1440,108 @@ export function ChoroplethMap({
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
-                <span>No results</span>
+                <span>
+                  {hasUnmatchedPolygons ? "No results / Unmatched" : "No results"}
+                </span>
               </div>
+              {showPollingUnits && puDots.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#333333] border border-[#FFFFFF] shrink-0" />
+                  <span>Polling unit (approx.)</span>
+                </div>
+              )}
             </div>
           </div>
         )}
       </aside>
     </div>
   );
+
+  if (geoNotFound && unitKindLabel === "Ward") {
+    return (
+      <section aria-label={title} className="space-y-3">
+        <div className="dotted-line pb-1">
+          <h3 className="text-[19.6px] font-bold text-[#333333]">{title}</h3>
+        </div>
+        <p
+          data-testid="map-404-note"
+          role="status"
+          className="bg-[#F4F4F4] border-l-2 border-[#999999] px-3 py-2 text-[12.6px] text-[#666666]"
+        >
+          Ward boundary map is unavailable for this LGA; ward and polling unit results are shown in
+          the table{hideTableOn404 ? " below." : "."}
+        </p>
+        {!hideTableOn404 && (
+          <div className="table-scroll overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[12.6px]">
+              <thead>
+                <tr className="border-b-2 border-[#EEEEEE] text-[11px] uppercase tracking-[0.05em] text-[#666666]">
+                  <th className="py-2 pr-3 font-normal">{unitKindLabel}</th>
+                  <th className="py-2 px-2 font-normal text-right">% in</th>
+                  <th className="py-2 px-3 font-normal">Leader</th>
+                  <th className="py-2 px-3 text-right font-normal">Lead %</th>
+                  <th className="py-2 px-3 text-right font-normal">Margin</th>
+                  <th className="py-2 px-3 text-right font-normal">Votes</th>
+                  <th className="py-2 pl-3 font-normal">Call</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEEEEE]">
+                {sortedUnits.map((u) => {
+                  const resolved = resolvePartyColors(
+                    u.leader_party,
+                    partiesMap,
+                    u.leader_color,
+                    u.leader_tint
+                  );
+                  return (
+                    <tr key={u.slug} className="news-row hover:bg-[#F4F4F4]">
+                      <td className="py-2 pr-3 font-semibold text-[#333333]">
+                        <button
+                          type="button"
+                          onClick={() => onSelectUnit(u.slug)}
+                          className="text-left text-[#4774CC] hover:underline cursor-pointer"
+                        >
+                          {u.name}
+                        </button>
+                      </td>
+                      <td className="py-2 px-2 text-right text-[10px] text-[#999999] tabular-nums">
+                        {formatPct(u.reporting_pct, 0)} in
+                      </td>
+                      <td className="py-2 px-3">
+                        {u.leader_party ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className="w-2.5 h-2.5 shrink-0"
+                              style={{ backgroundColor: resolved.color }}
+                            />
+                            <span className="font-semibold text-[#333333]">{u.leader_party}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[#999999]">—</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums text-[#333333]">
+                        {u.call_status === "no_results" ? "—" : formatPct(u.leader_pct)}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums text-[#666666]">
+                        {u.call_status === "no_results" ? "—" : `+${formatPct(u.margin_pct)}`}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums text-[#333333]">
+                        {formatNumber(u.valid_votes)}
+                      </td>
+                      <td className="py-2 pl-3">
+                        <CallStatusText status={u.call_status} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section

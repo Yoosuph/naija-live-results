@@ -81,6 +81,7 @@ export interface UnitResult {
   slug: string;
   name: string;
   iso?: string | null;
+  inec_code?: string | null;
   state_slug: string | null;
   lga_slug: string | null;
   ward_slug: string | null;
@@ -159,9 +160,10 @@ export interface SourceSummary {
 
 export interface ResultsPayload {
   race: RaceSummary;
-  level: "national" | "state" | "lga";
+  level: "national" | "state" | "lga" | "ward";
   state: { slug: string; name: string; iso: string } | null;
   lga: { slug: string; name: string } | null;
+  ward?: { slug: string; name: string; inec_code: string | null } | null;
   summary: UnitResult;
   candidates: CandidateResult[];
   units: UnitResult[];
@@ -275,8 +277,10 @@ export interface AdminReviewPayload {
 
 export interface GeoFeatureProperties {
   name: string;
-  slug: string;
+  slug: string | null;
   iso?: string;
+  inec_code?: string | null;
+  grid3_name?: string;
   state?: string;
   stateISO?: string;
 }
