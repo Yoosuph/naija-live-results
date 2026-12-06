@@ -3,24 +3,26 @@
 Product: a Nigerian live election results web platform modelled on US live results sites (AP, NYT, CNN, Decision Desk HQ). Owner: Yusuf Lawan Nuhu. UI copy in British English. All times shown in WAT (Africa/Lagos) with a "WAT" label.
 
 ## Hard rules
+- Never commit .env files, keys, tokens, node_modules, .venv, *.db.
 - Work only inside /workspace/naija-live-results. Do NOT git push, add remotes, create GitHub repos, deploy, or touch anything outside this folder. Never print secrets.
 - Never present invented numbers as real results. All seeded data is DEMO data: a persistent, prominent banner "Demo data – not real election results" on every page.
-- Footer on every page must contain exactly the text `Crafted and Designed by InnovaTech`, with the line linking to https://innovatech-ng.com (target _blank, rel noopener). Show the small InnovaTech logo `/brand/logo.webp` beside it.
+- Footer on every page must contain exactly the text `Crafted and Designed by InnovaTech`, with the line linking to https://innovatech-ng.com (target _blank, rel noopener). Show the small InnovaTech logo `frontend/public/brand/logo.webp` (served at `/brand/logo.webp`) beside it.
 - Results from non‑INEC sources are labelled "Unofficial" with the source name/link visible until an admin verifies them against INEC IReV.
 
-## Stack (already decided)
-- Next.js 15 App Router + TypeScript (strict) + Tailwind CSS v4. Font: Poppins (next/font/google), fallback system sans.
-- Maps: d3-geo SVG rendering (geoMercator fitted to features) of the GeoJSON already in `public/geo/` (no tile server). Files:
-  - `public/geo/nigeria-states.geojson`: 37 features, properties {name, iso, slug} (FCT named "FCT", slug "fct").
-  - `public/geo/states/<state-slug>.geojson`: LGAs for that state, properties {name, state, slug}. 774 total.
-  - `data/admin-units.json`: { stateSlug: {name, iso, lgas:[{name,slug}]} }.
+## Stack (already decided – monorepo)
+- `backend/` – **Python 3.13** API: FastAPI + SQLModel (SQLAlchemy 2) + Pydantic v2, Alembic migrations, SQLite by default via `DATABASE_URL` (Postgres-ready). Ingestion agents/adapters also in Python (httpx async client, APScheduler or asyncio loop). Tooling: `uv` or `python -m venv .venv` + `requirements.txt`/`pyproject.toml`; pytest; ruff (lint + format); mypy optional. Entry: `uvicorn app.main:app --port 8000`. CLI: `python -m app.seed`, `python -m app.ingest --once|--watch`.
+- `frontend/` – Next.js 15 App Router + TypeScript (strict) + Tailwind CSS v4, talks to the Python API via `NEXT_PUBLIC_API_URL` (default http://localhost:8000). Font: Poppins (next/font/google), fallback system sans. ESLint, `tsc --noEmit`, Vitest for pure TS utils.
+- Root `README.md` and a `Makefile` (or root package.json scripts) with `make dev` running both.
+- Maps: d3-geo SVG rendering (geoMercator fitted to features) of the GeoJSON already in `frontend/public/geo/` (no tile server). Files:
+  - `frontend/public/geo/nigeria-states.geojson`: 37 features, properties {name, iso, slug} (FCT named "FCT", slug "fct").
+  - `frontend/public/geo/states/<state-slug>.geojson`: LGAs for that state, properties {name, state, slug}. 774 total.
+  - `backend/app/data/admin-units.json` (copy to frontend at build time or serve via `GET /api/geo/admin-units`): { stateSlug: {name, iso, lgas:[{name,slug}]} }.
   Source: geoBoundaries gbOpen NGA ADM1/ADM2 (from GRID3), CC BY 4.0 – attribute in footer/about and README.
-- DB: SQLite via `better-sqlite3` (file `data/results.db`, gitignored) with a small typed repository layer in `src/lib/db/`. Schema migration + seed script `npm run seed`.
-- Tests: Vitest. Lint: ESLint (next config). Typecheck: `tsc --noEmit`.
+- DB: SQLModel models in `backend/app/models.py`, file `backend/data/results.db` (gitignored). Alembic migration for the initial schema. Seed: `python -m app.seed`.
 
 ## Branding (from innovatech-ng.com)
 - Primary red `#E0221E`; deep navy `#0E1F35`, navy `#162A45`, darkest `#0C1B2E`; off‑white background `#F9F8FA`; success emerald `#10B981`; slate greys for text. Poppins, bold uppercase small eyebrow labels (e.g. "01 · LIVE RESULTS", tracking-wide, 10–11px), rounded‑2xl cards, navy header/footer bands, clean, confident, friendly tone. Support light mode primarily; navy header.
-- Party colours must stay distinguishable from brand red usage: use placeholders configurable in `src/lib/parties.ts`: APC #1F6FB2 (blue), PDP #2E9E44 (green), LP #C0392B (red‑brown), NNPP #E67E22 (orange), ADC #7D3C98, APGA #F1C40F, SDP #16A085, YPP #34495E, Others #95A5A6. Note in README that these are placeholders to be confirmed. Use text initials badges, not real party logos or candidate photos (use initials avatars; candidate names in demo data must be obviously fictional, e.g. "Demo Candidate A (APC)").
+- Party colours must stay distinguishable from brand red usage: use placeholders configurable in `backend/app/parties.py` and exposed via `GET /api/parties`: APC #1F6FB2 (blue), PDP #2E9E44 (green), LP #C0392B (red‑brown), NNPP #E67E22 (orange), ADC #7D3C98, APGA #F1C40F, SDP #16A085, YPP #34495E, Others #95A5A6. Note in README that these are placeholders to be confirmed. Use text initials badges, not real party logos or candidate photos (use initials avatars; candidate names in demo data must be obviously fictional, e.g. "Demo Candidate A (APC)").
 - Colour-blind friendly: shading intensity by margin (lighter = narrower lead), plus pattern/hatch or outline for "too early to call", grey for no results. Legend always visible.
 
 ## Domain model
@@ -47,16 +49,16 @@ Product: a Nigerian live election results web platform modelled on US live resul
 6. Mobile responsive: map then cards stacked; sticky race selector.
 
 ## Ingestion ("AI agents")
-- `src/ingest/` with `SourceAdapter` interface: `{ id, name, kind: 'official'|'media'|'partner'|'llm', baseUrl, fetch(ctx): Promise<RawDocument[]>, parse(doc): Promise<NormalisedResult[]> }` and `NormalisedResult` schema (zod) keyed by election/office/state/lga/ward/pu + candidate/party votes + registered/accredited + sourceUrl + fetchedAt + confidence.
+- `backend/app/ingest/` with an abstract `SourceAdapter` base class (Python ABC / Protocol): attributes `id, name, kind ('official'|'media'|'partner'|'llm'), base_url`; async `fetch(ctx) -> list[RawDocument]`, async `parse(doc) -> list[NormalisedResult]`, registered via a simple registry/entry in `app/ingest/registry.py`; `NormalisedResult` is a Pydantic model keyed by election/office/state/lga/ward/pu + candidate/party votes + registered/accredited + sourceUrl + fetchedAt + confidence.
 - Normaliser: fuzzy-match state/LGA names (handle aliases like "Abuja"/"FCT", "Akwa-Ibom", "Nasarawa/Nassarawa", "Ifelodun" duplicates across states) to slugs; reject unknown units into a "needs mapping" list.
 - Adapters (stubs): `inec-irev` (official; note IReV mainly publishes PU result sheet images → OCR/LLM extraction step), `media-liveblog` (generic HTML live blog parser with CSS selectors config), `partner-json-feed` (JSON feed), `llm-extraction` (interface `LlmExtractor` that takes HTML/text/image URL and returns NormalisedResult[]; reads `LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL` from env if present, otherwise a deterministic mock). Plus a `demo-simulator` adapter that drifts demo numbers so the live refresh can be seen.
-- Scheduler/runner: `npm run ingest` (one pass) and `npm run ingest:watch` (interval); polite fetch helper that checks robots.txt, sets a descriptive User-Agent, rate-limits per host, caches with ETag. Conflict detection when two sources disagree beyond tolerance → status conflict.
+- Scheduler/runner: `python -m app.ingest --once` and `python -m app.ingest --watch` (interval; optionally started inside FastAPI lifespan when `INGEST_ENABLED=1`); polite fetch helper that checks robots.txt, sets a descriptive User-Agent, rate-limits per host, caches with ETag. Conflict detection when two sources disagree beyond tolerance → status conflict.
 - Merge rule for display: verified INEC > verified other > highest-confidence unofficial (badged Unofficial + source).
 
-## API
-- `GET /api/races`, `GET /api/results?race=&level=national|state|lga&state=&lga=`, `GET /api/stream` (SSE, emits `update` with lastUpdated), `POST /api/admin/datapoints/:id/verify|reject` (ADMIN_TOKEN).
+## API (FastAPI, OpenAPI docs at /docs, CORS for the frontend origin)
+- `GET /api/elections`, `GET /api/races`, `GET /api/results?race=&level=national|state|lga&state=&lga=`, `GET /api/stream` (SSE, emits `update` with lastUpdated), `POST /api/admin/datapoints/:id/verify|reject` (ADMIN_TOKEN).
 
 ## Quality
-- Pure functions in `src/lib/results/` for aggregation, leader/margin, reporting %, 25% rule, conflict detection, merge rule – with Vitest tests. Tests for normaliser aliases and adapter parsing.
-- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` must all pass.
+- Pure functions in `backend/app/results/` for aggregation, leader/margin, reporting %, 25% rule, conflict detection, merge rule – with pytest tests. Tests for normaliser aliases, adapter parsing and API endpoints (FastAPI TestClient).
+- Must all pass: backend `ruff check .` and `pytest`; frontend `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 - README.md: overview, screenshots section placeholder, architecture diagram (text), run steps, adding an adapter, robots.txt/ToS and legal note (only INEC declares; label unofficial), data licences (geoBoundaries/GRID3 CC BY 4.0), env vars.

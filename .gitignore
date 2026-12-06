@@ -1,9 +1,28 @@
-node_modules
-.next
-data/*.db
-data/*.db-*
-.env*
+# deps / envs
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# build output
+.next/
+out/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+# data / secrets
+*.db
+*.db-*
+*.sqlite
+.env
+.env.*
 !.env.example
-coverage
-test-results
-playwright-report
+*.pem
+*.key
