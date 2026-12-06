@@ -1,10 +1,13 @@
 import type {
   AdminReviewPayload,
   AdminUnitsMap,
+  AdminUserInfo,
   ElectionItem,
+  LoginResponse,
   PartiesPayload,
   RaceSummary,
   ResultsPayload,
+  SourceCircuitEntry,
 } from "./types";
 
 export const DEFAULT_API_URL = "http://localhost:8000";
@@ -82,14 +85,56 @@ export async function fetchAdminUnits(): Promise<AdminUnitsMap> {
   return fetchJson<AdminUnitsMap>("/api/geo/admin-units");
 }
 
+export async function loginAdmin(username: string, password: string): Promise<LoginResponse> {
+  return fetchJson<LoginResponse>("/api/auth/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export async function fetchAdminMe(token: string): Promise<AdminUserInfo> {
+  return fetchJson<AdminUserInfo>("/api/auth/me", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function fetchAdminSources(token: string): Promise<SourceCircuitEntry[]> {
+  const res = await fetchJson<{ sources: SourceCircuitEntry[] }>("/api/admin/sources", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return res.sources;
+}
+
 export async function fetchAdminReviewQueue(
   token: string,
-  statusFilter: "pending" | "all" | "conflict" | "unofficial" = "pending"
+  statusFilter: "pending" | "all" | "conflict" | "unofficial" | "quarantined" = "pending"
 ): Promise<AdminReviewPayload> {
   return fetchJson<AdminReviewPayload>(`/api/admin/review?status_filter=${statusFilter}`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
+  });
+}
+
+export async function releaseQuarantinedDataPoint(
+  token: string,
+  datapointId: number,
+  body?: { notes?: string; verify?: boolean }
+): Promise<{ id: number; status: string }> {
+  return fetchJson(`/api/admin/datapoints/${datapointId}/release`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body ?? { verify: false }),
   });
 }
 

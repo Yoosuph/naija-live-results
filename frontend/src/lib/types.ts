@@ -5,7 +5,13 @@ export type CallStatus =
   | "called"
   | "declared";
 
-export type DataStatus = "unofficial" | "verified" | "rejected" | "conflict" | "no_results";
+export type DataStatus =
+  | "unofficial"
+  | "verified"
+  | "rejected"
+  | "conflict"
+  | "quarantined"
+  | "no_results";
 
 export interface PartyMeta {
   code: string;
@@ -193,9 +199,42 @@ export interface AdminDataPoint {
   confidence: number;
   status: string;
   conflict_key: string | null;
+  quarantine_reasons?: string[];
   verified_by: string | null;
   verified_at: string | null;
   notes: string | null;
+}
+
+export interface AdminUserInfo {
+  id: number;
+  username: string;
+  role: "viewer" | "reviewer" | "admin";
+  is_active?: boolean;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: AdminUserInfo;
+}
+
+export interface SourceCircuitEntry {
+  source_id: string;
+  source_name: string;
+  source_kind: string;
+  base_url: string | null;
+  circuit_state: "closed" | "half_open" | "open";
+  failure_count: number;
+  consecutive_successes: number;
+  last_failure_at: string | null;
+  opened_at: string | null;
+  next_retry_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  total_successes: number;
+  total_failures: number;
+  total_quarantines: number;
 }
 
 export interface AdminConflictGroup {
@@ -220,6 +259,7 @@ export interface AuditLogEntry {
   action: string;
   datapoint_id: number | null;
   actor: string;
+  actor_role?: string | null;
   details: string;
   created_at: string;
   created_at_wat: string | null;
@@ -228,6 +268,7 @@ export interface AuditLogEntry {
 export interface AdminReviewPayload {
   datapoints: AdminDataPoint[];
   conflicts: AdminConflictGroup[];
+  quarantined?: AdminDataPoint[];
   unmapped_units: UnmappedUnitEntry[];
   audit_logs: AuditLogEntry[];
 }

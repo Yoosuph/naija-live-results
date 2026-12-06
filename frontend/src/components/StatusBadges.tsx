@@ -70,6 +70,13 @@ export function DataStatusText({
       </span>
     );
   }
+  if (status === "quarantined") {
+    return (
+      <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#8A5A00]">
+        Quarantined
+      </span>
+    );
+  }
   if (status === "rejected") {
     return (
       <span className="text-[11px] uppercase tracking-[0.04em] text-[#787878]">

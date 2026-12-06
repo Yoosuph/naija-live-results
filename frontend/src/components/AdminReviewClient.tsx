@@ -2,24 +2,39 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  fetchAdminMe,
   fetchAdminReviewQueue,
+  fetchAdminSources,
+  loginAdmin,
   rejectAdminDataPoint,
+  releaseQuarantinedDataPoint,
   triggerDemoIngest,
   verifyAdminDataPoint,
 } from "@/lib/api";
 import { brand } from "@/lib/brand";
-import type { AdminReviewPayload } from "@/lib/types";
+import type {
+  AdminReviewPayload,
+  AdminUserInfo,
+  SourceCircuitEntry,
+} from "@/lib/types";
 import { DataStatusText } from "./StatusBadges";
 
-const SESSION_KEY = `${brand.storageKeyPrefix}_admin_token`;
+const SESSION_TOKEN_KEY = `${brand.storageKeyPrefix}_admin_jwt`;
+const SESSION_USER_KEY = `${brand.storageKeyPrefix}_admin_user`;
+
+type StatusFilter = "pending" | "conflict" | "unofficial" | "quarantined" | "all";
 
 export function AdminReviewClient() {
   const [token, setToken] = useState<string>("");
-  const [tokenInput, setTokenInput] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<"pending" | "conflict" | "unofficial" | "all">(
-    "pending"
-  );
+  const [user, setUser] = useState<AdminUserInfo | null>(null);
+  const [usernameInput, setUsernameInput] = useState<string>("");
+  const [passwordInput, setPasswordInput] = useState<string>("");
+  const [loginBusy, setLoginBusy] = useState<boolean>(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [data, setData] = useState<AdminReviewPayload | null>(null);
+  const [sources, setSources] = useState<SourceCircuitEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [ingestBusy, setIngestBusy] = useState<boolean>(false);
@@ -27,14 +42,22 @@ export function AdminReviewClient() {
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const [notesById, setNotesById] = useState<Record<number, string>>({});
 
+  const canMutate = user?.role === "reviewer" || user?.role === "admin";
+
   const loadQueue = useCallback(
     async (authToken: string, filter = statusFilter) => {
       if (!authToken) return;
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchAdminReviewQueue(authToken, filter);
-        setData(res);
+        const [queueRes, sourcesRes, meRes] = await Promise.all([
+          fetchAdminReviewQueue(authToken, filter),
+          fetchAdminSources(authToken),
+          fetchAdminMe(authToken),
+        ]);
+        setData(queueRes);
+        setSources(sourcesRes);
+        setUser(meRes);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load admin review queue");
         setData(null);
@@ -47,44 +70,65 @@ export function AdminReviewClient() {
 
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(SESSION_KEY) ?? "";
-      if (saved) {
-        setToken(saved);
-        void loadQueue(saved, statusFilter);
+      const savedToken = window.sessionStorage.getItem(SESSION_TOKEN_KEY) ?? "";
+      const savedUserRaw = window.sessionStorage.getItem(SESSION_USER_KEY);
+      if (savedToken) {
+        setToken(savedToken);
+        if (savedUserRaw) {
+          setUser(JSON.parse(savedUserRaw) as AdminUserInfo);
+        }
+        void loadQueue(savedToken, statusFilter);
       }
     } catch {
       // sessionStorage unavailable
     }
   }, [loadQueue, statusFilter]);
 
-  function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = tokenInput.trim();
-    if (!cleaned) return;
+    const cleanedUser = usernameInput.trim();
+    if (!cleanedUser || !passwordInput) return;
+
+    setLoginBusy(true);
+    setLoginError(null);
+    setError(null);
     try {
-      window.sessionStorage.setItem(SESSION_KEY, cleaned);
-    } catch {
-      // ignore
+      const res = await loginAdmin(cleanedUser, passwordInput);
+      try {
+        window.sessionStorage.setItem(SESSION_TOKEN_KEY, res.access_token);
+        window.sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(res.user));
+      } catch {
+        // ignore storage errors
+      }
+      setToken(res.access_token);
+      setUser(res.user);
+      setPasswordInput("");
+      await loadQueue(res.access_token, statusFilter);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Sign-in failed");
+    } finally {
+      setLoginBusy(false);
     }
-    setToken(cleaned);
-    setTokenInput("");
-    void loadQueue(cleaned, statusFilter);
   }
 
   function handleLogout() {
     try {
-      window.sessionStorage.removeItem(SESSION_KEY);
+      window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      window.sessionStorage.removeItem(SESSION_USER_KEY);
     } catch {
       // ignore
     }
     setToken("");
+    setUser(null);
     setData(null);
+    setSources([]);
     setError(null);
+    setLoginError(null);
     setFlashMessage(null);
   }
 
   async function handleVerify(datapointId: number, rejectCompeting = true) {
-    if (!token) return;
+    if (!token || !canMutate) return;
     setBusyId(datapointId);
     setFlashMessage(null);
     try {
@@ -106,7 +150,7 @@ export function AdminReviewClient() {
   }
 
   async function handleReject(datapointId: number) {
-    if (!token) return;
+    if (!token || !canMutate) return;
     setBusyId(datapointId);
     setFlashMessage(null);
     try {
@@ -122,8 +166,28 @@ export function AdminReviewClient() {
     }
   }
 
+  async function handleRelease(datapointId: number, verify = false) {
+    if (!token || !canMutate) return;
+    setBusyId(datapointId);
+    setFlashMessage(null);
+    try {
+      const res = await releaseQuarantinedDataPoint(token, datapointId, {
+        notes:
+          notesById[datapointId]?.trim() ||
+          (verify ? "Released from quarantine and verified" : "Released from quarantine"),
+        verify,
+      });
+      setFlashMessage(`Released datapoint #${res.id} (${res.status}).`);
+      await loadQueue(token, statusFilter);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Release failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleTriggerIngest() {
-    if (!token) return;
+    if (!token || !canMutate) return;
     setIngestBusy(true);
     setFlashMessage(null);
     try {
@@ -147,19 +211,28 @@ export function AdminReviewClient() {
         </h1>
         <p className="text-[14px] text-[#666666] max-w-2xl mx-auto">
           {brand.shortName} editorial queue: review unofficial media, partner, and LLM datapoints,
-          resolve source conflicts side by side, and verify figures against INEC IReV sheets.
+          inspect quarantined anomalies, resolve source conflicts side by side, and verify figures
+          against INEC IReV sheets.
         </p>
 
         {token && (
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleTriggerIngest}
-              disabled={ingestBusy}
-              className="px-3 py-1.5 border border-[#333333] bg-[#333333] text-white text-[12px] font-semibold hover:bg-[#000000] disabled:opacity-50 cursor-pointer"
-            >
-              {ingestBusy ? "Running Ingest…" : "Run Demo Ingest"}
-            </button>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5 text-[12px]">
+            {user && (
+              <span className="text-[#666666]">
+                Signed in as <strong className="text-[#333333]">{user.username}</strong> (
+                {user.role})
+              </span>
+            )}
+            {canMutate && (
+              <button
+                type="button"
+                onClick={handleTriggerIngest}
+                disabled={ingestBusy}
+                className="px-3 py-1.5 border border-[#333333] bg-[#333333] text-white text-[12px] font-semibold hover:bg-[#000000] disabled:opacity-50 cursor-pointer"
+              >
+                {ingestBusy ? "Running Ingest…" : "Run Demo Ingest"}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -174,38 +247,70 @@ export function AdminReviewClient() {
       {!token ? (
         <section className="max-w-md mx-auto border border-[#CCCCCC] bg-white p-6 space-y-4">
           <h2 className="text-[18px] font-bold text-[#333333] dotted-line pb-1">
-            Enter Admin Token
+            Editorial Sign In
           </h2>
 
           <p className="text-[13px] text-[#666666] leading-relaxed">
-            Enter the backend <code className="bg-[#F4F4F4] px-1">ADMIN_TOKEN</code> configured in{" "}
-            <code className="bg-[#F4F4F4] px-1">backend/.env</code>. Your token is kept only in
-            browser <code className="bg-[#F4F4F4] px-1">sessionStorage</code> for this tab session.
+            Sign in with your editorial account created via{" "}
+            <code className="bg-[#F4F4F4] px-1">python -m app.admin create-user</code>. Your
+            short-lived session token is kept only in browser{" "}
+            <code className="bg-[#F4F4F4] px-1">sessionStorage</code> for this tab session.
           </p>
 
-          <form onSubmit={handleLogin} className="space-y-3">
+          {loginError && (
+            <div
+              role="alert"
+              className="border border-[#B5443B] bg-white px-3 py-2 text-[12.5px] text-[#B5443B]"
+            >
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={(e) => void handleLogin(e)} className="space-y-3">
             <div>
               <label
-                htmlFor="admin-token-input"
+                htmlFor="admin-username-input"
                 className="block text-[12px] font-semibold text-[#333333] mb-1"
               >
-                Admin token
+                Username
               </label>
               <input
-                id="admin-token-input"
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste ADMIN_TOKEN…"
+                id="admin-username-input"
+                type="text"
+                autoComplete="username"
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+                placeholder="Enter username"
                 required
                 className="w-full rounded-[2px] border border-[#CCCCCC] px-3 py-2 text-[14px] text-[#333333] focus:outline-none focus:border-[#333333]"
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="admin-password-input"
+                className="block text-[12px] font-semibold text-[#333333] mb-1"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password-input"
+                type="password"
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Enter password"
+                required
+                className="w-full rounded-[2px] border border-[#CCCCCC] px-3 py-2 text-[14px] text-[#333333] focus:outline-none focus:border-[#333333]"
+              />
+            </div>
+
             <button
               type="submit"
-              className="w-full py-2 px-4 rounded-[2px] border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[13px] font-bold cursor-pointer"
+              disabled={loginBusy}
+              className="w-full py-2 px-4 rounded-[2px] border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[13px] font-bold disabled:opacity-50 cursor-pointer"
             >
-              Unlock Review Queue
+              {loginBusy ? "Signing in…" : "Sign in to Review Queue"}
             </button>
           </form>
         </section>
@@ -231,15 +336,22 @@ export function AdminReviewClient() {
                 onClick={handleLogout}
                 className="text-[12px] font-bold underline cursor-pointer"
               >
-                Re-enter token
+                Sign in again
               </button>
+            </div>
+          )}
+
+          {user && !canMutate && (
+            <div className="border border-[#CCCCCC] bg-[#F4F4F4] px-4 py-2 text-[12.5px] text-[#666666]">
+              Signed in with read-only <strong>viewer</strong> role. Verification and quarantine
+              actions require reviewer or admin permissions.
             </div>
           )}
 
           {/* Filter & Refresh Controls */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEEEEE] pb-3">
             <div className="flex flex-wrap items-center gap-3 text-[13px]">
-              {(["pending", "conflict", "unofficial", "all"] as const).map((f) => (
+              {(["pending", "conflict", "unofficial", "quarantined", "all"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
@@ -270,6 +382,75 @@ export function AdminReviewClient() {
 
           {data && (
             <>
+              {/* Quarantine Queue */}
+              {(data.quarantined?.length ?? 0) > 0 && (
+                <section aria-label="Quarantined anomalies">
+                  <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
+                    Quarantined anomalies ({data.quarantined?.length ?? 0})
+                  </h3>
+                  <div className="space-y-3">
+                    {(data.quarantined ?? []).map((dp) => (
+                      <div
+                        key={dp.id}
+                        className="border border-[#CCCCCC] bg-[#F4F4F4] p-3.5 space-y-2 text-[12.5px]"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <strong className="text-[#333333]">
+                              #{dp.id} {dp.state_slug}/{dp.lga_slug ?? "—"}/{dp.pu_code ?? dp.level}
+                            </strong>{" "}
+                            <span className="text-[#666666]">
+                              · {dp.party ?? "?"} {dp.candidate_name} ·{" "}
+                              <strong className="tabular-nums text-[#333333]">
+                                {dp.votes.toLocaleString("en-GB")} votes
+                              </strong>
+                            </span>
+                          </div>
+                          <DataStatusText status={dp.status} />
+                        </div>
+
+                        {dp.quarantine_reasons && dp.quarantine_reasons.length > 0 && (
+                          <ul className="list-disc pl-5 text-[12px] text-[#8A5A00] space-y-0.5">
+                            {dp.quarantine_reasons.map((reason, idx) => (
+                              <li key={idx}>{reason}</li>
+                            ))}
+                          </ul>
+                        )}
+
+                        {canMutate && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              disabled={busyId === dp.id}
+                              onClick={() => void handleRelease(dp.id, false)}
+                              className="px-2.5 py-1 border border-[#333333] bg-white hover:bg-[#EEEEEE] text-[#333333] text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
+                            >
+                              Release to Unofficial
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === dp.id}
+                              onClick={() => void handleRelease(dp.id, true)}
+                              className="px-2.5 py-1 border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
+                            >
+                              ✓ Release &amp; Verify
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === dp.id}
+                              onClick={() => void handleReject(dp.id)}
+                              className="px-2.5 py-1 border border-[#CCCCCC] bg-white hover:bg-[#EEEEEE] text-[#666666] text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* Source Conflicts */}
               <section aria-label="Source conflicts">
                 <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
@@ -337,24 +518,26 @@ export function AdminReviewClient() {
                                   {opt.source_url}
                                 </a>
 
-                                <div className="flex items-center gap-2 pt-1">
-                                  <button
-                                    type="button"
-                                    disabled={busyId === opt.id}
-                                    onClick={() => void handleVerify(opt.id, true)}
-                                    className="px-2.5 py-1 border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
-                                  >
-                                    ✓ Verify (Matches IReV)
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={busyId === opt.id}
-                                    onClick={() => void handleReject(opt.id)}
-                                    className="px-2.5 py-1 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
-                                  >
-                                    Reject
-                                  </button>
-                                </div>
+                                {canMutate && (
+                                  <div className="flex items-center gap-2 pt-1">
+                                    <button
+                                      type="button"
+                                      disabled={busyId === opt.id}
+                                      onClick={() => void handleVerify(opt.id, true)}
+                                      className="px-2.5 py-1 border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
+                                    >
+                                      ✓ Verify (Matches IReV)
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyId === opt.id}
+                                      onClick={() => void handleReject(opt.id)}
+                                      className="px-2.5 py-1 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -428,24 +611,39 @@ export function AdminReviewClient() {
                             />
                           </td>
                           <td className="py-2 pl-3 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={busyId === dp.id}
-                                onClick={() => void handleVerify(dp.id, true)}
-                                className="px-2 py-0.5 border border-[#333333] bg-[#333333] text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
-                              >
-                                Verify
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyId === dp.id}
-                                onClick={() => void handleReject(dp.id)}
-                                className="px-2 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            </div>
+                            {canMutate ? (
+                              <div className="flex items-center gap-1.5">
+                                {dp.status === "quarantined" ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === dp.id}
+                                    onClick={() => void handleRelease(dp.id, false)}
+                                    className="px-2 py-0.5 border border-[#333333] bg-[#333333] text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                                  >
+                                    Release
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === dp.id}
+                                    onClick={() => void handleVerify(dp.id, true)}
+                                    className="px-2 py-0.5 border border-[#333333] bg-[#333333] text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                                  >
+                                    Verify
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={busyId === dp.id}
+                                  onClick={() => void handleReject(dp.id)}
+                                  className="px-2 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-[#999999]">Read-only</span>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -453,6 +651,52 @@ export function AdminReviewClient() {
                   </table>
                 </div>
               </section>
+
+              {/* Source Circuit Breakers */}
+              {sources.length > 0 && (
+                <section aria-label="Ingestion sources status">
+                  <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
+                    Ingestion sources &amp; circuit breakers
+                  </h3>
+                  <div className="table-scroll overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[12px]">
+                      <thead>
+                        <tr className="border-b-2 border-[#EEEEEE] text-[10.5px] uppercase tracking-[0.05em] text-[#666666]">
+                          <th className="py-2 pr-3 font-normal">Source</th>
+                          <th className="py-2 px-3 font-normal">Kind</th>
+                          <th className="py-2 px-3 font-normal">Circuit</th>
+                          <th className="py-2 px-3 text-right font-normal">Successes</th>
+                          <th className="py-2 px-3 text-right font-normal">Failures</th>
+                          <th className="py-2 pl-3 text-right font-normal">Quarantined</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EEEEEE]">
+                        {sources.map((src) => (
+                          <tr key={src.source_id}>
+                            <td className="py-2 pr-3 font-semibold text-[#333333]">
+                              {src.source_name}{" "}
+                              <span className="font-normal text-[#787878]">({src.source_id})</span>
+                            </td>
+                            <td className="py-2 px-3 text-[#666666]">{src.source_kind}</td>
+                            <td className="py-2 px-3 uppercase text-[11px] font-bold text-[#333333]">
+                              {src.circuit_state}
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums">
+                              {src.total_successes}
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums">
+                              {src.total_failures}
+                            </td>
+                            <td className="py-2 pl-3 text-right tabular-nums">
+                              {src.total_quarantines}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
 
               {/* Unmapped Units & Audit Log */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -492,7 +736,7 @@ export function AdminReviewClient() {
                         <li key={log.id} className="py-2 space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold uppercase text-[10.5px] tracking-[0.04em] text-[#333333]">
-                              {log.action}
+                              {log.action} · {log.actor}
                             </span>
                             <span className="text-[#999999] tabular-nums text-[11px]">
                               {log.created_at_wat ?? log.created_at}
