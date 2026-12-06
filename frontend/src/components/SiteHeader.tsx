@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import adminUnitsJson from "@/data/admin-units.json";
+import { brand } from "@/lib/brand";
 import type { AdminUnitsMap } from "@/lib/types";
 import { UnitSearchBox } from "./UnitSearchBox";
 
@@ -63,10 +64,11 @@ export function SiteHeader() {
             >
               <span
                 aria-hidden="true"
-                className="inline-block w-[3px] h-5 bg-[#E0221E]"
+                className="inline-block w-[3px] h-5"
+                style={{ backgroundColor: brand.accentColour }}
               />
               <span className="font-bold text-[17px] tracking-tight text-[#333333] whitespace-nowrap">
-                Naija Live
+                {brand.shortName}
               </span>
               <span className="text-[#CCCCCC] font-light" aria-hidden="true">
                 |

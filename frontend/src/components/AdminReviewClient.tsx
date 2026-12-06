@@ -7,10 +7,11 @@ import {
   triggerDemoIngest,
   verifyAdminDataPoint,
 } from "@/lib/api";
+import { brand } from "@/lib/brand";
 import type { AdminReviewPayload } from "@/lib/types";
 import { DataStatusText } from "./StatusBadges";
 
-const SESSION_KEY = "naija_admin_token";
+const SESSION_KEY = `${brand.storageKeyPrefix}_admin_token`;
 
 export function AdminReviewClient() {
   const [token, setToken] = useState<string>("");
@@ -145,8 +146,8 @@ export function AdminReviewClient() {
           Admin verification &amp; conflict review
         </h1>
         <p className="text-[14px] text-[#666666] max-w-2xl mx-auto">
-          Review unofficial media, partner, and LLM datapoints, resolve source conflicts side by
-          side, and verify figures against INEC IReV sheets.
+          {brand.shortName} editorial queue: review unofficial media, partner, and LLM datapoints,
+          resolve source conflicts side by side, and verify figures against INEC IReV sheets.
         </p>
 
         {token && (

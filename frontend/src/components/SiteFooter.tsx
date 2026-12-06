@@ -1,5 +1,6 @@
 import Link from "next/link";
 import adminUnitsJson from "@/data/admin-units.json";
+import { brand } from "@/lib/brand";
 import type { AdminUnitsMap } from "@/lib/types";
 
 const ADMIN_UNITS = adminUnitsJson as AdminUnitsMap;
@@ -161,25 +162,26 @@ export function SiteFooter() {
                 Admin Review
               </Link>
               <span className="text-[#999999]">
-                Times shown in West Africa Time (WAT / Africa/Lagos)
+                {brand.productName} · © {brand.copyrightOwner} · Times shown in West Africa Time
+                (WAT / Africa/Lagos)
               </span>
             </div>
 
             <a
-              href="https://innovatech-ng.com"
+              href={brand.credits.url}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 text-white hover:underline font-medium"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/brand/logo.webp"
-                alt="InnovaTech logo"
+                src={brand.resolvedAssets.creditsLogo}
+                alt={`${brand.copyrightOwner} logo`}
                 width={16}
                 height={16}
                 className="w-4 h-4 object-contain grayscale"
               />
-              <span>Crafted and Designed by InnovaTech</span>
+              <span>{brand.credits.text}</span>
             </a>
           </div>
         </div>

@@ -1,3 +1,5 @@
+import { brand } from "@/lib/brand";
+
 export function DemoBanner() {
   return (
     <div
@@ -11,7 +13,8 @@ export function DemoBanner() {
         </strong>
         <span>Demo data – not real election results.</span>
         <span className="text-[#666666] hidden sm:inline">
-          All tallies are simulated. Only INEC legally declares Nigerian election results.
+          All tallies on {brand.shortName} are simulated. Only INEC legally declares Nigerian
+          election results.
         </span>
       </div>
     </div>

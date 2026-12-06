@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { brand } from "@/lib/brand";
+
+export const metadata: Metadata = {
+  title: "Methodology & Legal Notice",
+};
 
 export default function AboutPage() {
   return (
@@ -14,8 +20,9 @@ export default function AboutPage() {
           Methodology &amp; legal notice
         </h1>
         <p className="text-[14px] text-[#666666] max-w-xl mx-auto leading-[1.5]">
-          An open, multi-tier Nigerian election results collation tracker designed for transparency
-          across polling units, wards, LGAs, states, and the Federal Capital Territory.
+          {brand.productName} ({brand.tagline}) is an open, multi-tier Nigerian election results
+          collation tracker designed for transparency across polling units, wards, LGAs, states,
+          and the Federal Capital Territory.
         </p>
       </header>
 
@@ -24,7 +31,7 @@ export default function AboutPage() {
           Legal disclaimer: Only INEC declares results
         </h3>
         <p className="text-[14px] text-[#333333] leading-[1.55]">
-          All numbers currently displayed across this platform are{" "}
+          All numbers currently displayed across {brand.productName} are{" "}
           <strong>simulated demonstration data</strong>. In real Nigerian elections under the
           Electoral Act, only the{" "}
           <strong>Independent National Electoral Commission (INEC)</strong> is legally empowered to
@@ -80,7 +87,7 @@ export default function AboutPage() {
 
       <section className="space-y-3">
         <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1">
-          Geographic data &amp; party colour notice
+          Geographic data, contact &amp; party colour notice
         </h3>
         <p className="text-[14px] text-[#333333] leading-[1.55]">
           State (ADM1, 37 units) and LGA (ADM2, 774 units) vector boundaries are sourced from{" "}
@@ -96,6 +103,22 @@ export default function AboutPage() {
           </a>
           . Ward geometries are not included in this release; wards and polling units are displayed
           in expandable tabular views.
+        </p>
+        <p className="text-[14px] text-[#333333] leading-[1.55]">
+          Editorial enquiries ({brand.domain}):{" "}
+          <a href={`mailto:${brand.contactEmail}`} className="text-[#4774CC] hover:underline">
+            {brand.contactEmail}
+          </a>{" "}
+          · © {brand.copyrightOwner} ·{" "}
+          <a
+            href={brand.credits.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#4774CC] hover:underline"
+          >
+            {brand.credits.text}
+          </a>
+          .
         </p>
         <p className="bg-[#F4F4F4] border-l-2 border-[#999999] px-4 py-3 text-[12.6px] text-[#666666] leading-[1.5]">
           Party colours are development placeholders chosen to remain muted, newsroom-legible, and

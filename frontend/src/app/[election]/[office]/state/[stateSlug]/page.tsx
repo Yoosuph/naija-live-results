@@ -1,7 +1,24 @@
+import type { Metadata } from "next";
+import adminUnitsJson from "@/data/admin-units.json";
 import { StateClient } from "@/components/StateClient";
 import { loadScopedInitialData } from "@/lib/server-api";
+import type { AdminUnitsMap } from "@/lib/types";
+
+const ADMIN_UNITS = adminUnitsJson as AdminUnitsMap;
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ election: string; office: string; stateSlug: string }>;
+}): Promise<Metadata> {
+  const { election, stateSlug } = await params;
+  const stateName = ADMIN_UNITS[stateSlug]?.name ?? stateSlug;
+  return {
+    title: `${stateName} ${election} Election Results (Demo)`,
+  };
+}
 
 export default async function StateResultsPage({
   params,
