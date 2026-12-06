@@ -180,8 +180,13 @@ registry.register(MySourceAdapter())
 ## Data Licences & Party Colours
 
 - **Administrative Boundaries (States & LGAs):** State (ADM1, 37 units) and LGA (ADM2, 774 units) GeoJSON files in `frontend/public/geo/` are sourced from **geoBoundaries gbOpen NGA** (derived from **GRID3**), licensed under **Creative Commons Attribution 4.0 (CC BY 4.0)**.
-- **Ward Boundaries:** Per-LGA ward polygons in `frontend/public/geo/wards/` are derived from **GRID3 NGA Operational Wards v4.0** (CIESIN, Columbia University, 2026), simplified and matched to INEC registration area names, and licensed under **Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)**.
-- **Polling Units & Ward Registry:** Official INEC ward and polling unit names and codes (`backend/app/data/inec-wards.json`, `frontend/public/geo/pus/`) are sourced from the INEC register (`nigeria-inec-geo`, public INEC administrative data; scripts MIT). Polling unit coordinates are sourced from the INEC PU locator (`mykeels/inec-polling-units`, MIT), filtered against GRID3 ward and LGA boundaries, and remain approximate; polling units without a checked location are omitted from map dots and reported honestly in coverage totals.
+- **Ward Boundaries:** Per-LGA ward polygons in `frontend/public/geo/wards/` are derived from **GRID3 NGA Operational Wards v4.0** (CIESIN, Columbia University, 2026), matched to INEC registration areas across four passes (allowing one ward to own multiple polygons), and licensed under **Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)**.
+- **Polling Units & Ward Registry:** Official INEC ward and polling unit names and codes (`backend/app/data/inec-wards.json`, `frontend/public/geo/pus/`) are sourced from the INEC register via [`nigeria-inec-geo`](https://github.com/saidiadegoke/nigeria-inec-geo) (public INEC administrative data; scripts MIT).
+- **Polling Unit Coordinates & Precision Tiers:** All 176,846 INEC polling units have a position tagged with a precision tier (`verified`, `corrected`, `place`, `ward`, or `lga`) and documented in `frontend/public/geo/pus/coverage.json`:
+  - **INEC PU locator** via [`mykeels/inec-polling-units`](https://github.com/mykeels/inec-polling-units) (**MIT**) — `verified` and `corrected` coordinates checked against LGA boundaries.
+  - **Nigeria education facilities** (GRID3 / NMIS via HDX, **CC BY 4.0**) — `place` estimates (`src: "school"`).
+  - **GRID3 NGA Health Facilities v3.0** (**CC BY 4.0**) — `place` estimates (`src: "health"`).
+  - **OpenStreetMap contributors** (**ODbL 1.0**, `"© OpenStreetMap contributors"`) — `place` estimates (`src: "osm"`).
 - **Party Colours:** Party colours defined in `backend/app/parties.py` (exposed at `GET /api/parties`) are development placeholders chosen to remain colour-blind friendly and visually distinct from brand primary red (`#E0221E`). Confirm official party colour guidelines prior to production release.
 
 ---

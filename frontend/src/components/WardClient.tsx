@@ -3,14 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiveResults } from "@/hooks/useLiveResults";
+import { fetchSinglePollingUnit } from "@/lib/api";
 import { resolvePartyColors } from "@/lib/colors";
 import { formatNumber, formatPct } from "@/lib/format";
 import {
   fetchPuDirectory,
   filterPusByWardCode,
+  formatPuTierShortLabel,
+  formatPuTierTooltipText,
+  puCodeToSlug,
   type PuDirectoryEntry,
+  type PuLocationTier,
 } from "@/lib/pu-directory";
-import type { GeoFeatureProperties, ResultsPayload, UnitResult } from "@/lib/types";
+import type {
+  GeoFeatureProperties,
+  ResultsPayload,
+  SinglePuPayload,
+  UnitResult,
+} from "@/lib/types";
 import type { FeatureCollection, Geometry } from "geojson";
 import { CandidateSummary } from "./CandidateSummary";
 import { ChoroplethMap } from "./ChoroplethMap";
@@ -36,7 +46,8 @@ interface MergedPuRow {
   code: string;
   name: string;
   hasLocation: boolean;
-  locQuality: "ward" | "lga" | null;
+  tier: PuLocationTier | null;
+  src: string | null;
   seeded: UnitResult | null;
 }
 
@@ -54,6 +65,9 @@ export function WardClient({
   const [directoryLoading, setDirectoryLoading] = useState<boolean>(true);
   const [fallbackWardCode, setFallbackWardCode] = useState<string | null>(null);
   const [selectedPuCode, setSelectedPuCode] = useState<string | null>(initialPuCode);
+  const [lazyPuResults, setLazyPuResults] = useState<Record<string, SinglePuPayload>>({});
+  const [lazyLoadingCode, setLazyLoadingCode] = useState<string | null>(null);
+  const [lazyError, setLazyError] = useState<string | null>(null);
 
   const {
     results,
@@ -109,7 +123,9 @@ export function WardClient({
     fetch(`/geo/wards/${encodeURIComponent(stateSlug)}/${encodeURIComponent(lgaSlug)}.geojson`, {
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? (res.json() as Promise<FeatureCollection<Geometry, GeoFeatureProperties>>) : null))
+      .then((res) =>
+        res.ok ? (res.json() as Promise<FeatureCollection<Geometry, GeoFeatureProperties>>) : null
+      )
       .then((fc) => {
         if (controller.signal.aborted || !fc) return;
         const match = fc.features.find((f) => f.properties.slug === wardSlug);
@@ -143,7 +159,8 @@ export function WardClient({
         code: pu.pu_code ?? pu.slug,
         name: pu.name,
         hasLocation: false,
-        locQuality: null,
+        tier: null,
+        src: null,
         seeded: pu,
       }));
     }
@@ -155,7 +172,8 @@ export function WardClient({
         code: dirPu.code,
         name: dirPu.name,
         hasLocation: dirPu.lat !== null && dirPu.lon !== null,
-        locQuality: dirPu.loc,
+        tier: dirPu.tier,
+        src: dirPu.src,
         seeded: seededByCode.get(dirPu.code) ?? null,
       };
     });
@@ -167,7 +185,8 @@ export function WardClient({
           code,
           name: pu.name,
           hasLocation: false,
-          locQuality: null,
+          tier: null,
+          src: null,
           seeded: pu,
         });
       }
@@ -175,6 +194,51 @@ export function WardClient({
 
     return rows;
   }, [wardDirectoryPus, results?.units]);
+
+  const selectedRow = useMemo(
+    () => (selectedPuCode ? mergedPuRows.find((r) => r.code === selectedPuCode) ?? null : null),
+    [mergedPuRows, selectedPuCode]
+  );
+
+  // Lazily fetch deterministic demo result whenever an unseeded PU is selected
+  useEffect(() => {
+    if (!selectedPuCode || !results?.race?.id) return;
+    if (selectedRow?.seeded) {
+      setLazyError(null);
+      return;
+    }
+    if (lazyPuResults[selectedPuCode]) {
+      setLazyError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLazyLoadingCode(selectedPuCode);
+    setLazyError(null);
+
+    fetchSinglePollingUnit(
+      {
+        race: results.race.id,
+        state: stateSlug,
+        lga: lgaSlug,
+        ward: wardSlug,
+        puCode: selectedPuCode,
+      },
+      { signal: controller.signal }
+    )
+      .then((payload) => {
+        if (controller.signal.aborted) return;
+        setLazyPuResults((prev) => ({ ...prev, [selectedPuCode]: payload }));
+        setLazyLoadingCode(null);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setLazyError(err instanceof Error ? err.message : "Unable to load polling unit result");
+        setLazyLoadingCode(null);
+      });
+
+    return () => controller.abort();
+  }, [selectedPuCode, selectedRow?.seeded, results?.race?.id, stateSlug, lgaSlug, wardSlug, lazyPuResults]);
 
   const wardUnitForMap = useMemo(() => {
     if (!results) return [];
@@ -218,13 +282,14 @@ export function WardClient({
   const nationalUrl = `${baseOfficeUrl}${raceQuery}`;
   const stateUrl = `${baseOfficeUrl}/state/${encodeURIComponent(stateSlug)}${raceQuery}`;
   const lgaUrl = `${baseOfficeUrl}/state/${encodeURIComponent(stateSlug)}/lga/${encodeURIComponent(lgaSlug)}${raceQuery}`;
+  const wardBaseUrl = `${lgaUrl.split("?")[0]}/ward/${encodeURIComponent(wardSlug)}`;
 
-  const selectedRow = selectedPuCode
-    ? mergedPuRows.find((r) => r.code === selectedPuCode) ?? null
-    : null;
+  const activeLazy = selectedRow && !selectedRow.seeded ? lazyPuResults[selectedRow.code] ?? null : null;
+  const activeDisplayUnit: UnitResult | null = selectedRow?.seeded ?? activeLazy?.polling_unit ?? null;
+  const isGeneratedDemo = Boolean(!selectedRow?.seeded && activeLazy?.is_generated_demo);
 
   return (
-    <div className="page-enter max-w-[900px] mx-auto px-4 sm:px-6 space-y-9">
+    <div className="page-enter max-w-[1100px] mx-auto px-4 sm:px-6 space-y-9">
       {/* Breadcrumb & plain-text live status */}
       <div className="border-b border-[#EEEEEE] pb-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#666666]">
         <div className="flex flex-wrap items-center gap-2">
@@ -303,104 +368,158 @@ export function WardClient({
         />
       </SectionErrorBoundary>
 
-      {/* Zoomed Ward Map with Polling Unit dots */}
-      <SectionErrorBoundary sectionName="ward map and polling units">
-        <ChoroplethMap
-          title={`${wardName} polling units`}
-          geojsonUrl={`/geo/wards/${encodeURIComponent(stateSlug)}/${encodeURIComponent(lgaSlug)}.geojson`}
-          units={wardUnitForMap}
-          unitKindLabel="Ward"
-          focusUnitSlug={wardSlug}
-          partiesMap={partiesMap}
-          pollingUnits={wardDirectoryPus}
-          seededPollingUnits={units}
-          showPollingUnitsToggle={false}
-          defaultShowPollingUnits={true}
-          hideTableOn404={true}
-          mapSourceNote="Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University, CC BY-SA 4.0 · Polling units: INEC register; locations from INEC PU locator, approximate"
-          onSelectUnit={() => {}}
-          onSelectPollingUnit={(pu) => setSelectedPuCode(pu.code)}
-        />
-      </SectionErrorBoundary>
+      {/* Zoomed Ward Map + Polling Unit Side Panel */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        <div className="w-full lg:flex-1 min-w-0">
+          <SectionErrorBoundary sectionName="ward map and polling units">
+            <ChoroplethMap
+              title={`${wardName} polling units`}
+              geojsonUrl={`/geo/wards/${encodeURIComponent(stateSlug)}/${encodeURIComponent(lgaSlug)}.geojson`}
+              units={wardUnitForMap}
+              unitKindLabel="Ward"
+              focusUnitSlug={wardSlug}
+              partiesMap={partiesMap}
+              pollingUnits={wardDirectoryPus}
+              seededPollingUnits={units}
+              showPollingUnitsToggle={false}
+              defaultShowPollingUnits={true}
+              hideTableOn404={true}
+              mapSourceNote="Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University, CC BY-SA 4.0 · Polling units: INEC register (nigeria-inec-geo); coordinates via INEC PU locator (MIT)"
+              onSelectUnit={() => {}}
+              onSelectPollingUnit={(pu) => setSelectedPuCode(pu.code)}
+            />
+          </SectionErrorBoundary>
+        </div>
 
-      {/* Selected Polling Unit inspection panel */}
-      {selectedRow && (
-        <section
+        {/* Selected Polling Unit side panel */}
+        <aside
           aria-label="Selected polling unit details"
           data-testid="selected-pu-panel"
-          className="border border-[#CCCCCC] bg-[#F4F4F4] p-4 space-y-2.5"
+          className="w-full lg:w-[320px] shrink-0 border border-[#CCCCCC] bg-white p-4 space-y-3"
         >
-          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#DDDDDD] pb-2">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.05em] text-[#666666] tabular-nums">
-                Polling Unit · {selectedRow.code}
+          {selectedRow ? (
+            <>
+              <div className="flex items-start justify-between gap-2 border-b border-[#EEEEEE] pb-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-[0.05em] text-[#666666] tabular-nums">
+                    Polling Unit · {selectedRow.code}
+                  </p>
+                  <h4 className="text-[16px] font-bold text-[#333333] break-words">
+                    {selectedRow.name}
+                  </h4>
+                  <p className="text-[12px] text-[#666666] mt-0.5">
+                    {formatPuTierTooltipText(selectedRow.tier, selectedRow.src)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPuCode(null)}
+                  className="px-2 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[11px] text-[#333333] cursor-pointer shrink-0"
+                >
+                  Close
+                </button>
+              </div>
+
+              {lazyLoadingCode === selectedRow.code && !activeDisplayUnit ? (
+                <p className="text-[12.6px] text-[#666666]">Loading polling unit result…</p>
+              ) : lazyError && !activeDisplayUnit ? (
+                <p className="text-[12.6px] text-[#B5443B]">{lazyError}</p>
+              ) : activeDisplayUnit ? (
+                activeDisplayUnit.call_status === "no_results" ? (
+                  <p className="text-[13px] text-[#666666]">
+                    This polling unit is in the demo seed, with no results collated yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {isGeneratedDemo && (
+                      <p
+                        data-testid="pu-generated-demo-notice"
+                        className="bg-[#F4F4F4] border-l-2 border-[#999999] px-2.5 py-1.5 text-[12px] text-[#333333]"
+                      >
+                        {activeLazy?.demo_notice ?? "Demo result generated for this unit"}
+                      </p>
+                    )}
+
+                    <div className="space-y-1.5 text-[12.6px]">
+                      {Object.entries(activeDisplayUnit.votes_by_party)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([party, votes]) => {
+                          const resolved = resolvePartyColors(party, partiesMap);
+                          const pct =
+                            activeDisplayUnit.valid_votes > 0
+                              ? (votes / activeDisplayUnit.valid_votes) * 100
+                              : 0;
+                          return (
+                            <div
+                              key={party}
+                              className="flex items-center justify-between gap-2 tabular-nums"
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="w-2.5 h-2.5 inline-block shrink-0"
+                                  style={{ backgroundColor: resolved.color }}
+                                />
+                                <strong className="text-[#333333]">{party}</strong>
+                              </span>
+                              <span className="text-[#333333]">
+                                {formatNumber(votes)} ({formatPct(pct)})
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+
+                    <div className="pt-2 border-t border-[#EEEEEE] text-[12px] text-[#666666] space-y-1 tabular-nums">
+                      <p>
+                        Valid: {formatNumber(activeDisplayUnit.valid_votes)} · Rejected:{" "}
+                        {formatNumber(activeDisplayUnit.rejected_votes)} · Registered:{" "}
+                        {formatNumber(activeDisplayUnit.registered_voters)}
+                      </p>
+                      <div>
+                        <DataStatusText
+                          status={isGeneratedDemo ? "unofficial" : activeDisplayUnit.status}
+                          sourceName={
+                            isGeneratedDemo
+                              ? activeLazy?.demo_notice ?? "Demo result generated for this unit"
+                              : activeDisplayUnit.source_name
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <p className="text-[12.6px] text-[#666666]">
+                  No result loaded for this polling unit.
+                </p>
+              )}
+
+              <div className="pt-2 border-t border-[#EEEEEE]">
+                <Link
+                  href={`${wardBaseUrl}/pu/${puCodeToSlug(selectedRow.code)}${raceQuery}`}
+                  className="text-[12.6px] font-semibold text-[#4774CC] hover:underline"
+                >
+                  Open full PU page ›
+                </Link>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-1.5">
+              <p className="text-[11px] uppercase tracking-[0.05em] text-[#666666]">
+                Polling Unit Result
               </p>
-              <h4 className="text-[16px] font-bold text-[#333333]">{selectedRow.name}</h4>
-              <p className="text-[12px] text-[#666666]">
-                {selectedRow.hasLocation
-                  ? "Location approximate (INEC PU locator)"
-                  : "No checked location"}
+              <p className="text-[13px] text-[#333333]">
+                Click any dot on the map or any row in the table below to inspect that polling
+                unit&apos;s Form EC8A tally.
+              </p>
+              <p className="text-[12px] text-[#787878]">
+                Units without seeded demo tallies generate a deterministic demo result on demand,
+                marked Unofficial.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedPuCode(null)}
-              className="px-2.5 py-0.5 border border-[#333333] bg-white hover:bg-[#EEEEEE] text-[12px] text-[#333333] cursor-pointer"
-            >
-              Close
-            </button>
-          </div>
-
-          {selectedRow.seeded ? (
-            selectedRow.seeded.call_status === "no_results" ? (
-              <p className="text-[13px] text-[#666666]">
-                This polling unit is in the demo seed, with no results collated yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px]">
-                  {Object.entries(selectedRow.seeded.votes_by_party)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([party, votes]) => {
-                      const resolved = resolvePartyColors(party, partiesMap);
-                      const pct =
-                        selectedRow.seeded && selectedRow.seeded.valid_votes > 0
-                          ? (votes / selectedRow.seeded.valid_votes) * 100
-                          : 0;
-                      return (
-                        <span key={party} className="inline-flex items-center gap-1.5 tabular-nums">
-                          <span
-                            className="w-2.5 h-2.5 inline-block"
-                            style={{ backgroundColor: resolved.color }}
-                          />
-                          <strong className="text-[#333333]">{party}</strong>
-                          <span className="text-[#333333]">
-                            {formatNumber(votes)} ({formatPct(pct)})
-                          </span>
-                        </span>
-                      );
-                    })}
-                </div>
-                <div className="text-[12px] text-[#666666] flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-                  <span>
-                    Valid: {formatNumber(selectedRow.seeded.valid_votes)} · Rejected:{" "}
-                    {formatNumber(selectedRow.seeded.rejected_votes)} · Registered:{" "}
-                    {formatNumber(selectedRow.seeded.registered_voters)}
-                  </span>
-                  <DataStatusText
-                    status={selectedRow.seeded.status}
-                    sourceName={selectedRow.seeded.source_name}
-                  />
-                </div>
-              </div>
-            )
-          ) : (
-            <p className="text-[13px] text-[#666666]">
-              Results for this unit are not in the demo data.
-            </p>
           )}
-        </section>
-      )}
+        </aside>
+      </div>
 
       {/* Full INEC Polling Units Directory merged with seeded results */}
       <SectionErrorBoundary sectionName="ward polling units table">
@@ -410,8 +529,8 @@ export function WardClient({
               Polling units ({mergedPuRows.length})
             </h3>
             <span className="text-[12px] text-[#666666] tabular-nums">
-              {units.length} seeded in demo · {mergedPuRows.filter((r) => r.hasLocation).length} with
-              checked location
+              {units.length} seeded in demo · {mergedPuRows.filter((r) => r.hasLocation).length}{" "}
+              located
             </span>
           </div>
 
@@ -456,14 +575,18 @@ export function WardClient({
                         isSelected ? "bg-[#F4F4F4]" : "hover:bg-[#FAFAFA]"
                       }`}
                     >
-                      <td className="py-1.5 pr-2 text-[#666666] tabular-nums whitespace-nowrap">
-                        {row.code}
+                      <td className="py-1.5 pr-2 tabular-nums whitespace-nowrap">
+                        <Link
+                          href={`${wardBaseUrl}/pu/${puCodeToSlug(row.code)}${raceQuery}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[#4774CC] hover:underline"
+                        >
+                          {row.code}
+                        </Link>
                       </td>
                       <td className="py-1.5 px-2 font-semibold text-[#333333]">{row.name}</td>
                       <td className="py-1.5 px-2 text-[#666666] whitespace-nowrap">
-                        {row.hasLocation
-                          ? `Yes (${row.locQuality === "ward" ? "ward" : "LGA approx."})`
-                          : "No"}
+                        {formatPuTierShortLabel(row.tier, row.src)}
                       </td>
                       <td className="py-1.5 px-2 whitespace-nowrap tabular-nums">
                         {pu && pu.leader_party && pu.call_status !== "no_results" ? (
@@ -497,7 +620,7 @@ export function WardClient({
                         {pu ? (
                           <DataStatusText status={pu.status} sourceName={pu.source_name} />
                         ) : (
-                          <span className="text-[11px] text-[#787878]">Not in demo data</span>
+                          <span className="text-[11px] text-[#787878]">Demo on click</span>
                         )}
                       </td>
                     </tr>

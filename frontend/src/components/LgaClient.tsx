@@ -1,12 +1,17 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveResults } from "@/hooks/useLiveResults";
 import { getContrastTextColor, resolvePartyColors } from "@/lib/colors";
 import { formatNumber, formatPct } from "@/lib/format";
-import { fetchPuDirectory, type PuDirectoryEntry } from "@/lib/pu-directory";
+import {
+  extractWardCodeSuffix,
+  fetchPuDirectory,
+  puCodeToSlug,
+  type PuDirectoryEntry,
+} from "@/lib/pu-directory";
 import type { ResultsPayload, UnitResult } from "@/lib/types";
 import { CandidateSummary } from "./CandidateSummary";
 import { ChoroplethMap } from "./ChoroplethMap";
@@ -37,6 +42,21 @@ export function LgaClient({
   const router = useRouter();
   const [expandedWards, setExpandedWards] = useState<Record<string, boolean>>({});
   const [puDirectory, setPuDirectory] = useState<PuDirectoryEntry[]>([]);
+  const [geoWardSlugs, setGeoWardSlugs] = useState<Record<string, string>>({});
+
+  const handleGeoFeaturesLoaded = useCallback(
+    (features: Array<{ slug: string | null; name: string; inecCode: string | null }>) => {
+      const next: Record<string, string> = {};
+      for (const f of features) {
+        if (f.slug && f.inecCode) {
+          const suffix = extractWardCodeSuffix(f.inecCode);
+          if (suffix) next[suffix] = f.slug;
+        }
+      }
+      setGeoWardSlugs(next);
+    },
+    []
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,6 +102,17 @@ export function LgaClient({
     [results?.units]
   );
 
+  const wardSlugBySuffix = useMemo(() => {
+    const map = new Map<string, string>(Object.entries(geoWardSlugs));
+    for (const w of results?.units ?? []) {
+      if (w.inec_code && w.slug) {
+        const suffix = extractWardCodeSuffix(w.inec_code);
+        if (suffix) map.set(suffix, w.slug);
+      }
+    }
+    return map;
+  }, [geoWardSlugs, results?.units]);
+
   function toggleWard(wardSlug: string) {
     setExpandedWards((prev) => ({ ...prev, [wardSlug]: !prev[wardSlug] }));
   }
@@ -126,8 +157,11 @@ export function LgaClient({
   }
 
   function handleSelectPollingUnit(pu: PuDirectoryEntry, seededResult: UnitResult | null) {
-    if (seededResult?.ward_slug) {
-      router.push(wardUrlFor(seededResult.ward_slug, pu.code));
+    const targetWardSlug = seededResult?.ward_slug ?? wardSlugBySuffix.get(pu.wardCode) ?? null;
+    if (targetWardSlug) {
+      router.push(
+        `${lgaBaseUrl}/ward/${encodeURIComponent(targetWardSlug)}/pu/${puCodeToSlug(pu.code)}${raceQuery}`
+      );
     }
   }
 
@@ -216,11 +250,12 @@ export function LgaClient({
           pollingUnits={puDirectory}
           seededPollingUnits={allSeededPus}
           showPollingUnitsToggle={true}
-          defaultShowPollingUnits={false}
+          defaultShowPollingUnits={puDirectory.length > 0 && puDirectory.length < 400}
           hideTableOn404={true}
-          mapSourceNote="Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University, CC BY-SA 4.0 · Polling units: INEC register; locations from INEC PU locator, approximate"
+          mapSourceNote="Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University, CC BY-SA 4.0 · Polling units: INEC register (nigeria-inec-geo); coordinates via INEC PU locator (MIT)"
           onSelectUnit={handleSelectWard}
           onSelectPollingUnit={handleSelectPollingUnit}
+          onGeoFeaturesLoaded={handleGeoFeaturesLoaded}
         />
       </SectionErrorBoundary>
 
