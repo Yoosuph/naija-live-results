@@ -2,23 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  CheckCircle2,
-  ExternalLink,
-  KeyRound,
-  LogOut,
-  PlayCircle,
-  RefreshCw,
-  ShieldAlert,
-  XCircle,
-} from "lucide-react";
-import {
   fetchAdminReviewQueue,
   rejectAdminDataPoint,
   triggerDemoIngest,
   verifyAdminDataPoint,
 } from "@/lib/api";
 import type { AdminReviewPayload } from "@/lib/types";
-import { DataStatusBadge, PartyChip } from "./StatusBadges";
+import { DataStatusText } from "./StatusBadges";
 
 const SESSION_KEY = "naija_admin_token";
 
@@ -149,65 +139,55 @@ export function AdminReviewClient() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="bg-[#0E1F35] text-white rounded-2xl p-5 sm:p-6 shadow-md">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <p className="eyebrow text-[#E0221E]">EDITORIAL MODERATION</p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5">
-              Admin Verification &amp; Conflict Review
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1">
-              Review unofficial media/partner/LLM datapoints, resolve source conflicts side by side,
-              and verify figures against INEC IReV sheets.
-            </p>
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-6 space-y-8">
+      <header className="text-center border-b border-[#EEEEEE] pb-6 space-y-2">
+        <h1 className="text-[28px] sm:text-[40px] leading-[1.1] font-bold text-[#333333] tracking-[0.01em]">
+          Admin verification &amp; conflict review
+        </h1>
+        <p className="text-[14px] text-[#666666] max-w-2xl mx-auto">
+          Review unofficial media, partner, and LLM datapoints, resolve source conflicts side by
+          side, and verify figures against INEC IReV sheets.
+        </p>
+
+        {token && (
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleTriggerIngest}
+              disabled={ingestBusy}
+              className="px-3 py-1.5 border border-[#333333] bg-[#333333] text-white text-[12px] font-semibold hover:bg-[#000000] disabled:opacity-50 cursor-pointer"
+            >
+              {ingestBusy ? "Running Ingest…" : "Run Demo Ingest"}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3 py-1.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[12px] font-semibold cursor-pointer"
+            >
+              Sign out
+            </button>
           </div>
-          {token && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleTriggerIngest}
-                disabled={ingestBusy}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-[#0E1F35] text-xs font-bold disabled:opacity-60"
-              >
-                <PlayCircle className="w-4 h-4" aria-hidden="true" />
-                {ingestBusy ? "Running Ingest…" : "Run Demo Ingest"}
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#162A45] hover:bg-white/15 border border-white/15 text-xs font-semibold"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+        )}
+      </header>
 
       {!token ? (
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 max-w-lg mx-auto space-y-4">
-          <div className="flex items-center gap-2.5">
-            <span className="w-10 h-10 rounded-xl bg-[#0E1F35] text-white flex items-center justify-center">
-              <KeyRound className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="eyebrow text-[#E0221E]">SHARED-SECRET AUTH</p>
-              <h2 className="text-lg font-bold text-[#0E1F35]">Enter Admin Token</h2>
-            </div>
-          </div>
+        <section className="max-w-md mx-auto border border-[#CCCCCC] bg-white p-6 space-y-4">
+          <h2 className="text-[18px] font-bold text-[#333333] dotted-line pb-1">
+            Enter Admin Token
+          </h2>
 
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Enter the backend <code className="bg-slate-100 px-1.5 py-0.5 rounded">ADMIN_TOKEN</code>{" "}
-            configured in <code className="bg-slate-100 px-1.5 py-0.5 rounded">backend/.env</code>.
-            Your token is kept only in browser <code className="bg-slate-100 px-1 rounded">sessionStorage</code>{" "}
-            for this tab session.
+          <p className="text-[13px] text-[#666666] leading-relaxed">
+            Enter the backend <code className="bg-[#F4F4F4] px-1">ADMIN_TOKEN</code> configured in{" "}
+            <code className="bg-[#F4F4F4] px-1">backend/.env</code>. Your token is kept only in
+            browser <code className="bg-[#F4F4F4] px-1">sessionStorage</code> for this tab session.
           </p>
 
           <form onSubmit={handleLogin} className="space-y-3">
             <div>
-              <label htmlFor="admin-token-input" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="admin-token-input"
+                className="block text-[12px] font-semibold text-[#333333] mb-1"
+              >
                 Admin token
               </label>
               <input
@@ -217,38 +197,38 @@ export function AdminReviewClient() {
                 onChange={(e) => setTokenInput(e.target.value)}
                 placeholder="Paste ADMIN_TOKEN…"
                 required
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#E0221E]"
+                className="w-full rounded-[2px] border border-[#CCCCCC] px-3 py-2 text-[14px] text-[#333333] focus:outline-none focus:border-[#333333]"
               />
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 px-4 rounded-xl bg-[#0E1F35] hover:bg-[#162A45] text-white text-sm font-bold transition-colors"
+              className="w-full py-2 px-4 rounded-[2px] border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[13px] font-bold cursor-pointer"
             >
               Unlock Review Queue
             </button>
           </form>
         </section>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {flashMessage && (
             <div
               role="status"
-              className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs sm:text-sm text-emerald-900 font-medium"
+              className="border border-[#CCCCCC] bg-[#F4F4F4] px-4 py-2.5 text-[13px] text-[#333333]"
             >
-              {flashMessage}
+              ✓ {flashMessage}
             </div>
           )}
 
           {error && (
             <div
               role="alert"
-              className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-900 flex items-center justify-between gap-2"
+              className="border border-[#B5443B] bg-white px-4 py-2.5 text-[13px] text-[#B5443B] flex items-center justify-between gap-2"
             >
               <span>{error}</span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="text-xs font-bold underline"
+                className="text-[12px] font-bold underline cursor-pointer"
               >
                 Re-enter token
               </button>
@@ -256,8 +236,8 @@ export function AdminReviewClient() {
           )}
 
           {/* Filter & Refresh Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEEEEE] pb-3">
+            <div className="flex flex-wrap items-center gap-3 text-[13px]">
               {(["pending", "conflict", "unofficial", "all"] as const).map((f) => (
                 <button
                   key={f}
@@ -266,10 +246,10 @@ export function AdminReviewClient() {
                     setStatusFilter(f);
                     void loadQueue(token, f);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
+                  className={`capitalize cursor-pointer ${
                     statusFilter === f
-                      ? "bg-[#0E1F35] text-white"
-                      : "text-slate-600 hover:text-[#0E1F35]"
+                      ? "font-bold text-[#333333] underline underline-offset-4"
+                      : "text-[#4774CC] hover:underline"
                   }`}
                 >
                   {f}
@@ -281,28 +261,22 @@ export function AdminReviewClient() {
               type="button"
               onClick={() => void loadQueue(token, statusFilter)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-[#0E1F35]"
+              className="px-3 py-1 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[12px] font-semibold text-[#333333] cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh Queue
+              {loading ? "Refreshing…" : "Refresh Queue"}
             </button>
           </div>
 
-          {/* Side-by-side Conflicts */}
           {data && (
             <>
-              <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="eyebrow text-[#E0221E]">01 · SOURCE CONFLICTS</p>
-                    <h2 className="text-lg font-bold text-[#0E1F35] mt-0.5">
-                      Disagreeing Tallies ({data.conflicts.length})
-                    </h2>
-                  </div>
-                </div>
+              {/* Source Conflicts */}
+              <section aria-label="Source conflicts">
+                <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
+                  Disagreeing tallies ({data.conflicts.length})
+                </h3>
 
                 {data.conflicts.length === 0 ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[13px] text-[#787878]">
                     No active conflicts requiring side-by-side resolution.
                   </p>
                 ) : (
@@ -312,21 +286,19 @@ export function AdminReviewClient() {
                       return (
                         <div
                           key={group.conflict_key}
-                          className="rounded-2xl border border-red-200 bg-red-50/40 p-4 space-y-3"
+                          className="border border-[#CCCCCC] bg-[#F4F4F4] p-4 space-y-3"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <ShieldAlert className="w-4 h-4 text-[#E0221E]" aria-hidden="true" />
-                              <span className="font-bold text-sm text-[#0E1F35]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                            <div>
+                              <strong className="text-[#333333]">
                                 {first?.state_slug}/{first?.lga_slug}/{first?.ward_slug}/
                                 {first?.pu_code ?? "unit"}
+                              </strong>{" "}
+                              <span className="text-[#666666]">
+                                · {first?.party} {first?.candidate_name}
                               </span>
-                              {first?.party && (
-                                <PartyChip party={first.party} color="#0E1F35" size="xs" />
-                              )}
-                              <span className="text-xs text-slate-600">{first?.candidate_name}</span>
                             </div>
-                            <span className="text-[11px] font-mono text-slate-500">
+                            <span className="text-[11px] font-mono text-[#787878]">
                               {group.conflict_key}
                             </span>
                           </div>
@@ -335,23 +307,23 @@ export function AdminReviewClient() {
                             {group.options.map((opt) => (
                               <div
                                 key={opt.id}
-                                className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5"
+                                className="bg-white border border-[#DDDDDD] p-3.5 space-y-2"
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
-                                    <p className="font-bold text-sm text-[#0E1F35]">
+                                    <p className="font-bold text-[13.5px] text-[#333333]">
                                       {opt.source_name}{" "}
-                                      <span className="text-[11px] font-normal text-slate-500">
+                                      <span className="font-normal text-[11px] text-[#787878]">
                                         ({opt.source_kind})
                                       </span>
                                     </p>
-                                    <p className="text-xs text-slate-500">
+                                    <p className="text-[11.5px] text-[#666666] tabular-nums">
                                       Confidence {(opt.confidence * 100).toFixed(0)}% ·{" "}
                                       {opt.fetched_at_wat ?? opt.fetched_at}
                                     </p>
                                   </div>
-                                  <p className="text-xl font-extrabold text-[#0E1F35] tabular-nums">
-                                    {opt.votes.toLocaleString("en-GB")} votes
+                                  <p className="text-[18px] font-bold text-[#333333] tabular-nums">
+                                    {opt.votes.toLocaleString("en-GB")}
                                   </p>
                                 </div>
 
@@ -359,10 +331,9 @@ export function AdminReviewClient() {
                                   href={opt.source_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-[#E0221E] break-all"
+                                  className="block text-[12px] text-[#4774CC] hover:underline break-all"
                                 >
                                   {opt.source_url}
-                                  <ExternalLink className="w-3 h-3 shrink-0" />
                                 </a>
 
                                 <div className="flex items-center gap-2 pt-1">
@@ -370,18 +341,16 @@ export function AdminReviewClient() {
                                     type="button"
                                     disabled={busyId === opt.id}
                                     onClick={() => void handleVerify(opt.id, true)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                                    className="px-2.5 py-1 border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    Pick &amp; Verify (Matches IReV)
+                                    ✓ Verify (Matches IReV)
                                   </button>
                                   <button
                                     type="button"
                                     disabled={busyId === opt.id}
                                     onClick={() => void handleReject(opt.id)}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-800 text-xs font-semibold disabled:opacity-50"
+                                    className="px-2.5 py-1 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[11.5px] font-semibold disabled:opacity-50 cursor-pointer"
                                   >
-                                    <XCircle className="w-3.5 h-3.5" />
                                     Reject
                                   </button>
                                 </div>
@@ -396,63 +365,57 @@ export function AdminReviewClient() {
               </section>
 
               {/* Queue Table */}
-              <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-                <div>
-                  <p className="eyebrow text-[#E0221E]">02 · INGESTED DATAPOINTS QUEUE</p>
-                  <h2 className="text-lg font-bold text-[#0E1F35] mt-0.5">
-                    Datapoints ({data.datapoints.length})
-                  </h2>
-                </div>
+              <section aria-label="Ingested datapoints queue">
+                <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
+                  Ingested datapoints ({data.datapoints.length})
+                </h3>
 
                 <div className="table-scroll overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-[12px]">
                     <thead>
-                      <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                        <th className="py-2 pr-3">ID / Unit</th>
-                        <th className="py-2 px-3">Candidate</th>
-                        <th className="py-2 px-3 text-right">Votes</th>
-                        <th className="py-2 px-3">Source</th>
-                        <th className="py-2 px-3">Status</th>
-                        <th className="py-2 px-3">Verification Note</th>
-                        <th className="py-2 pl-3">Actions</th>
+                      <tr className="border-b-2 border-[#EEEEEE] text-[10.5px] uppercase tracking-[0.05em] text-[#666666]">
+                        <th className="py-2 pr-3 font-normal">ID / Unit</th>
+                        <th className="py-2 px-3 font-normal">Candidate</th>
+                        <th className="py-2 px-3 text-right font-normal">Votes</th>
+                        <th className="py-2 px-3 font-normal">Source</th>
+                        <th className="py-2 px-3 font-normal">Status</th>
+                        <th className="py-2 px-3 font-normal">Note</th>
+                        <th className="py-2 pl-3 font-normal">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#EEEEEE]">
                       {data.datapoints.slice(0, 60).map((dp) => (
-                        <tr key={dp.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 pr-3">
-                            <span className="font-mono text-slate-500 mr-1">#{dp.id}</span>
-                            <span className="font-semibold text-[#0E1F35]">
+                        <tr key={dp.id} className="hover:bg-[#FAFAFA]">
+                          <td className="py-2 pr-3">
+                            <span className="text-[#787878] mr-1 tabular-nums">#{dp.id}</span>
+                            <span className="font-semibold text-[#333333]">
                               {dp.state_slug}/{dp.lga_slug ?? "—"}/{dp.pu_code ?? dp.level}
                             </span>
-                            <div className="text-[11px] text-slate-400">
+                            <div className="text-[11px] text-[#999999] tabular-nums">
                               {dp.fetched_at_wat ?? dp.fetched_at}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3">
-                            <span className="font-semibold text-[#0E1F35]">
-                              {dp.party ?? "?"}
-                            </span>{" "}
-                            <span className="text-slate-600">{dp.candidate_name}</span>
+                          <td className="py-2 px-3">
+                            <span className="font-semibold text-[#333333]">{dp.party ?? "?"}</span>{" "}
+                            <span className="text-[#666666]">{dp.candidate_name}</span>
                           </td>
-                          <td className="py-2.5 px-3 text-right font-bold tabular-nums">
+                          <td className="py-2 px-3 text-right font-bold tabular-nums text-[#333333]">
                             {dp.votes.toLocaleString("en-GB")}
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-2 px-3">
                             <a
                               href={dp.source_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-slate-700 hover:text-[#E0221E]"
+                              className="text-[#4774CC] hover:underline"
                             >
                               {dp.source_name}
-                              <ExternalLink className="w-3 h-3" />
                             </a>
                           </td>
-                          <td className="py-2.5 px-3">
-                            <DataStatusBadge status={dp.status} />
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <DataStatusText status={dp.status} />
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-2 px-3">
                             <input
                               type="text"
                               value={notesById[dp.id] ?? ""}
@@ -460,16 +423,16 @@ export function AdminReviewClient() {
                                 setNotesById((prev) => ({ ...prev, [dp.id]: e.target.value }))
                               }
                               placeholder="Optional note…"
-                              className="w-36 rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                              className="w-36 rounded-[2px] border border-[#CCCCCC] px-2 py-1 text-[11.5px]"
                             />
                           </td>
-                          <td className="py-2.5 pl-3">
+                          <td className="py-2 pl-3 whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 disabled={busyId === dp.id}
                                 onClick={() => void handleVerify(dp.id, true)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-50"
+                                className="px-2 py-0.5 border border-[#333333] bg-[#333333] text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
                               >
                                 Verify
                               </button>
@@ -477,7 +440,7 @@ export function AdminReviewClient() {
                                 type="button"
                                 disabled={busyId === dp.id}
                                 onClick={() => void handleReject(dp.id)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-red-100 text-slate-700 hover:text-red-800 font-semibold disabled:opacity-50"
+                                className="px-2 py-0.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
                               >
                                 Reject
                               </button>
@@ -490,23 +453,24 @@ export function AdminReviewClient() {
                 </div>
               </section>
 
-              {/* Unmapped Units + Audit Log */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
-                  <p className="eyebrow text-[#E0221E]">03 · NEEDS MAPPING</p>
-                  <h2 className="text-lg font-bold text-[#0E1F35]">
-                    Unmapped Administrative Units ({data.unmapped_units.length})
-                  </h2>
+              {/* Unmapped Units & Audit Log */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <section aria-label="Unmapped units">
+                  <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
+                    Unmapped units ({data.unmapped_units.length})
+                  </h3>
                   {data.unmapped_units.length === 0 ? (
-                    <p className="text-xs text-slate-500">All ingested units matched cleanly.</p>
+                    <p className="text-[12.6px] text-[#787878]">
+                      All ingested units matched cleanly.
+                    </p>
                   ) : (
-                    <ul className="divide-y divide-slate-100 text-xs">
+                    <ul className="divide-y divide-[#EEEEEE] text-[12px]">
                       {data.unmapped_units.map((u) => (
-                        <li key={u.id} className="py-2.5 space-y-0.5">
-                          <p className="font-semibold text-[#0E1F35]">
+                        <li key={u.id} className="py-2 space-y-0.5">
+                          <p className="font-semibold text-[#333333]">
                             {u.raw_state} / {u.raw_lga ?? "—"} / {u.raw_pu ?? "—"}
                           </p>
-                          <p className="text-slate-500">
+                          <p className="text-[#666666]">
                             Source: {u.source_id} · Reason: {u.reason} ({u.created_at_wat})
                           </p>
                         </li>
@@ -515,26 +479,25 @@ export function AdminReviewClient() {
                   )}
                 </section>
 
-                <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
-                  <p className="eyebrow text-[#E0221E]">04 · AUDIT LOG</p>
-                  <h2 className="text-lg font-bold text-[#0E1F35]">
-                    Editorial Actions ({data.audit_logs.length})
-                  </h2>
+                <section aria-label="Editorial audit log">
+                  <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-3">
+                    Editorial audit log ({data.audit_logs.length})
+                  </h3>
                   {data.audit_logs.length === 0 ? (
-                    <p className="text-xs text-slate-500">No audit entries logged yet.</p>
+                    <p className="text-[12.6px] text-[#787878]">No audit entries logged yet.</p>
                   ) : (
-                    <ul className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                    <ul className="divide-y divide-[#EEEEEE] text-[12px] max-h-80 overflow-y-auto">
                       {data.audit_logs.map((log) => (
-                        <li key={log.id} className="py-2.5 space-y-0.5">
+                        <li key={log.id} className="py-2 space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-[#0E1F35]">
+                            <span className="font-bold uppercase text-[10.5px] tracking-[0.04em] text-[#333333]">
                               {log.action}
                             </span>
-                            <span className="text-slate-400 tabular-nums">
+                            <span className="text-[#999999] tabular-nums text-[11px]">
                               {log.created_at_wat ?? log.created_at}
                             </span>
                           </div>
-                          <p className="text-slate-700">{log.details}</p>
+                          <p className="text-[#666666]">{log.details}</p>
                         </li>
                       ))}
                     </ul>

@@ -1,154 +1,310 @@
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { resolvePartyColors } from "@/lib/colors";
 import { formatNumber, formatPct, formatSignedPctDiff } from "@/lib/format";
-import type { CallStatus, CandidateResult } from "@/lib/types";
-import { CallStatusBadge, CandidateAvatar, PartyChip } from "./StatusBadges";
+import type { CallStatus, CandidateResult, PartyMeta, PresidentialRuleSummary } from "@/lib/types";
+import { DataStatusText } from "./StatusBadges";
 
 interface CandidateSummaryProps {
+  title?: string;
   candidates: CandidateResult[];
   validVotes: number;
+  rejectedVotes?: number;
+  registeredVoters?: number;
+  unitsReported?: number;
+  unitsExpected?: number;
+  reportingPct?: number;
+  turnoutPct?: number;
   callStatus: CallStatus;
   declaredByInec: boolean;
+  status?: string;
+  sourceName?: string | null;
+  lastUpdatedWat?: string | null;
+  partiesMap?: Record<string, PartyMeta>;
   baselineLabel?: string;
 }
 
-export function CandidateSummary({
+export function NationalSummaryBar({
+  officeTitle = "President",
   candidates,
   validVotes,
+  reportingPct,
+  unitsReported,
+  unitsExpected,
+  turnoutPct,
   callStatus,
   declaredByInec,
-  baselineLabel = "vs 2023 demo baseline",
-}: CandidateSummaryProps) {
-  const effectiveLeaderStatus: CallStatus = declaredByInec ? "declared" : callStatus;
+  presidentialRule,
+  partiesMap,
+}: {
+  officeTitle?: string;
+  candidates: CandidateResult[];
+  validVotes: number;
+  reportingPct: number;
+  unitsReported: number;
+  unitsExpected: number;
+  turnoutPct: number;
+  callStatus: CallStatus;
+  declaredByInec: boolean;
+  presidentialRule?: PresidentialRuleSummary | null;
+  partiesMap?: Record<string, PartyMeta>;
+}) {
+  const isCalled = declaredByInec || callStatus === "called" || callStatus === "declared";
+  const topCandidates = candidates.slice(0, 4);
+  const qualifierSummary =
+    presidentialRule?.candidates
+      .filter((c) => c.states_25pct_count > 0)
+      .slice(0, 3)
+      .map((c) => `${c.party} (${c.states_25pct_count}/24)`)
+      .join(", ") ?? "";
 
   return (
-    <section
-      aria-label="Candidate vote totals"
-      className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="eyebrow text-[#E0221E]">02 · CANDIDATE STANDINGS</p>
-          <h2 className="text-lg sm:text-xl font-bold text-[#0E1F35] mt-0.5">
-            Vote Share &amp; Swing ({formatNumber(validVotes)} valid votes)
-          </h2>
-        </div>
-        <CallStatusBadge status={effectiveLeaderStatus} />
-      </div>
+    <section aria-label="National race summary">
+      <h2 className="text-[16.4px] font-bold text-[#333333] text-center mb-2">
+        {officeTitle}
+      </h2>
 
-      {/* Big stacked national/unit vote percentage bar */}
-      <div>
-        <div
-          className="h-5 w-full rounded-full bg-slate-100 overflow-hidden flex border border-slate-200"
-          role="img"
-          aria-label="Proportional candidate vote share bar"
-        >
-          {validVotes > 0 ? (
-            candidates.map((c) =>
-              c.pct > 0 ? (
-                <div
-                  key={c.id}
-                  style={{ width: `${Math.max(c.pct, 0.8)}%`, backgroundColor: c.party_color }}
-                  title={`${c.name} (${c.party}): ${formatPct(c.pct)}`}
-                  className="h-full transition-all duration-500 border-r border-white/40 last:border-r-0"
-                />
-              ) : null
-            )
-          ) : (
-            <div className="w-full h-full bg-slate-200" />
-          )}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-          {candidates.map((c) => (
-            <span key={c.id} className="inline-flex items-center gap-1.5">
-              <span
-                className="w-2.5 h-2.5 rounded-full"
-                style={{ backgroundColor: c.party_color }}
-              />
-              <span className="font-semibold text-[#0E1F35]">{c.party}</span>
-              <span>{formatPct(c.pct)}</span>
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Candidate Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {candidates.map((c) => {
-          const isPositiveDiff = c.change_vs_previous_pct > 0;
-          const isNegativeDiff = c.change_vs_previous_pct < 0;
+      {/* Party acronyms + big percentages */}
+      <div className="flex flex-wrap items-end justify-center gap-x-7 gap-y-2 mb-2">
+        {topCandidates.map((c) => {
+          const { color } = resolvePartyColors(c.party, partiesMap, c.party_color, c.party_tint);
+          const showCheck = c.is_leader && isCalled;
           return (
-            <article
-              key={c.id}
-              className={`rounded-2xl p-4 border transition-shadow ${
-                c.is_leader
-                  ? "bg-[#F9F8FA] border-[#0E1F35]/30 ring-1 ring-[#0E1F35]/10 shadow-xs"
-                  : "bg-white border-slate-200"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <CandidateAvatar
-                    initials={c.initials}
-                    name={c.name}
-                    color={c.party_color}
-                    size="md"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <PartyChip party={c.party} color={c.party_color} size="xs" />
-                      {c.is_leader && effectiveLeaderStatus !== "no_results" && (
-                        <CallStatusBadge status={effectiveLeaderStatus} />
-                      )}
-                    </div>
-                    <h3 className="font-bold text-sm sm:text-base text-[#0E1F35] mt-1 truncate">
-                      {c.name}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 truncate">{c.party_name}</p>
-                  </div>
-                </div>
+            <div key={c.id} className="text-center">
+              <div
+                className="text-[13.5px] font-bold uppercase tracking-[0.02em]"
+                style={{ color }}
+              >
+                {c.party}
+                {showCheck ? " ✓" : ""}
               </div>
-
-              <div className="mt-4 flex items-baseline justify-between gap-2">
-                <div>
-                  <span className="text-2xl font-extrabold text-[#0E1F35] tabular-nums">
-                    {formatPct(c.pct)}
-                  </span>
-                  <p className="text-xs font-semibold text-slate-600 tabular-nums mt-0.5">
-                    {formatNumber(c.votes)} votes
-                  </p>
-                </div>
-
-                <div className="text-right">
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums ${
-                      isPositiveDiff
-                        ? "text-emerald-700"
-                        : isNegativeDiff
-                          ? "text-[#E0221E]"
-                          : "text-slate-500"
-                    }`}
-                  >
-                    {isPositiveDiff && <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />}
-                    {isNegativeDiff && <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />}
-                    {formatSignedPctDiff(c.change_vs_previous_pct)}
-                  </span>
-                  <p className="text-[10px] text-slate-400">{baselineLabel}</p>
-                </div>
+              <div
+                className="text-[24px] sm:text-[26px] font-bold leading-tight tabular-nums"
+                style={{ color }}
+              >
+                {formatPct(c.pct)}
               </div>
-
-              {/* Candidate progress bar */}
-              <div className="mt-3 h-2 w-full rounded-full bg-slate-200 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, c.pct))}%`,
-                    backgroundColor: c.party_color,
-                  }}
-                />
-              </div>
-            </article>
+            </div>
           );
         })}
+      </div>
+
+      {/* Single thin horizontal stacked bar */}
+      <div
+        className="relative h-[14px] w-full bg-[#DDDDDD] flex overflow-hidden"
+        role="img"
+        aria-label="National vote share distribution bar"
+      >
+        {validVotes > 0 &&
+          candidates.map((c) => {
+            if (c.pct <= 0) return null;
+            const { color } = resolvePartyColors(c.party, partiesMap, c.party_color, c.party_tint);
+            return (
+              <div
+                key={c.id}
+                style={{ width: `${c.pct}%`, backgroundColor: color }}
+                title={`${c.name} (${c.party}): ${formatPct(c.pct)}`}
+                className="h-full border-r border-white last:border-r-0"
+              />
+            );
+          })}
+        {/* 50% plurality threshold marker */}
+        <span
+          aria-hidden="true"
+          className="absolute top-0 bottom-0 left-1/2 w-[1px] bg-[#333333]"
+        />
+      </div>
+
+      {/* Caption */}
+      <p className="text-[12px] text-[#666666] text-center mt-2 tabular-nums">
+        Needs most votes and 25% in 24 of 37 units · {formatPct(reportingPct)} PUs reporting (
+        {formatNumber(unitsReported)} / {formatNumber(unitsExpected)}) · Turnout{" "}
+        {formatPct(turnoutPct)}
+      </p>
+      {qualifierSummary && (
+        <p className="text-[12px] text-[#666666] text-center mt-0.5 tabular-nums">
+          Candidates with ≥25% in states: {qualifierSummary}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function CandidateSummary({
+  title,
+  candidates,
+  validVotes,
+  rejectedVotes = 0,
+  unitsReported,
+  unitsExpected,
+  reportingPct,
+  turnoutPct,
+  callStatus,
+  declaredByInec,
+  status,
+  sourceName,
+  lastUpdatedWat,
+  partiesMap,
+  baselineLabel = "vs 2023",
+}: CandidateSummaryProps) {
+  const effectiveStatus: CallStatus = declaredByInec ? "declared" : callStatus;
+  const isCalled = effectiveStatus === "called" || effectiveStatus === "declared";
+  const leader = candidates.find((c) => c.is_leader) ?? candidates[0];
+
+  const mainCandidates = candidates.filter((c) => c.pct >= 1 || c.is_leader);
+  const minorCandidates = candidates.filter((c) => c.pct < 1 && !c.is_leader);
+  const otherVotes = minorCandidates.reduce((acc, c) => acc + c.votes, 0);
+  const otherPct =
+    validVotes > 0 ? Math.round((otherVotes / validVotes) * 1000) / 10 : 0;
+
+  return (
+    <section aria-label="Candidate results table">
+      {title && (
+        <h3 className="text-[19.6px] font-bold text-[#333333] dotted-line pb-1 mb-2">
+          {title}
+        </h3>
+      )}
+
+      <div className="table-scroll overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-[#EEEEEE] text-[11px] font-normal uppercase tracking-[0.05em] text-[#666666]">
+              <th className="py-1.5 pr-3 font-normal">Candidate</th>
+              <th className="py-1.5 px-3 text-right font-normal w-24">Percent</th>
+              <th className="py-1.5 px-3 text-right font-normal w-28">Votes</th>
+              <th className="py-1.5 pl-3 text-right font-normal w-24 hidden sm:table-cell">
+                {baselineLabel}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {mainCandidates.map((c) => {
+              const { color, tint } = resolvePartyColors(
+                c.party,
+                partiesMap,
+                c.party_color,
+                c.party_tint
+              );
+              const isWinnerRow = c.is_leader && isCalled;
+              const isLeaderRow = c.is_leader && effectiveStatus !== "no_results";
+
+              return (
+                <tr
+                  key={c.id}
+                  style={isWinnerRow ? { backgroundColor: tint } : undefined}
+                  className="border-b border-[#EEEEEE]"
+                >
+                  <td colSpan={4} className="p-0">
+                    <div className="grid grid-cols-[1fr_5.5rem_6.5rem] sm:grid-cols-[1fr_6rem_7rem_6rem] items-center min-h-[38px]">
+                      <div className="py-2 pr-3 pl-1 text-[12.6px] text-[#000000]">
+                        <span className={isLeaderRow ? "font-bold" : "font-normal"}>
+                          {c.name}
+                        </span>
+                        {!c.name.includes(`(${c.party})`) && (
+                          <span className="text-[#666666]"> ({c.party})</span>
+                        )}
+                        {isWinnerRow && (
+                          <span className="ml-1.5 font-bold text-[#333333]" aria-label="Winner">
+                            ✓
+                          </span>
+                        )}
+                      </div>
+                      <div className="py-2 px-3 text-right text-[12.6px] tabular-nums text-[#000000]">
+                        {formatPct(c.pct)}
+                      </div>
+                      <div className="py-2 px-3 text-right text-[12.6px] tabular-nums text-[#000000]">
+                        {formatNumber(c.votes)}
+                      </div>
+                      <div className="py-2 pl-3 pr-1 text-right text-[11px] tabular-nums text-[#666666] hidden sm:block">
+                        {formatSignedPctDiff(c.change_vs_previous_pct)}
+                      </div>
+                    </div>
+                    {/* 4px party bar under every candidate row */}
+                    <div className="w-full h-[4px] bg-transparent">
+                      <div
+                        className="h-[4px]"
+                        style={{
+                          width: `${Math.min(100, Math.max(c.pct > 0 ? 0.5 : 0, c.pct))}%`,
+                          backgroundColor: color,
+                        }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+
+            {minorCandidates.length > 0 && (
+              <tr className="border-b border-[#EEEEEE]">
+                <td colSpan={4} className="p-0">
+                  <div className="grid grid-cols-[1fr_5.5rem_6.5rem] sm:grid-cols-[1fr_6rem_7rem_6rem] items-center min-h-[36px] text-[12.6px] text-[#666666]">
+                    <div className="py-2 pr-3 pl-1">Other candidates</div>
+                    <div className="py-2 px-3 text-right tabular-nums">
+                      {formatPct(otherPct)}
+                    </div>
+                    <div className="py-2 px-3 text-right tabular-nums">
+                      {formatNumber(otherVotes)}
+                    </div>
+                    <div className="py-2 pl-3 pr-1 text-right hidden sm:block">—</div>
+                  </div>
+                  <div className="w-full h-[4px] bg-transparent">
+                    <div
+                      className="h-[4px] bg-[#8C8C8C]"
+                      style={{ width: `${Math.min(100, Math.max(0, otherPct))}%` }}
+                    />
+                  </div>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Table footnote */}
+      <div className="mt-2 text-[12px] text-[#787878] flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>Results shown are DEMO</span>
+        {lastUpdatedWat && (
+          <>
+            <span>•</span>
+            <span className="tabular-nums">Last updated: {lastUpdatedWat}</span>
+          </>
+        )}
+        {leader && effectiveStatus !== "no_results" && (
+          <>
+            <span>•</span>
+            <span>
+              {effectiveStatus === "declared"
+                ? `Declared by INEC: ${leader.name}`
+                : effectiveStatus === "called"
+                  ? `Winner projected: ${leader.name}`
+                  : effectiveStatus === "too_early_to_call"
+                    ? "Too early to call"
+                    : `Leading: ${leader.name}`}
+            </span>
+          </>
+        )}
+        {reportingPct !== undefined && unitsReported !== undefined && unitsExpected !== undefined && (
+          <>
+            <span>•</span>
+            <span className="tabular-nums">
+              {formatPct(reportingPct)} reporting ({formatNumber(unitsReported)}/
+              {formatNumber(unitsExpected)} PUs)
+            </span>
+          </>
+        )}
+        {turnoutPct !== undefined && (
+          <>
+            <span>•</span>
+            <span className="tabular-nums">
+              {formatNumber(validVotes)} valid / {formatNumber(rejectedVotes)} rejected ·{" "}
+              {formatPct(turnoutPct)} turnout
+            </span>
+          </>
+        )}
+        {status && (
+          <>
+            <span>•</span>
+            <DataStatusText status={status} sourceName={sourceName} />
+          </>
+        )}
       </div>
     </section>
   );

@@ -3,30 +3,30 @@
 import { useEffect, useMemo, useState } from "react";
 import { geoMercator, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
-import { ArrowUpDown, Map as MapIcon, Table as TableIcon, ChevronRight } from "lucide-react";
 import {
-  MARGIN_LEGEND_STOPS,
   NO_RESULTS_FILL,
   getUnitFillColor,
-  tintHexColor,
+  resolvePartyColors,
 } from "@/lib/colors";
 import { callStatusLabel, formatNumber, formatPct } from "@/lib/format";
 import { rewindGeoJsonForD3 } from "@/lib/geo";
 import type {
   GeoFeatureProperties,
+  PartyMeta,
   PresidentialRuleCandidate,
   UnitResult,
 } from "@/lib/types";
-import { CallStatusBadge, PartyChip } from "./StatusBadges";
+import { CallStatusText } from "./StatusBadges";
 
 interface ChoroplethMapProps {
   title: string;
-  eyebrow: string;
   geojsonUrl: string;
   units: UnitResult[];
   onSelectUnit: (slug: string) => void;
   unitKindLabel?: "State" | "LGA";
   highlight25Candidate?: PresidentialRuleCandidate | null;
+  onClearHighlight25?: () => void;
+  partiesMap?: Record<string, PartyMeta>;
   width?: number;
   height?: number;
 }
@@ -37,14 +37,15 @@ type TableSortField = "name" | "leader_pct" | "margin_pct" | "reporting_pct" | "
 
 export function ChoroplethMap({
   title,
-  eyebrow,
   geojsonUrl,
   units,
   onSelectUnit,
   unitKindLabel = "State",
   highlight25Candidate = null,
-  width = 780,
-  height = 560,
+  onClearHighlight25,
+  partiesMap,
+  width = 820,
+  height = 580,
 }: ChoroplethMapProps) {
   const [geoData, setGeoData] = useState<FeatureCollection<Geometry, GeoFeatureProperties> | null>(
     () => geoCache.get(geojsonUrl) ?? null
@@ -104,8 +105,8 @@ export function ChoroplethMap({
     if (!geoData) return [];
     const projection = geoMercator().fitExtent(
       [
-        [18, 18],
-        [width - 18, height - 18],
+        [14, 14],
+        [width - 14, height - 14],
       ],
       geoData
     );
@@ -128,20 +129,64 @@ export function ChoroplethMap({
   }, [geoData, unitBySlug, width, height]);
 
   const activeParties = useMemo(() => {
-    const seen = new Map<string, { party: string; color: string }>();
+    const seen = new Map<string, { party: string; color: string; tint: string }>();
     for (const u of units) {
       if (u.leader_party && u.call_status !== "no_results") {
         if (!seen.has(u.leader_party)) {
-          seen.set(u.leader_party, { party: u.leader_party, color: u.leader_color });
+          const resolved = resolvePartyColors(
+            u.leader_party,
+            partiesMap,
+            u.leader_color,
+            u.leader_tint
+          );
+          seen.set(u.leader_party, {
+            party: u.leader_party,
+            color: resolved.color,
+            tint: resolved.tint,
+          });
         }
       }
     }
     return Array.from(seen.values());
-  }, [units]);
+  }, [units, partiesMap]);
 
   const hoveredPath = hoveredSlug ? paths.find((p) => p.slug === hoveredSlug) ?? null : null;
   const hoveredUnit = hoveredSlug ? unitBySlug.get(hoveredSlug) ?? null : null;
   const hoveredFeatureName = hoveredPath?.name ?? hoveredUnit?.name ?? "";
+
+  const hoveredPartyRows = useMemo(() => {
+    if (!hoveredUnit || hoveredUnit.call_status === "no_results" || hoveredUnit.valid_votes <= 0) {
+      return [];
+    }
+    const entries = Object.entries(hoveredUnit.votes_by_party ?? {})
+      .filter(([, votes]) => votes > 0)
+      .sort((a, b) => b[1] - a[1]);
+
+    if (entries.length === 0 && hoveredUnit.leader_party) {
+      const resolved = resolvePartyColors(
+        hoveredUnit.leader_party,
+        partiesMap,
+        hoveredUnit.leader_color,
+        hoveredUnit.leader_tint
+      );
+      return [
+        {
+          party: hoveredUnit.leader_party,
+          pct: hoveredUnit.leader_pct,
+          color: resolved.color,
+        },
+      ];
+    }
+
+    return entries.slice(0, 3).map(([party, votes]) => {
+      const resolved = resolvePartyColors(party, partiesMap);
+      return {
+        party,
+        pct: (votes / hoveredUnit.valid_votes) * 100,
+        color: resolved.color,
+      };
+    });
+  }, [hoveredUnit, partiesMap]);
 
   const sortedUnits = useMemo(() => {
     const copy = [...units];
@@ -167,79 +212,85 @@ export function ChoroplethMap({
   }
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+    <section aria-label={title}>
+      <div className="dotted-line pb-1 mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="eyebrow text-[#E0221E]">{eyebrow}</p>
-          <h2 className="text-lg sm:text-xl font-bold text-[#0E1F35] mt-0.5">{title}</h2>
+          <h3 className="text-[19.6px] font-bold text-[#333333]">{title}</h3>
           {highlight25Candidate && (
-            <p className="text-xs text-slate-600 mt-0.5">
-              Highlighting units where{" "}
-              <span className="font-bold text-[#0E1F35]">
+            <p className="text-[12px] text-[#666666] mt-0.5">
+              Showing ≥25% threshold for{" "}
+              <strong className="text-[#333333]">
                 {highlight25Candidate.name} ({highlight25Candidate.party})
-              </span>{" "}
-              has ≥25% of valid votes ({highlight25Candidate.states_25pct_count} of 37).
+              </strong>{" "}
+              ({highlight25Candidate.states_25pct_count} of 37 units).{" "}
+              {onClearHighlight25 && (
+                <button
+                  type="button"
+                  onClick={onClearHighlight25}
+                  className="text-[#4774CC] hover:underline cursor-pointer ml-1"
+                >
+                  Clear highlight
+                </button>
+              )}
             </p>
           )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Results display mode"
-          className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200"
-        >
+        <div role="tablist" aria-label="Results display mode" className="flex items-center gap-3 text-[13px]">
           <button
             type="button"
             role="tab"
             aria-selected={viewMode === "map"}
             onClick={() => setViewMode("map")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            className={`cursor-pointer ${
               viewMode === "map"
-                ? "bg-[#0E1F35] text-white shadow-xs"
-                : "text-slate-600 hover:text-[#0E1F35]"
+                ? "font-bold text-[#333333] underline underline-offset-4"
+                : "text-[#4774CC] hover:underline"
             }`}
           >
-            <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
             Map
           </button>
+          <span className="text-[#CCCCCC]" aria-hidden="true">|</span>
           <button
             type="button"
             role="tab"
             aria-selected={viewMode === "table"}
             onClick={() => setViewMode("table")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            className={`cursor-pointer ${
               viewMode === "table"
-                ? "bg-[#0E1F35] text-white shadow-xs"
-                : "text-slate-600 hover:text-[#0E1F35]"
+                ? "font-bold text-[#333333] underline underline-offset-4"
+                : "text-[#4774CC] hover:underline"
             }`}
           >
-            <TableIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            Accessible Table ({units.length})
+            Accessible table ({units.length})
           </button>
         </div>
       </div>
 
       {viewMode === "map" ? (
-        <div className="p-4 sm:p-5">
-          <div className="relative bg-[#F9F8FA] rounded-2xl border border-slate-200/80 overflow-hidden">
+        <div className="flex flex-col md:flex-row md:items-center gap-5">
+          {/* Map SVG container */}
+          <div className="relative flex-1 min-w-0 bg-white">
             {geoError ? (
-              <div className="p-8 text-center text-sm text-red-700">{geoError}</div>
+              <div className="p-6 text-center text-[13px] text-[#B5443B] border border-[#EEEEEE]">
+                {geoError}
+              </div>
             ) : !geoData ? (
-              <div className="h-[380px] sm:h-[460px] flex items-center justify-center text-sm text-slate-500">
+              <div className="h-[340px] sm:h-[460px] flex items-center justify-center text-[13px] text-[#787878]">
                 Loading boundary geometry…
               </div>
             ) : (
               <svg
                 viewBox={`0 0 ${width} ${height}`}
-                className="w-full h-auto max-h-[540px] block select-none"
+                className="w-full h-auto block select-none"
                 role="img"
                 aria-label={`${title}. Interactive choropleth map. Use Tab and Enter to open a ${unitKindLabel}.`}
               >
                 <defs>
                   <pattern
                     id="hatch-too-early"
-                    width="8"
-                    height="8"
+                    width="6"
+                    height="6"
                     patternTransform="rotate(45 0 0)"
                     patternUnits="userSpaceOnUse"
                   >
@@ -247,10 +298,10 @@ export function ChoroplethMap({
                       x1="0"
                       y1="0"
                       x2="0"
-                      y2="8"
-                      stroke="#0E1F35"
-                      strokeWidth="2"
-                      strokeOpacity="0.32"
+                      y2="6"
+                      stroke="#999999"
+                      strokeWidth="1.2"
+                      strokeOpacity="0.65"
                     />
                   </pattern>
                 </defs>
@@ -258,43 +309,44 @@ export function ChoroplethMap({
                 <g>
                   {paths.map((item) => {
                     const u = item.unit;
-                    const isHovered = hoveredSlug === item.slug;
 
                     let fill = NO_RESULTS_FILL;
                     let showHatch = false;
-                    let strokeColor = "#FFFFFF";
-                    let strokeWidth = 1.1;
 
                     if (qualifying25Set && highlight25Candidate) {
                       const has25 = qualifying25Set.has(item.slug);
                       if (!u || u.call_status === "no_results") {
                         fill = NO_RESULTS_FILL;
                       } else if (has25) {
-                        fill = highlight25Candidate.party_color;
-                        strokeColor = "#0E1F35";
-                        strokeWidth = 1.5;
+                        fill = resolvePartyColors(
+                          highlight25Candidate.party,
+                          partiesMap,
+                          highlight25Candidate.party_color,
+                          highlight25Candidate.party_tint
+                        ).color;
                       } else {
-                        fill = "#E2E8F0";
+                        fill = "#EFEFEF";
                       }
                     } else if (u) {
+                      const resolved = resolvePartyColors(
+                        u.leader_party,
+                        partiesMap,
+                        u.leader_color,
+                        u.leader_tint
+                      );
                       fill = getUnitFillColor({
-                        leaderColor: u.leader_color,
-                        marginPct: u.margin_pct,
+                        leaderColor: u.leader_party ? resolved.color : null,
+                        leaderTint: u.leader_party ? resolved.tint : null,
                         callStatus: u.call_status,
                       });
                       showHatch = u.call_status === "too_early_to_call";
-                    }
-
-                    if (isHovered) {
-                      strokeColor = "#0E1F35";
-                      strokeWidth = 2.4;
                     }
 
                     const ariaDesc = u
                       ? `${item.name}: ${
                           u.call_status === "no_results"
                             ? "No results yet"
-                            : `${u.leader_party ?? "Leader"} ${formatPct(u.leader_pct)}, margin ${formatPct(u.margin_pct)}, ${formatPct(u.reporting_pct, 0)} reporting, ${callStatusLabel(u.call_status)}`
+                            : `${u.leader_party ?? "Leader"} ${formatPct(u.leader_pct)}, margin ${formatPct(u.margin_pct)}, ${formatPct(u.reporting_pct, 0)} in, ${callStatusLabel(u.call_status)}`
                         }. Press Enter to inspect.`
                       : `${item.name}. Press Enter to inspect.`;
 
@@ -304,12 +356,12 @@ export function ChoroplethMap({
                           d={item.d}
                           data-unit-slug={item.slug}
                           fill={fill}
-                          stroke={strokeColor}
-                          strokeWidth={strokeWidth}
+                          stroke="#FFFFFF"
+                          strokeWidth={1}
                           tabIndex={0}
                           role="button"
                           aria-label={ariaDesc}
-                          className="cursor-pointer transition-opacity focus:outline-none focus-visible:stroke-[#E0221E] focus-visible:stroke-[3px]"
+                          className="cursor-pointer focus:outline-none"
                           onMouseEnter={() => setHoveredSlug(item.slug)}
                           onMouseLeave={() => setHoveredSlug((cur) => (cur === item.slug ? null : cur))}
                           onFocus={() => setHoveredSlug(item.slug)}
@@ -327,7 +379,8 @@ export function ChoroplethMap({
                             d={item.d}
                             fill="url(#hatch-too-early)"
                             pointerEvents="none"
-                            stroke="none"
+                            stroke="#FFFFFF"
+                            strokeWidth={1}
                           />
                         )}
                       </g>
@@ -335,17 +388,18 @@ export function ChoroplethMap({
                   })}
                 </g>
 
+                {/* Crisp 1.5px #333333 outline on hovered/focused unit */}
                 {hoveredPath && (
                   <path
                     d={hoveredPath.d}
                     fill="none"
-                    stroke="#0E1F35"
-                    strokeWidth={2.5}
+                    stroke="#333333"
+                    strokeWidth={1.5}
                     pointerEvents="none"
                   />
                 )}
 
-                {/* Highlight selected/hovered FCT or unit marker for small regions */}
+                {/* Subtle FCT / small-state labels */}
                 {unitKindLabel === "State" &&
                   paths.map((item) => {
                     if (
@@ -366,7 +420,7 @@ export function ChoroplethMap({
                         textAnchor="middle"
                         dominantBaseline="central"
                         pointerEvents="none"
-                        className="text-[9px] font-bold fill-[#0E1F35]"
+                        className="text-[9px] font-bold fill-[#333333]"
                         style={{
                           paintOrder: "stroke",
                           stroke: "#FFFFFF",
@@ -381,261 +435,237 @@ export function ChoroplethMap({
               </svg>
             )}
 
-            {/* Hover / Focus Tooltip Card */}
+            {/* Newsroom white tooltip with 1px #CCCCCC border */}
             {hoveredSlug && (
               <div
                 role="status"
                 aria-live="polite"
-                className="sm:absolute sm:top-3 sm:right-3 m-3 sm:m-0 sm:w-72 bg-[#0E1F35]/95 backdrop-blur-sm text-white rounded-2xl p-3.5 shadow-xl border border-white/15 pointer-events-none"
+                className="sm:absolute sm:top-2 sm:right-2 mt-2 sm:mt-0 w-full sm:w-56 bg-white border border-[#CCCCCC] p-3 text-[#333333] pointer-events-none z-10"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                      {unitKindLabel}
-                    </p>
-                    <p className="text-sm font-bold text-white">{hoveredFeatureName}</p>
-                  </div>
-                  {hoveredUnit && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-slate-100">
-                      {formatPct(hoveredUnit.reporting_pct, 0)} in
-                    </span>
-                  )}
-                </div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333] border-b border-[#EEEEEE] pb-1 mb-1.5">
+                  {hoveredFeatureName}
+                </p>
 
                 {hoveredUnit && hoveredUnit.call_status !== "no_results" ? (
-                  <div className="mt-2.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: hoveredUnit.leader_color }}
-                        />
-                        <span className="font-semibold">
-                          {hoveredUnit.leader_party ?? "Leader"}
+                  <div className="space-y-1 text-[12px]">
+                    {hoveredPartyRows.map((row) => (
+                      <div key={row.party} className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 shrink-0"
+                            style={{ backgroundColor: row.color }}
+                          />
+                          <span className="text-[#333333] truncate">{row.party}</span>
                         </span>
-                        <span className="text-slate-300 truncate max-w-[120px]">
-                          {hoveredUnit.leader_name}
+                        <span className="tabular-nums font-semibold text-[#333333]">
+                          {formatPct(row.pct)}
                         </span>
+                      </div>
+                    ))}
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-[#EEEEEE] text-[11px] text-[#666666]">
+                      <span>Registered voters</span>
+                      <span className="tabular-nums">
+                        {formatNumber(hoveredUnit.registered_voters)}
                       </span>
-                      <span className="font-bold">{formatPct(hoveredUnit.leader_pct)}</span>
                     </div>
-                    <div className="flex items-center justify-between text-slate-300">
-                      <span>Votes / Margin</span>
-                      <span>
-                        {formatNumber(hoveredUnit.leader_votes)} (+
-                        {formatPct(hoveredUnit.margin_pct)})
+
+                    <div className="flex items-center justify-between gap-2 text-[11px] italic text-[#999999]">
+                      <span>{formatPct(hoveredUnit.reporting_pct, 0)} in</span>
+                      <span className="not-italic text-[#666666]">
+                        {callStatusLabel(hoveredUnit.call_status)}
                       </span>
                     </div>
+
                     {highlight25Candidate && (
-                      <div className="pt-1 border-t border-white/10 text-[11px]">
-                        {qualifying25Set?.has(hoveredSlug) ? (
-                          <span className="text-emerald-300 font-semibold">
-                            ✓ {highlight25Candidate.party} ≥25% achieved
-                          </span>
-                        ) : (
-                          <span className="text-amber-300 font-semibold">
-                            Below 25% threshold for {highlight25Candidate.party}
-                          </span>
-                        )}
+                      <div className="pt-1 border-t border-[#EEEEEE] text-[11px] text-[#333333]">
+                        {qualifying25Set?.has(hoveredSlug)
+                          ? `✓ ${highlight25Candidate.party} ≥25%`
+                          : `${highlight25Candidate.party} <25%`}
                       </div>
                     )}
-                    <div className="pt-1 text-[11px] text-slate-300 flex items-center justify-between">
-                      <span>{callStatusLabel(hoveredUnit.call_status)}</span>
-                      <span className="text-white font-semibold">Click or Enter →</span>
-                    </div>
                   </div>
                 ) : (
-                  <p className="mt-2 text-xs text-slate-300">
-                    No polling unit results collated yet. Press Enter to inspect details.
-                  </p>
+                  <p className="text-[11px] text-[#787878]">No results collated yet</p>
                 )}
               </div>
             )}
           </div>
 
-          {/* Always-visible Legend */}
-          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs">
+          {/* Vertical square-swatch legend to the right on desktop, under on mobile */}
+          <aside
+            aria-label="Map legend"
+            className="md:w-44 shrink-0 text-[12px] text-[#666666] space-y-2.5"
+          >
             {highlight25Candidate ? (
-              <div className="flex flex-wrap items-center gap-4">
-                <span className="font-semibold text-[#0E1F35]">
-                  25% Threshold Layer ({highlight25Candidate.party}):
-                </span>
-                <span className="inline-flex items-center gap-1.5">
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
+                  25% Rule ({highlight25Candidate.party})
+                </p>
+                <div className="flex items-center gap-2">
                   <span
-                    className="w-4 h-4 rounded border border-[#0E1F35]"
-                    style={{ backgroundColor: highlight25Candidate.party_color }}
+                    className="w-3 h-3 shrink-0"
+                    style={{
+                      backgroundColor: resolvePartyColors(
+                        highlight25Candidate.party,
+                        partiesMap,
+                        highlight25Candidate.party_color,
+                        highlight25Candidate.party_tint
+                      ).color,
+                    }}
                   />
                   <span>≥25% valid votes</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded bg-[#E2E8F0] border border-slate-300" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 shrink-0 bg-[#EFEFEF] border border-[#DDDDDD]" />
                   <span>&lt;25% valid votes</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded bg-[#CBD5E1] border border-slate-300" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
                   <span>No results</span>
-                </span>
+                </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                {/* Party colours */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-semibold text-slate-600">Leader:</span>
+              <div className="space-y-2">
+                <div className="flex flex-wrap md:flex-col gap-x-5 gap-y-2">
                   {activeParties.map((p) => (
-                    <span key={p.party} className="inline-flex items-center gap-1.5">
+                    <div key={p.party} className="flex items-center gap-2">
                       <span
-                        className="w-3.5 h-3.5 rounded-sm border border-black/10"
+                        className="w-3 h-3 shrink-0"
+                        style={{ backgroundColor: p.tint }}
+                        title={`${p.party} leading`}
+                      />
+                      <span
+                        className="w-3 h-3 shrink-0"
                         style={{ backgroundColor: p.color }}
+                        title={`${p.party} winner`}
                       />
-                      <span className="font-semibold text-[#0E1F35]">{p.party}</span>
-                    </span>
+                      <span className="text-[#333333] font-semibold">{p.party}</span>
+                    </div>
                   ))}
                 </div>
 
-                {/* Margin shading intensity */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-slate-600 mr-1">Margin shade:</span>
-                  {MARGIN_LEGEND_STOPS.map((stop) => (
-                    <span key={stop.label} className="inline-flex items-center gap-1 text-[11px] text-slate-600">
-                      <span
-                        className="w-3.5 h-3.5 rounded-sm border border-slate-300"
-                        style={{
-                          backgroundColor: tintHexColor(
-                            activeParties[0]?.color ?? "#1F6FB2",
-                            stop.intensity
-                          ),
-                        }}
-                      />
-                      <span>{stop.label}</span>
-                    </span>
-                  ))}
-                </div>
-
-                {/* Pattern + Grey */}
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-700">
+                <div className="pt-2 border-t border-[#EEEEEE] space-y-1.5 text-[11px] text-[#787878]">
+                  <p>Light square = Leading · Solid = Winner</p>
+                  <div className="flex items-center gap-2">
                     <span
-                      className="w-4 h-4 rounded-sm border border-slate-400"
+                      className="w-3 h-3 shrink-0 border border-[#CCCCCC]"
                       style={{
+                        backgroundColor: "#E5E5E5",
                         backgroundImage:
-                          "repeating-linear-gradient(45deg, rgba(14,31,53,0.35) 0 2px, #E2E8F0 2px 6px)",
+                          "repeating-linear-gradient(45deg, rgba(153,153,153,0.65) 0 1.5px, transparent 1.5px 4.5px)",
                       }}
                     />
-                    Too early (&lt;15% in)
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-700">
-                    <span className="w-4 h-4 rounded-sm bg-[#CBD5E1] border border-slate-300" />
-                    No results
-                  </span>
+                    <span>Too early (&lt;15% in)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 shrink-0 bg-[#E5E5E5]" />
+                    <span>No results</span>
+                  </div>
                 </div>
               </div>
             )}
-          </div>
+          </aside>
         </div>
       ) : (
         /* Accessible Table Alternative */
-        <div className="p-4 sm:p-5">
-          <div className="table-scroll overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                  <th className="py-2.5 pr-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("name")}
-                      className="inline-flex items-center gap-1 font-bold hover:text-[#0E1F35]"
-                    >
-                      {unitKindLabel}
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3">Leader</th>
-                  <th className="py-2.5 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("leader_pct")}
-                      className="inline-flex items-center gap-1 font-bold hover:text-[#0E1F35]"
-                    >
-                      Lead %
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("margin_pct")}
-                      className="inline-flex items-center gap-1 font-bold hover:text-[#0E1F35]"
-                    >
-                      Margin
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("valid_votes")}
-                      className="inline-flex items-center gap-1 font-bold hover:text-[#0E1F35]"
-                    >
-                      Valid Votes
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("reporting_pct")}
-                      className="inline-flex items-center gap-1 font-bold hover:text-[#0E1F35]"
-                    >
-                      Reporting
-                      <ArrowUpDown className="w-3 h-3" />
-                    </button>
-                  </th>
-                  <th className="py-2.5 pl-3">Call Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sortedUnits.map((u) => (
-                  <tr key={u.slug} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-2.5 pr-3 font-semibold text-[#0E1F35]">
+        <div className="table-scroll overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[12.6px]">
+            <thead>
+              <tr className="border-b-2 border-[#EEEEEE] text-[11px] uppercase tracking-[0.05em] text-[#666666]">
+                <th className="py-2 pr-3 font-normal">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("name")}
+                    className="hover:text-[#000000] cursor-pointer uppercase"
+                  >
+                    {unitKindLabel} {sortField === "name" ? (sortAsc ? "▲" : "▼") : ""}
+                  </button>
+                </th>
+                <th className="py-2 px-2 font-normal text-right">% in</th>
+                <th className="py-2 px-3 font-normal">Leader</th>
+                <th className="py-2 px-3 text-right font-normal">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("leader_pct")}
+                    className="hover:text-[#000000] cursor-pointer uppercase"
+                  >
+                    Lead % {sortField === "leader_pct" ? (sortAsc ? "▲" : "▼") : ""}
+                  </button>
+                </th>
+                <th className="py-2 px-3 text-right font-normal">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("margin_pct")}
+                    className="hover:text-[#000000] cursor-pointer uppercase"
+                  >
+                    Margin {sortField === "margin_pct" ? (sortAsc ? "▲" : "▼") : ""}
+                  </button>
+                </th>
+                <th className="py-2 px-3 text-right font-normal">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("valid_votes")}
+                    className="hover:text-[#000000] cursor-pointer uppercase"
+                  >
+                    Votes {sortField === "valid_votes" ? (sortAsc ? "▲" : "▼") : ""}
+                  </button>
+                </th>
+                <th className="py-2 pl-3 font-normal">Call</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEEEEE]">
+              {sortedUnits.map((u) => {
+                const resolved = resolvePartyColors(
+                  u.leader_party,
+                  partiesMap,
+                  u.leader_color,
+                  u.leader_tint
+                );
+                return (
+                  <tr key={u.slug} className="hover:bg-[#F4F4F4]">
+                    <td className="py-2 pr-3 font-semibold text-[#333333]">
                       <button
                         type="button"
                         onClick={() => onSelectUnit(u.slug)}
-                        className="inline-flex items-center gap-1 text-left hover:text-[#E0221E] underline-offset-2 hover:underline"
+                        className="text-left text-[#4774CC] hover:underline cursor-pointer"
                       >
                         {u.name}
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                       </button>
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2 px-2 text-right text-[10px] text-[#999999] tabular-nums">
+                      {formatPct(u.reporting_pct, 0)} in
+                    </td>
+                    <td className="py-2 px-3">
                       {u.leader_party ? (
-                        <span className="inline-flex items-center gap-2">
-                          <PartyChip party={u.leader_party} color={u.leader_color} size="xs" />
-                          <span className="text-slate-600 hidden md:inline">{u.leader_name}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className="w-2.5 h-2.5 shrink-0"
+                            style={{ backgroundColor: resolved.color }}
+                          />
+                          <span className="font-semibold text-[#333333]">{u.leader_party}</span>
                         </span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-[#999999]">—</span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
+                    <td className="py-2 px-3 text-right tabular-nums text-[#333333]">
                       {u.call_status === "no_results" ? "—" : formatPct(u.leader_pct)}
                     </td>
-                    <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">
+                    <td className="py-2 px-3 text-right tabular-nums text-[#666666]">
                       {u.call_status === "no_results" ? "—" : `+${formatPct(u.margin_pct)}`}
                     </td>
-                    <td className="py-2.5 px-3 text-right tabular-nums">
+                    <td className="py-2 px-3 text-right tabular-nums text-[#333333]">
                       {formatNumber(u.valid_votes)}
                     </td>
-                    <td className="py-2.5 px-3 text-right tabular-nums">
-                      {formatPct(u.reporting_pct, 0)}
-                    </td>
-                    <td className="py-2.5 pl-3">
-                      <CallStatusBadge status={u.call_status} />
+                    <td className="py-2 pl-3">
+                      <CallStatusText status={u.call_status} />
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

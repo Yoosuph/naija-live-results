@@ -1,112 +1,48 @@
-import { CheckCircle2, AlertCircle, ShieldAlert, Clock, HelpCircle } from "lucide-react";
-import { getContrastTextColor } from "@/lib/colors";
-import { callStatusLabel, getInitials } from "@/lib/format";
+import { callStatusLabel } from "@/lib/format";
 import type { CallStatus, DataStatus } from "@/lib/types";
 
-export function EyebrowLabel({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <p className={`eyebrow text-[#E0221E] ${className}`}>{children}</p>;
-}
-
-export function PartyChip({
-  party,
+export function PartySwatch({
   color,
   size = "sm",
 }: {
-  party: string;
   color: string;
   size?: "xs" | "sm";
 }) {
-  const textColor = getContrastTextColor(color);
+  const dim = size === "xs" ? "w-2.5 h-2.5" : "w-3 h-3";
   return (
     <span
-      className={`inline-flex items-center font-bold uppercase tracking-wider rounded-md shrink-0 ${
-        size === "xs" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]"
-      }`}
-      style={{ backgroundColor: color, color: textColor }}
-    >
-      {party}
-    </span>
-  );
-}
-
-export function CandidateAvatar({
-  initials,
-  name,
-  color,
-  size = "md",
-}: {
-  initials?: string;
-  name: string;
-  color: string;
-  size?: "sm" | "md" | "lg";
-}) {
-  const display = initials && initials.trim() ? initials : getInitials(name);
-  const textColor = getContrastTextColor(color);
-  const sizeClass =
-    size === "sm"
-      ? "w-8 h-8 text-xs"
-      : size === "lg"
-        ? "w-12 h-12 text-base"
-        : "w-10 h-10 text-sm";
-
-  return (
-    <div
       aria-hidden="true"
-      className={`${sizeClass} rounded-full flex items-center justify-center font-bold tracking-tight shrink-0 shadow-xs border-2 border-white`}
-      style={{ backgroundColor: color, color: textColor }}
-    >
-      {display}
-    </div>
+      className={`inline-block shrink-0 ${dim}`}
+      style={{ backgroundColor: color }}
+    />
   );
 }
 
-export function CallStatusBadge({ status }: { status: CallStatus | string }) {
+export function CallStatusText({ status }: { status: CallStatus | string }) {
   if (status === "declared") {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
-        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-        Declared by INEC
+      <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#333333]">
+        ✓ Declared by INEC
       </span>
     );
   }
   if (status === "called") {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0E1F35] text-white">
-        <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
-        Projected winner
+      <span className="text-[12px] font-bold text-[#333333]">
+        ✓ Projected winner
       </span>
     );
   }
   if (status === "leading") {
-    return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-900 border border-sky-200">
-        Leading
-      </span>
-    );
+    return <span className="text-[12px] text-[#666666]">Leading</span>;
   }
   if (status === "too_early_to_call") {
-    return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-        <Clock className="w-3 h-3" aria-hidden="true" />
-        Too early to call
-      </span>
-    );
+    return <span className="text-[12px] italic text-[#787878]">Too early to call</span>;
   }
-  return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-      <HelpCircle className="w-3 h-3" aria-hidden="true" />
-      {callStatusLabel(status)}
-    </span>
-  );
+  return <span className="text-[12px] text-[#999999]">{callStatusLabel(status)}</span>;
 }
 
-export function DataStatusBadge({
+export function DataStatusText({
   status,
   sourceName,
 }: {
@@ -115,38 +51,31 @@ export function DataStatusBadge({
 }) {
   if (status === "verified") {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-        <CheckCircle2 className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-        Verified{sourceName ? ` · ${sourceName}` : ""}
+      <span className="text-[12px] text-[#333333]">
+        <span className="font-bold">✓</span> Verified{sourceName ? ` · ${sourceName}` : ""}
       </span>
     );
   }
   if (status === "conflict") {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-800 border border-red-200">
-        <ShieldAlert className="w-3 h-3 text-[#E0221E]" aria-hidden="true" />
+      <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#B5443B]">
         Conflict
       </span>
     );
   }
   if (status === "unofficial") {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200">
-        <AlertCircle className="w-3 h-3 text-amber-600" aria-hidden="true" />
+      <span className="text-[11px] uppercase tracking-[0.04em] text-[#8A5A00] border-b border-dotted border-[#D9C08A]">
         Unofficial{sourceName ? ` · ${sourceName}` : ""}
       </span>
     );
   }
   if (status === "rejected") {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">
+      <span className="text-[11px] uppercase tracking-[0.04em] text-[#787878]">
         Rejected
       </span>
     );
   }
-  return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500">
-      No results
-    </span>
-  );
+  return <span className="text-[12px] text-[#999999]">No results</span>;
 }

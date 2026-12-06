@@ -11,6 +11,7 @@ export interface PartyMeta {
   code: string;
   name: string;
   color: string;
+  tint: string;
   text_color: string;
 }
 
@@ -60,6 +61,7 @@ export interface CandidateResult {
   party: string;
   party_name: string;
   party_color: string;
+  party_tint?: string;
   initials: string;
   votes: number;
   pct: number;
@@ -95,6 +97,7 @@ export interface UnitResult {
   leader_name: string | null;
   leader_party: string | null;
   leader_color: string;
+  leader_tint?: string;
   leader_votes: number;
   leader_pct: number;
   runner_up_party: string | null;
@@ -114,6 +117,7 @@ export interface PresidentialRuleCandidate {
   name: string;
   party: string;
   party_color: string;
+  party_tint?: string;
   total_votes: number;
   national_pct: number;
   states_25pct_count: number;

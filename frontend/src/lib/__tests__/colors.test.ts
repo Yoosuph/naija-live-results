@@ -2,65 +2,87 @@ import { describe, expect, it } from "vitest";
 import {
   NO_RESULTS_FILL,
   getContrastTextColor,
-  getMarginTier,
   getUnitFillColor,
-  marginToIntensity,
   parseHexColor,
+  resolvePartyColors,
   tintHexColor,
 } from "../colors";
 
-describe("colors & margin scale utilities", () => {
+describe("colors & newsroom choropleth fill utilities", () => {
   it("parses 6-digit and 3-digit hex colours with fallback", () => {
-    expect(parseHexColor("#1F6FB2")).toEqual({ r: 31, g: 111, b: 178 });
+    expect(parseHexColor("#2F6EA6")).toEqual({ r: 47, g: 110, b: 166 });
     expect(parseHexColor("#fff")).toEqual({ r: 255, g: 255, b: 255 });
-    expect(parseHexColor("invalid")).toEqual({ r: 149, g: 165, b: 166 });
+    expect(parseHexColor("invalid")).toEqual({ r: 140, g: 140, b: 140 });
   });
 
   it("tints colours monotonically from white toward full base colour", () => {
     expect(tintHexColor("#000000", 0)).toBe("#FFFFFF");
     expect(tintHexColor("#000000", 1)).toBe("#000000");
-    const light = parseHexColor(tintHexColor("#1F6FB2", 0.48));
-    const dark = parseHexColor(tintHexColor("#1F6FB2", 1.0));
+    const light = parseHexColor(tintHexColor("#2F6EA6", 0.3));
+    const dark = parseHexColor(tintHexColor("#2F6EA6", 1.0));
     expect(light.r).toBeGreaterThan(dark.r);
     expect(light.g).toBeGreaterThan(dark.g);
   });
 
-  it("maps call status and margin percentage to colour-blind friendly tiers", () => {
-    expect(getMarginTier(2.1, "leading")).toBe("narrow");
-    expect(getMarginTier(9.5, "leading")).toBe("moderate");
-    expect(getMarginTier(22.0, "called")).toBe("strong");
-    expect(getMarginTier(35.0, "declared")).toBe("landslide");
-    expect(getMarginTier(10.0, "no_results")).toBe("none");
-
-    expect(marginToIntensity(2.0, "too_early_to_call")).toBeCloseTo(0.42);
-    expect(marginToIntensity(3.0, "leading")).toBeLessThan(marginToIntensity(20.0, "called"));
-  });
-
-  it("returns grey for no_results and tinted leader colour otherwise", () => {
+  it("maps callStatus to flat newsroom fills (#E5E5E5, tint for leading, full for called/declared)", () => {
     expect(
       getUnitFillColor({
-        leaderColor: "#1F6FB2",
-        marginPct: 20,
+        leaderColor: "#2F6EA6",
+        leaderTint: "#D6E3F0",
         callStatus: "no_results",
       })
     ).toBe(NO_RESULTS_FILL);
 
-    const narrowFill = getUnitFillColor({
-      leaderColor: "#1F6FB2",
-      marginPct: 2.5,
-      callStatus: "leading",
-    });
-    const wideFill = getUnitFillColor({
-      leaderColor: "#1F6FB2",
-      marginPct: 35,
-      callStatus: "called",
-    });
-    expect(narrowFill).not.toBe(wideFill);
-    expect(wideFill).toBe("#1F6FB2");
+    expect(
+      getUnitFillColor({
+        leaderColor: "#2F6EA6",
+        leaderTint: "#D6E3F0",
+        callStatus: "too_early_to_call",
+      })
+    ).toBe(NO_RESULTS_FILL);
+
+    expect(
+      getUnitFillColor({
+        leaderColor: "#2F6EA6",
+        leaderTint: "#D6E3F0",
+        callStatus: "leading",
+      })
+    ).toBe("#D6E3F0");
+
+    expect(
+      getUnitFillColor({
+        leaderColor: "#2F6EA6",
+        leaderTint: "#D6E3F0",
+        callStatus: "called",
+      })
+    ).toBe("#2F6EA6");
+
+    expect(
+      getUnitFillColor({
+        leaderColor: "#3E8A55",
+        leaderTint: "#D9EBDD",
+        callStatus: "declared",
+      })
+    ).toBe("#3E8A55");
+  });
+
+  it("resolves party colours and tints from API map or fallback palette", () => {
+    expect(resolvePartyColors("APC")).toEqual({ color: "#2F6EA6", tint: "#D6E3F0" });
+    expect(
+      resolvePartyColors("APC", {
+        APC: {
+          code: "APC",
+          name: "All Progressives Congress",
+          color: "#112233",
+          tint: "#CCDDEE",
+          text_color: "#FFFFFF",
+        },
+      })
+    ).toEqual({ color: "#112233", tint: "#CCDDEE" });
   });
 
   it("chooses accessible foreground text colour based on luminance", () => {
-    expect(getContrastTextColor("#0E1F35")).toBe("#FFFFFF");
-    expect(getContrastTextColor("#F1C40F")).toBe("#0E1F35");
+    expect(getContrastTextColor("#2F6EA6")).toBe("#FFFFFF");
+    expect(getContrastTextColor("#D6E3F0")).toBe("#333333");
   });
 });

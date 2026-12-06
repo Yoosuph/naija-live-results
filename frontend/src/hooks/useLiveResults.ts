@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchElections, fetchParties, fetchResults, getApiBaseUrl } from "@/lib/api";
 import { formatWatTime } from "@/lib/format";
-import type { ElectionItem, PartiesPayload, ResultsPayload } from "@/lib/types";
+import type { ElectionItem, PartiesPayload, PartyMeta, ResultsPayload } from "@/lib/types";
 
 export type LiveConnectionMode = "sse" | "polling" | "paused";
 
@@ -74,13 +74,11 @@ export function useLiveResults({
     [raceParam, level, stateSlug, lgaSlug, parties]
   );
 
-  // Initial fetch when parameters change
   useEffect(() => {
     void loadData(Boolean(initialResults));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raceParam, level, stateSlug, lgaSlug]);
 
-  // Live SSE with automatic fallback to 30 s polling
   useEffect(() => {
     if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
@@ -148,10 +146,19 @@ export function useLiveResults({
     };
   }, [isPaused, loadData]);
 
+  const partiesMap = useMemo(() => {
+    const map: Record<string, PartyMeta> = {};
+    for (const p of parties?.parties ?? []) {
+      map[p.code] = p;
+    }
+    return map;
+  }, [parties]);
+
   return {
     results,
     elections,
     parties,
+    partiesMap,
     loading,
     refreshing,
     error,
