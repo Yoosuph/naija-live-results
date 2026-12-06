@@ -1,12 +1,401 @@
 {
-  "grid3_polygons": 9306,
-  "inec_wards": 8809,
-  "wards_matched_to_polygon": 7591,
-  "pus": {
-    "total": 176846,
-    "joined": 98558,
-    "valid_ward": 37091,
-    "rejected_outside_lga": 19839,
-    "valid_lga": 41628
-  }
+  "tiers": {
+    "place": 30671,
+    "verified": 86136,
+    "ward": 55096,
+    "lga": 4867,
+    "corrected": 76
+  },
+  "sources": {
+    "locator_rejected": 21270,
+    "health": 6951,
+    "inec": 83415,
+    "sibling": 307,
+    "ward": 55096,
+    "school": 15580,
+    "inec-edge": 2721,
+    "osm": 7833,
+    "lga": 4867,
+    "inec-swap": 76
+  },
+  "rejected_km": {
+    "20-100 km": 8012,
+    "2-5 km": 3058,
+    "5-20 km": 5114,
+    "1-2 km": 1545,
+    ">100 km": 3541
+  },
+  "place_samples": [
+    [
+      "01/01/07/011",
+      "SCHOOL PREMISES XI",
+      "Golf Course Primary School I",
+      "school"
+    ],
+    [
+      "01/02/07/011",
+      "IGWEBUIKE-ASAEME VILLAGE HALL II",
+      "Igwebuike Primary Health Centre",
+      "health"
+    ],
+    [
+      "01/09/01/009",
+      "ABAYI AHIAORIE MKT. SQUARE.",
+      "Abayi Community Primary School",
+      "school"
+    ],
+    [
+      "01/10/07/001",
+      "OKAGWO AGBOJI HALL",
+      "Agboji Community School",
+      "school"
+    ],
+    [
+      "01/10/10/018",
+      "AMANKWU COMM. SCH. PREMISES",
+      "Amankwu Community School",
+      "school"
+    ],
+    [
+      "01/12/08/001",
+      "UMUGO PRIMARY SCHOOL",
+      "Umugo Community Primary School",
+      "school"
+    ],
+    [
+      "01/14/10/009",
+      "N.P.S UMUKALU / UMUKALU II",
+      "National Primary School Umukalu",
+      "school"
+    ],
+    [
+      "01/17/03/011",
+      "ACHARA VILLAGE HALL I",
+      "Umuokpara Achara Health Centre",
+      "health"
+    ],
+    [
+      "01/15/01/033",
+      "UMUEBULE VILLAGE SQUARE MBOM",
+      "Mbom Central School",
+      "school"
+    ],
+    [
+      "01/15/06/014",
+      "AMUZUKWU SECONDARY SCHOOL",
+      "Amuzukwu Primary Health Centre",
+      "health"
+    ],
+    [
+      "01/16/02/008",
+      "OHIYA PRIMARY SCHOOL",
+      "Ohiya Health Clinic",
+      "health"
+    ],
+    [
+      "01/16/04/008",
+      "AMIZI CENTRAL SCHOOL",
+      "Amizi Primary Health Centre",
+      "health"
+    ],
+    [
+      "02/04/10/005",
+      "JIBIRO/ GADA WALEWOL",
+      "Jibiro Primary School",
+      "school"
+    ],
+    [
+      "02/06/02/007",
+      "KRISTA/ BOBINI PRY. SCH.",
+      "Senior Secondary School Krista Bobini",
+      "school"
+    ],
+    [
+      "02/06/09/001",
+      "DEREMINA/ LOKORO PRY. SCH.",
+      "Lokoro Health Centre",
+      "health"
+    ],
+    [
+      "02/12/06/015",
+      "MBILLA PRI. SCH.",
+      "Mbilla Primary School",
+      "school"
+    ],
+    [
+      "02/13/16/003",
+      "SABON BAKU / KOFAR BULAMA",
+      "Baku 2 Primary Health Centre",
+      "health"
+    ],
+    [
+      "02/18/09/007",
+      "KOFAR ARDO MURKE II",
+      "Murke Primary School",
+      "school"
+    ],
+    [
+      "02/20/03/032",
+      "CAPITAL SCHOOL XV",
+      "Capital Nursery and Primary School",
+      "school"
+    ],
+    [
+      "03/01/03/006",
+      "PRY SCH, OKU ABAK",
+      "Abak",
+      "osm"
+    ],
+    [
+      "03/26/09/013",
+      "OPEN SPACE, IKOT ADIA",
+      "Government Primary School Ukpum Ikot Adia",
+      "school"
+    ],
+    [
+      "04/08/14/004",
+      "UMUEZE EZIAGU SQUARE II",
+      "Eziagu Primary School",
+      "school"
+    ],
+    [
+      "04/13/16/008",
+      "IFITE ANI P/S II",
+      "Ifite Ani Primary School Nimo",
+      "school"
+    ],
+    [
+      "05/01/02/008",
+      "GARIN NA-ALLAH PRIMARY SCHOOL I",
+      "Garin Na Allah Primary School",
+      "school"
+    ],
+    [
+      "05/02/04/044",
+      "MARARRABAR L/KATAGUM PRIMARY SCHOOL II",
+      "Central Primary School Mararrabar Liman Katagum",
+      "school"
+    ],
+    [
+      "05/02/06/005",
+      "T/WADAN BIGI, KOFAR SARKI",
+      "Bigi",
+      "osm"
+    ],
+    [
+      "05/07/09/009",
+      "SAMO PRIMARY SCHOOL",
+      "Samo Nomadic Primary School",
+      "school"
+    ],
+    [
+      "05/08/02/006",
+      "JURARA GULTE, KOFAR S/JURARA G.",
+      "Jurara Primary School",
+      "school"
+    ],
+    [
+      "05/14/04/054",
+      "FAWARI WATER BOARD",
+      "Fawari Primary School",
+      "school"
+    ],
+    [
+      "05/14/05/018",
+      "GAINA FULANI,PRY SCH.",
+      "G Fulani Primary School",
+      "school"
+    ],
+    [
+      "05/16/08/015",
+      "YARKA PRIMARY SCHOOL",
+      "Yarka Primary School",
+      "school"
+    ],
+    [
+      "05/16/09/004",
+      "TSAFI UNG. BELLO, KOFAR MAIUNGUWA ABDU",
+      "Government Junior Secondary School Tsafi",
+      "school"
+    ],
+    [
+      "05/17/02/011",
+      "PRIMARY SCHOOL",
+      "Nabar Primary Health Centre",
+      "health"
+    ],
+    [
+      "05/18/06/008",
+      "TANKANDAN GIWA II, PRIMARY SCHOOL",
+      "Takandar Giwa Primary School",
+      "school"
+    ],
+    [
+      "05/18/09/020",
+      "DABABE I, PRIMARY SCHOOL",
+      "Dababe Dispensary",
+      "health"
+    ],
+    [
+      "05/18/09/034",
+      "KWARIN ZUKKU",
+      "Junior Secondary School Zukku",
+      "school"
+    ],
+    [
+      "06/05/11/004",
+      "OPUME",
+      "Government Secondary School Opume",
+      "school"
+    ],
+    [
+      "06/07/13/013",
+      "KEMEINGBENE COMM. SQUARE",
+      "St Stephen School Kemeingbene",
+      "school"
+    ],
+    [
+      "07/07/07/005",
+      "NKST. SCHOOL, DOKI I, DOKI VILLAGE",
+      "NKST Primary School",
+      "school"
+    ],
+    [
+      "07/13/06/010",
+      "MAIN GATE",
+      "Benue State University",
+      "school"
+    ],
+    [
+      "07/17/08/007",
+      "OPEN SPACE/ELULU OPEN SPACE",
+      "LGEA Primary School Elulu",
+      "school"
+    ],
+    [
+      "07/22/09/012",
+      "NKST. SCHOOL, ANOM",
+      "NKST Primary School",
+      "school"
+    ],
+    [
+      "08/04/02/014",
+      "20 HOUSING UNITS, BRIYEL",
+      "Briyel Government Secondary School",
+      "school"
+    ],
+    [
+      "08/05/01/009",
+      "WARAWARA , BULAMA GATE",
+      "Warawara",
+      "osm"
+    ],
+    [
+      "08/07/03/018",
+      "AZIR CHALAKERI",
+      "Azir",
+      "osm"
+    ],
+    [
+      "08/10/08/007",
+      "KINGARWA GANA",
+      "Kingarwa Gana",
+      "osm"
+    ],
+    [
+      "08/14/01/003",
+      "AFA PRI. SCH./AFA LAWANTI",
+      "Afa Primary School",
+      "school"
+    ],
+    [
+      "09/01/04/004",
+      "ENUGWEHUMA PLAYGROUND",
+      "Enugwehuma Primary School Enugwehuma",
+      "school"
+    ],
+    [
+      "09/02/06/010",
+      "PLAYGROUND, CAMP II",
+      "Government Primary School Calaro Camp I",
+      "school"
+    ],
+    [
+      "09/06/08/008",
+      "URUGBAM VILLAGE SQUARE",
+      "Presbyterian Primary School Urugbam",
+      "school"
+    ],
+    [
+      "09/07/03/002",
+      "PLAYGROUND, ABIJA",
+      "Abija Bebo",
+      "osm"
+    ],
+    [
+      "09/14/01/019",
+      "MIGRANT PRIMARY SCHOOL, OKIRO",
+      "Government Primary School Okiro",
+      "school"
+    ],
+    [
+      "10/01/03/004",
+      "OGBE ONEI, OBOMKPA",
+      "Obomkpa",
+      "osm"
+    ],
+    [
+      "10/03/03/015",
+      "AZOUBA CAMP, ESANMA",
+      "Esanma",
+      "osm"
+    ],
+    [
+      "10/03/09/005",
+      "COAST BOY/WARRI, AWOBU PRIMARY SCHOOL AKUGBENE",
+      "Akugbene Primary Health Centre",
+      "health"
+    ],
+    [
+      "10/07/06/002",
+      "OFIE II",
+      "Adagba Primary School Ofie",
+      "school"
+    ],
+    [
+      "10/08/03/012",
+      "ALIOGOR PRIMARY SCHOOL/OZA-NOGOGO/ALISIMIE",
+      "Aliogor Primary School",
+      "school"
+    ],
+    [
+      "10/09/07/001",
+      "EMEWHA PRIMARY SCHOOL, EMEVOR",
+      "Emehwa Primary School Emevor",
+      "school"
+    ],
+    [
+      "10/10/07/002",
+      "URUOVO HALL, OWODOKPOKPO",
+      "Owodokpokpo Primary School",
+      "school"
+    ],
+    [
+      "10/11/10/021",
+      "ODUGA PRIMARY SCHOOL III, USHIE",
+      "Ushie",
+      "osm"
+    ]
+  ],
+  "locator_joined": 107482,
+  "ward_match": {
+    "name": 7591,
+    "unmatched": 595,
+    "polygons_unassigned": 826,
+    "located-units": 388,
+    "fuzzy": 155,
+    "elimination": 80
+  },
+  "poi_count": 268698,
+  "pus_total": 176846
 }

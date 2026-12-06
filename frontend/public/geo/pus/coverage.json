@@ -1,0 +1,271 @@
+{
+ "generated": "build_ward_pu_geo_v2.py",
+ "national": {
+  "total": 176846,
+  "verified": 86136,
+  "place": 30671,
+  "ward": 55096,
+  "corrected": 76
+ },
+ "states": {
+  "abia": {
+   "total": 4062,
+   "verified": 1987,
+   "corrected": 0,
+   "place": 825,
+   "ward": 1198
+  },
+  "adamawa": {
+   "total": 4104,
+   "verified": 2200,
+   "corrected": 1,
+   "place": 800,
+   "ward": 1103
+  },
+  "akwa-ibom": {
+   "total": 4353,
+   "verified": 2100,
+   "corrected": 0,
+   "place": 572,
+   "ward": 1518
+  },
+  "anambra": {
+   "total": 5720,
+   "verified": 4335,
+   "corrected": 0,
+   "place": 186,
+   "ward": 1175
+  },
+  "bauchi": {
+   "total": 5423,
+   "verified": 2446,
+   "corrected": 22,
+   "place": 950,
+   "ward": 1893
+  },
+  "bayelsa": {
+   "total": 2244,
+   "verified": 1144,
+   "corrected": 0,
+   "place": 267,
+   "ward": 763
+  },
+  "benue": {
+   "total": 5102,
+   "verified": 1926,
+   "corrected": 2,
+   "place": 656,
+   "ward": 2389
+  },
+  "borno": {
+   "total": 5071,
+   "verified": 2748,
+   "corrected": 0,
+   "place": 691,
+   "ward": 1599
+  },
+  "cross-river": {
+   "total": 3281,
+   "verified": 1979,
+   "corrected": 0,
+   "place": 378,
+   "ward": 776
+  },
+  "delta": {
+   "total": 5863,
+   "verified": 3298,
+   "corrected": 34,
+   "place": 1101,
+   "ward": 1295
+  },
+  "ebonyi": {
+   "total": 2946,
+   "verified": 1993,
+   "corrected": 0,
+   "place": 187,
+   "ward": 679
+  },
+  "edo": {
+   "total": 4519,
+   "verified": 2938,
+   "corrected": 1,
+   "place": 748,
+   "ward": 783
+  },
+  "ekiti": {
+   "total": 2445,
+   "verified": 1043,
+   "corrected": 0,
+   "place": 87,
+   "ward": 1166
+  },
+  "enugu": {
+   "total": 4145,
+   "verified": 3258,
+   "corrected": 0,
+   "place": 262,
+   "ward": 588
+  },
+  "fct": {
+   "total": 2822,
+   "verified": 0,
+   "corrected": 0,
+   "place": 1530,
+   "ward": 1292
+  },
+  "gombe": {
+   "total": 2988,
+   "verified": 1553,
+   "corrected": 2,
+   "place": 575,
+   "ward": 855
+  },
+  "imo": {
+   "total": 4758,
+   "verified": 2530,
+   "corrected": 0,
+   "place": 494,
+   "ward": 1588
+  },
+  "jigawa": {
+   "total": 4522,
+   "verified": 2470,
+   "corrected": 0,
+   "place": 1008,
+   "ward": 1044
+  },
+  "kaduna": {
+   "total": 8012,
+   "verified": 4660,
+   "corrected": 1,
+   "place": 1092,
+   "ward": 2249
+  },
+  "kano": {
+   "total": 11222,
+   "verified": 7445,
+   "corrected": 0,
+   "place": 1711,
+   "ward": 2066
+  },
+  "katsina": {
+   "total": 6652,
+   "verified": 2188,
+   "corrected": 0,
+   "place": 2069,
+   "ward": 2395
+  },
+  "kebbi": {
+   "total": 3743,
+   "verified": 1487,
+   "corrected": 0,
+   "place": 1142,
+   "ward": 1114
+  },
+  "kogi": {
+   "total": 3508,
+   "verified": 2041,
+   "corrected": 12,
+   "place": 683,
+   "ward": 766
+  },
+  "kwara": {
+   "total": 2887,
+   "verified": 1784,
+   "corrected": 0,
+   "place": 441,
+   "ward": 662
+  },
+  "lagos": {
+   "total": 13325,
+   "verified": 10710,
+   "corrected": 0,
+   "place": 466,
+   "ward": 2066
+  },
+  "nasarawa": {
+   "total": 3256,
+   "verified": 1655,
+   "corrected": 1,
+   "place": 381,
+   "ward": 1219
+  },
+  "niger": {
+   "total": 4950,
+   "verified": 2892,
+   "corrected": 0,
+   "place": 437,
+   "ward": 1601
+  },
+  "ogun": {
+   "total": 5042,
+   "verified": 3618,
+   "corrected": 0,
+   "place": 551,
+   "ward": 820
+  },
+  "ondo": {
+   "total": 3933,
+   "verified": 1610,
+   "corrected": 0,
+   "place": 430,
+   "ward": 1835
+  },
+  "osun": {
+   "total": 3763,
+   "verified": 2572,
+   "corrected": 0,
+   "place": 472,
+   "ward": 678
+  },
+  "oyo": {
+   "total": 6390,
+   "verified": 3526,
+   "corrected": 0,
+   "place": 961,
+   "ward": 1527
+  },
+  "plateau": {
+   "total": 4989,
+   "verified": 0,
+   "corrected": 0,
+   "place": 1207,
+   "ward": 3605
+  },
+  "rivers": {
+   "total": 6866,
+   "verified": 0,
+   "corrected": 0,
+   "place": 2029,
+   "ward": 2259
+  },
+  "sokoto": {
+   "total": 3991,
+   "verified": 0,
+   "corrected": 0,
+   "place": 1636,
+   "ward": 2289
+  },
+  "taraba": {
+   "total": 3597,
+   "verified": 0,
+   "corrected": 0,
+   "place": 1242,
+   "ward": 2293
+  },
+  "yobe": {
+   "total": 2823,
+   "verified": 0,
+   "corrected": 0,
+   "place": 1113,
+   "ward": 1710
+  },
+  "zamfara": {
+   "total": 3529,
+   "verified": 0,
+   "corrected": 0,
+   "place": 1291,
+   "ward": 2238
+  }
+ }
+}
