@@ -11,6 +11,7 @@ import {
   tintHexColor,
 } from "@/lib/colors";
 import { callStatusLabel, formatNumber, formatPct } from "@/lib/format";
+import { rewindGeoJsonForD3 } from "@/lib/geo";
 import type {
   GeoFeatureProperties,
   PresidentialRuleCandidate,
@@ -56,6 +57,7 @@ export function ChoroplethMap({
 
   useEffect(() => {
     let cancelled = false;
+    setHoveredSlug(null);
     const cached = geoCache.get(geojsonUrl);
     if (cached) {
       setGeoData(cached);
@@ -70,8 +72,9 @@ export function ChoroplethMap({
       })
       .then((fc) => {
         if (cancelled) return;
-        geoCache.set(geojsonUrl, fc);
-        setGeoData(fc);
+        const rewound = rewindGeoJsonForD3(fc);
+        geoCache.set(geojsonUrl, rewound);
+        setGeoData(rewound);
         setGeoError(null);
       })
       .catch((err) => {
@@ -136,9 +139,9 @@ export function ChoroplethMap({
     return Array.from(seen.values());
   }, [units]);
 
+  const hoveredPath = hoveredSlug ? paths.find((p) => p.slug === hoveredSlug) ?? null : null;
   const hoveredUnit = hoveredSlug ? unitBySlug.get(hoveredSlug) ?? null : null;
-  const hoveredFeatureName =
-    paths.find((p) => p.slug === hoveredSlug)?.name ?? hoveredUnit?.name ?? "";
+  const hoveredFeatureName = hoveredPath?.name ?? hoveredUnit?.name ?? "";
 
   const sortedUnits = useMemo(() => {
     const copy = [...units];
@@ -299,6 +302,7 @@ export function ChoroplethMap({
                       <g key={item.slug}>
                         <path
                           d={item.d}
+                          data-unit-slug={item.slug}
                           fill={fill}
                           stroke={strokeColor}
                           strokeWidth={strokeWidth}
@@ -330,6 +334,16 @@ export function ChoroplethMap({
                     );
                   })}
                 </g>
+
+                {hoveredPath && (
+                  <path
+                    d={hoveredPath.d}
+                    fill="none"
+                    stroke="#0E1F35"
+                    strokeWidth={2.5}
+                    pointerEvents="none"
+                  />
+                )}
 
                 {/* Highlight selected/hovered FCT or unit marker for small regions */}
                 {unitKindLabel === "State" &&
