@@ -21,8 +21,13 @@ def test_health_parties_and_geo_endpoints(client: TestClient) -> None:
 
     r_parties = client.get("/api/parties")
     assert r_parties.status_code == 200
-    codes = {p["code"] for p in r_parties.json()["parties"]}
+    parties_list = r_parties.json()["parties"]
+    codes = {p["code"] for p in parties_list}
     assert {"APC", "PDP", "LP", "NNPP", "Others"}.issubset(codes)
+    by_code = {p["code"]: p for p in parties_list}
+    assert by_code["APC"]["color"] == "#2F6EA6"
+    assert by_code["APC"]["tint"] == "#D6E3F0"
+    assert all(p["tint"].startswith("#") for p in parties_list)
 
     r_geo = client.get("/api/geo/admin-units")
     assert r_geo.status_code == 200
