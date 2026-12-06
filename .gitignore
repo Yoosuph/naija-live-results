@@ -1,5 +1,7 @@
 # deps / envs
 node_modules/
+node_modules
+frontend/node_modules
 .venv/
 venv/
 __pycache__/
