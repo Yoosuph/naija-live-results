@@ -1,4 +1,6 @@
-# Naija Live Results
+# <!-- brand:name -->Naija Live<!-- /brand:name -->
+
+> **<!-- brand:tagline -->Nigeria election results, live<!-- /brand:tagline -->** (`<!-- brand:domain -->naijalive.example<!-- /brand:domain -->` — placeholder domain)
 
 A Nigerian live election results platform modelled on major real-time election dashboards, built with a **Python 3.13 / FastAPI** backend and a **Next.js 15 App Router / TypeScript / Tailwind CSS v4 / d3-geo** frontend.
 
@@ -176,6 +178,34 @@ registry.register(MySourceAdapter())
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Base URL of the FastAPI backend |
+
+---
+
+## How to rename the product
+
+All product branding—name, short wordmark, tagline, domain, contact email, accent colour (`<!-- brand:accentColour -->#E0221E<!-- /brand:accentColour -->`), Open Graph metadata, and footer attribution—lives in a **single source of truth**: [`brand.config.json`](brand.config.json) (validated against [`brand.schema.json`](brand.schema.json) in both Python and TypeScript).
+
+1. Edit [`brand.config.json`](brand.config.json) (and replace the placeholder `domain` / `contactEmail` when deploying).
+2. Sync marked documentation blocks in `README.md` (and any `docs/*.md`):
+
+   ```bash
+   python3 scripts/sync-brand.py
+   ```
+
+3. Run the brand guard to verify no hardcoded product name or slug leaked into source files:
+
+   ```bash
+   ./scripts/check-brand.sh
+   ```
+
+4. Rebuild and test both stacks:
+
+   ```bash
+   make lint && make test
+   cd frontend && npm run build
+   ```
+
+> **Note on Docker / OCI labels:** When adding `Dockerfile` or `compose.yaml` in a future deployment milestone, read `productName`, `tagline`, and `credits` from `brand.config.json` (or sync marked `<!-- brand:... -->` comments / build args) rather than hardcoding image titles.
 
 ---
 
