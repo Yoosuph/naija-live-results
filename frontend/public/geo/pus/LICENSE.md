@@ -1,0 +1,1 @@
+Polling unit names and codes from INEC's register via nigeria-inec-geo (https://github.com/saidiadegoke/nigeria-inec-geo). Locations from INEC's PU locator via mykeels/inec-polling-units (MIT), kept only where they fall inside the unit's ward or LGA. Locations are approximate.

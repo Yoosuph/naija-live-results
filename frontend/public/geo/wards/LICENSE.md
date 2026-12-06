@@ -1,0 +1,1 @@
+Ward boundaries derived from GRID3 NGA - Operational Wards v4.0, Center for Integrated Earth System Information (CIESIN), Columbia University, 2026 (https://data.humdata.org/dataset/grid3-nga-operational-wards-v4-0). Simplified and matched to INEC ward names. Licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).

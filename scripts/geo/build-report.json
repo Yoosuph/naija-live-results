@@ -1,0 +1,12 @@
+{
+  "grid3_polygons": 9306,
+  "inec_wards": 8809,
+  "wards_matched_to_polygon": 7591,
+  "pus": {
+    "total": 176846,
+    "joined": 98558,
+    "valid_ward": 37091,
+    "rejected_outside_lga": 19839,
+    "valid_lga": 41628
+  }
+}
