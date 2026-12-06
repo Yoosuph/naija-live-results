@@ -21,7 +21,7 @@ from sqlmodel import Session, col, select
 from app.auth import create_admin_user
 from app.db import get_engine, init_db
 from app.models import Constituency, PollingUnit, ResultRow, State, Ward
-from app.seed import seed_database
+from app.seed import SEED_VERSION, get_seed_version, seed_database
 
 log = logging.getLogger("bootstrap")
 
@@ -53,6 +53,7 @@ def ensure_demo_seed() -> dict[str, int]:
             (has_states and (not has_results or not has_constituencies))
             or has_legacy_wards
             or has_partial_pus
+            or (has_states and get_seed_version(session) != SEED_VERSION)
         ):
             return seed_database(session, reset=True)
         return seed_database(session, reset=False)

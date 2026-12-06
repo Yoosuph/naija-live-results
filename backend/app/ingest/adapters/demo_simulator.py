@@ -4,7 +4,8 @@ import json
 import random
 from datetime import UTC, datetime
 
-from sqlmodel import Session, select
+from sqlalchemy import func
+from sqlmodel import Session, col, select
 
 from app.ingest.base import FetchContext, NormalisedResult, RawDocument, SourceAdapter
 from app.models import Candidate, Election, PollingUnit, Race, ResultRow
@@ -45,20 +46,32 @@ class DemoSimulatorAdapter(SourceAdapter):
             return []
         cand_by_id = {str(c.id): c for c in candidates if c.id is not None}
 
-        # Prefer picking unreported PUs first, otherwise drift existing unofficial PUs
-        pu_rows = list(
+        # Pick unreported units at random across the whole race so the count keeps
+        # filling in fairly; once all are in, drift existing unofficial units slightly.
+        # Verified rows are never touched.
+        base = select(ResultRow).where(
+            ResultRow.race_id == race.id,
+            ResultRow.level == "pu",
+            ResultRow.status != "verified",
+        )
+        pool = list(
             session.exec(
-                select(ResultRow)
-                .where(ResultRow.race_id == race.id, ResultRow.level == "pu")
-                .limit(200)
+                base.where(ResultRow.units_reported == 0)
+                .order_by(func.random())
+                .limit(self.batch_size)
             ).all()
         )
-        if not pu_rows:
+        if len(pool) < self.batch_size:
+            taken = [r.id for r in pool]
+            drift = base.where(ResultRow.units_reported > 0)
+            if taken:
+                drift = drift.where(col(ResultRow.id).not_in(taken))
+            pool += list(
+                session.exec(drift.order_by(func.random()).limit(self.batch_size - len(pool))).all()
+            )
+        if not pool:
             return []
-
-        unreported = [r for r in pu_rows if r.units_reported == 0]
-        pool = unreported if unreported else pu_rows
-        chosen = self._rng.sample(pool, k=min(self.batch_size, len(pool)))
+        chosen = pool
 
         items = []
         for row in chosen:

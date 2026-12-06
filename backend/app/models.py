@@ -288,3 +288,13 @@ class SourceStatus(SQLModel, table=True):
     total_failures: int = Field(default=0)
     total_quarantines: int = Field(default=0)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class AppMeta(SQLModel, table=True):
+    """Small key/value store for app state such as the demo seed version."""
+
+    __tablename__ = "app_meta"
+
+    key: str = Field(primary_key=True)
+    value: str
+    updated_at: datetime = Field(default_factory=utcnow)

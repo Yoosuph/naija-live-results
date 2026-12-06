@@ -39,6 +39,36 @@ export function buildLgaDistrictGroupMap(
 }
 
 /**
+ * District base maps (geo/districts/<office>/<state>.geojson) replace a split LGA with one
+ * piece per constituency, built from ward polygons. Each piece carries `lga_slug` and
+ * `district_slug`; this resolves the constituency refs and group key for every feature.
+ */
+export function resolveFeatureDistricts(
+  props: GeoFeatureProperties,
+  lgaConstituencies: Record<string, LgaConstituencyRef[]>
+): { lgaSlug: string | null; refs: LgaConstituencyRef[] } {
+  if (props.district_slug && props.lga_slug) {
+    const refs = (lgaConstituencies[props.lga_slug] ?? []).filter(
+      (r) => r.slug === props.district_slug
+    );
+    return { lgaSlug: props.lga_slug, refs };
+  }
+  return { lgaSlug: props.slug, refs: props.slug ? lgaConstituencies[props.slug] ?? [] : [] };
+}
+
+export function buildFeatureDistrictGroupMap(
+  features: Array<Feature<Geometry, GeoFeatureProperties>>,
+  lgaConstituencies: Record<string, LgaConstituencyRef[]>
+): Map<string, string> {
+  const base = buildLgaDistrictGroupMap(lgaConstituencies);
+  for (const feat of features) {
+    const props = feat.properties;
+    if (props?.slug && props.district_slug) base.set(props.slug, props.district_slug);
+  }
+  return base;
+}
+
+/**
  * Compute dissolved constituency boundary SVG paths from shared-vertex LGA polygons.
  * Shared edges between two LGAs in the SAME constituency cancel out; edges between
  * different constituencies or on the outer state border remain.

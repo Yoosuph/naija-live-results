@@ -17,10 +17,11 @@ from app.auth import create_admin_user
 from app.brand import get_brand
 from app.config import APP_DATA_DIR, BACKEND_DIR, get_settings
 from app.db import get_engine, init_db
-from app.delimitation import generate_demo_constituencies
+from app.delimitation import build_constituency_specs
 from app.models import (
     LGA,
     AdminUser,
+    AppMeta,
     AuditLog,
     Candidate,
     Constituency,
@@ -212,6 +213,37 @@ def _normalise_shares(weights: list[float]) -> list[float]:
     return [w / total for w in weights]
 
 
+SEED_VERSION = "2026-12-06.fill-v1.federal-delim"
+
+
+def get_seed_version(session: Session) -> str | None:
+    row = session.get(AppMeta, "seed_version")
+    return row.value if row else None
+
+
+def set_seed_version(session: Session, version: str) -> None:
+    row = session.get(AppMeta, "seed_version")
+    if row is None:
+        session.add(AppMeta(key="seed_version", value=version))
+    else:
+        row.value = version
+        row.updated_at = datetime.now(UTC)
+        session.add(row)
+    session.commit()
+
+
+def demo_fill(raw_frac: float) -> float:
+    """Map a state's original demo reporting fraction to a well filled demo level.
+
+    The demo should look like a count that is well under way: no state at 0%, most
+    mostly in. The original fraction still decides which states get demo "verified"
+    status, so provenance labels are unchanged.
+    """
+    if raw_frac <= 0.0:
+        return 0.38
+    return min(0.97, 0.60 + 0.38 * raw_frac)
+
+
 def _plan_lga_rep_fractions(
     rng: random.Random,
     state_rep_frac: float,
@@ -232,8 +264,8 @@ def _plan_lga_rep_fractions(
             else:
                 fractions.append(rng.uniform(0.08, 0.26))
     elif state_rep_frac >= 0.85:
-        no_res_count = max(1, total_lgas // 18) if total_lgas >= 12 else 0
-        early_count = max(1, total_lgas // 18) if total_lgas >= 8 else 1
+        no_res_count = 1 if total_lgas >= 30 else 0
+        early_count = max(1, total_lgas // 25) if total_lgas >= 20 else 0
         for idx in range(total_lgas):
             if idx < no_res_count:
                 fractions.append(0.0)
@@ -242,15 +274,15 @@ def _plan_lga_rep_fractions(
             else:
                 fractions.append(rng.uniform(0.96, 1.00))
     else:
-        no_res_count = max(1, int(round(total_lgas * 0.18))) if total_lgas >= 6 else 1
-        early_count = max(1, int(round(total_lgas * 0.12))) if total_lgas >= 6 else 0
+        no_res_count = int(round(total_lgas * 0.05)) if total_lgas >= 10 else 0
+        early_count = max(1, int(round(total_lgas * 0.07))) if total_lgas >= 6 else 0
         for idx in range(total_lgas):
             if idx < no_res_count:
                 fractions.append(0.0)
             elif idx < no_res_count + early_count:
                 fractions.append(rng.uniform(0.05, 0.13))
             else:
-                fractions.append(min(1.0, max(0.30, state_rep_frac * rng.uniform(0.78, 1.42))))
+                fractions.append(min(1.0, max(0.45, state_rep_frac * rng.uniform(0.85, 1.30))))
 
     rng.shuffle(fractions)
     return fractions
@@ -301,8 +333,8 @@ def _generate_ward_profile(
     else:
         ward_rep_frac = (
             0.0
-            if rng.random() < 0.12
-            else min(1.0, max(0.10, lga_rep_frac * rng.uniform(0.70, 1.30)))
+            if rng.random() < 0.05
+            else min(1.0, max(0.35, lga_rep_frac * rng.uniform(0.80, 1.30)))
         )
 
     ranked_idx = sorted(range(len(lga_shares)), key=lambda i: lga_shares[i], reverse=True)
@@ -738,7 +770,7 @@ def seed_database(
     gc.collect()
 
     # 2. Constituencies & Members (109 Senate, 360 House, 991 Assembly, 6 FCT Area Councils)
-    const_specs = generate_demo_constituencies(admin_units, inec_wards)
+    const_specs = build_constituency_specs(admin_units, inec_wards)
     const_objs: list[Constituency] = []
     for spec in const_specs:
         reg_sum = 0
@@ -1303,10 +1335,10 @@ def seed_database(
             st_slug,
             (2000, 0.5, (0.35, 0.30, 0.25, 0.07, 0.03)),
         )
+        # Provenance follows the original fraction; progress follows the demo fill level.
         is_verified_state = rep_frac >= 0.85
-        state_status = (
-            "no_results" if rep_frac == 0.0 else ("verified" if is_verified_state else "unofficial")
-        )
+        state_status = "verified" if is_verified_state else "unofficial"
+        fill_frac = demo_fill(rep_frac)
         state_source_id = "inec-irev" if is_verified_state else "partner-json-feed"
         state_source_name = (
             "INEC IReV Portal (Demo)" if is_verified_state else "Civic Partner JSON Feed (Demo)"
@@ -1319,7 +1351,7 @@ def seed_database(
 
         st_result_rows: list[ResultRow] = []
         st_datapoints: list[DataPoint] = []
-        lga_rep_fractions = _plan_lga_rep_fractions(rng, rep_frac, len(lga_plan_list))
+        lga_rep_fractions = _plan_lga_rep_fractions(rng, fill_frac, len(lga_plan_list))
         lga_unit_votes: list[UnitVotes] = []
 
         for lga_idx, (lga_slug, lga_name, ward_plan_list) in enumerate(lga_plan_list):
@@ -1553,11 +1585,8 @@ def seed_database(
             base_shares = _historical_gov_shares(st_slug, 2027, lineup, pres_shares, rng)
             is_completed = False
 
-        row_status = (
-            "verified"
-            if (is_completed or rep_frac >= 0.88)
-            else ("no_results" if rep_frac == 0.0 else "unofficial")
-        )
+        row_status = "verified" if (is_completed or rep_frac >= 0.88) else "unofficial"
+        progress_frac = rep_frac if is_completed else demo_fill(rep_frac)
         src_id = "inec-irev" if row_status == "verified" else "media-liveblog"
         src_name = (
             "INEC IReV Portal (Demo)"
@@ -1571,7 +1600,7 @@ def seed_database(
         )
 
         lga_plan_list = state_unit_plan[st_slug]
-        sub_lga_reps = _plan_lga_rep_fractions(rng, rep_frac, len(lga_plan_list))
+        sub_lga_reps = _plan_lga_rep_fractions(rng, progress_frac, len(lga_plan_list))
         lga_uvs: list[UnitVotes] = []
         sub_rows: list[ResultRow] = []
         deep_pu = st_slug in FEATURED_GOV_PU_STATES
@@ -1806,7 +1835,7 @@ def seed_database(
         r_id = r_obj.id or 0
         cand_ids = [str(c.id) for c in r_cands]
         lineup = tuple(c.party for c in r_cands)
-        _, state_rep_frac, pres_shares = STATE_POP_WEIGHTS.get(
+        _, _, pres_shares = STATE_POP_WEIGHTS.get(
             st_slug, (2000, 0.65, (0.35, 0.30, 0.25, 0.07, 0.03))
         )
         base_shares = _historical_gov_shares(st_slug, 2027, lineup, pres_shares, rng)
@@ -1816,14 +1845,14 @@ def seed_database(
         # Vary district reporting progress: ensure a realistic mix of won (>=85% + >=5% margin),
         # leading, too_early (<15%), and no_results (0%)
         roll = rng.random()
-        if state_rep_frac <= 0.0 or roll < 0.07:
+        if roll < 0.03:
             dist_rep_target = 0.0
-        elif roll < 0.14:
+        elif roll < 0.08:
             dist_rep_target = rng.uniform(0.06, 0.13)
         elif roll < 0.68:
             dist_rep_target = rng.uniform(0.87, 1.00)
         else:
-            dist_rep_target = rng.uniform(0.35, 0.78)
+            dist_rep_target = rng.uniform(0.45, 0.84)
 
         is_verified_dist = dist_rep_target >= 0.88
         dist_status = (
@@ -2037,6 +2066,8 @@ def seed_database(
                 role="admin",
                 update_if_exists=False,
             )
+
+    set_seed_version(session, SEED_VERSION)
 
     elapsed = round(time.perf_counter() - t0, 2)
     return {

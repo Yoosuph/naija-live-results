@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLiveResults } from "@/hooks/useLiveResults";
+import { usePuSummary } from "@/lib/pu-summary";
 import { fetchSinglePollingUnit } from "@/lib/api";
 import { resolvePartyColors } from "@/lib/colors";
 import { formatNumber, formatPct } from "@/lib/format";
@@ -91,6 +92,14 @@ export function WardClient({
     wardSlug,
     initialResults,
   });
+
+  const { summary: puSummary, loading: puSummaryLoading } = usePuSummary(
+    results?.race.id ?? null,
+    stateSlug,
+    lgaSlug,
+    true,
+    lastUpdatedWat
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -381,6 +390,8 @@ export function WardClient({
               partiesMap={partiesMap}
               pollingUnits={wardDirectoryPus}
               seededPollingUnits={units}
+              puSummary={puSummary}
+              puSummaryLoading={puSummaryLoading}
               showPollingUnitsToggle={false}
               defaultShowPollingUnits={true}
               hideTableOn404={true}
@@ -427,7 +438,7 @@ export function WardClient({
               ) : activeDisplayUnit ? (
                 activeDisplayUnit.call_status === "no_results" ? (
                   <p className="text-[13px] text-[#666666]">
-                    This polling unit is in the demo seed, with no results collated yet.
+                    No results collated yet for this polling unit.
                   </p>
                 ) : (
                   <div className="space-y-2.5">
@@ -461,7 +472,7 @@ export function WardClient({
                                 />
                                 <strong className="text-[#333333]">{party}</strong>
                               </span>
-                              <span className="text-[#333333]">
+                              <span className="text-[#333333]" data-testid={`panel-pct-${party}`}>
                                 {formatNumber(votes)} ({formatPct(pct)})
                               </span>
                             </div>

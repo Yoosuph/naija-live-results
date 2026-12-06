@@ -39,6 +39,7 @@ import {
   sortPusForDrawing,
   type PuDirectoryEntry,
 } from "@/lib/pu-directory";
+import type { PuSummaryUnit } from "@/lib/types";
 import { CallStatusText, DataStatusText } from "./StatusBadges";
 
 interface ChoroplethMapProps {
@@ -56,6 +57,9 @@ interface ChoroplethMapProps {
   memberUnitSlugs?: string[];
   pollingUnits?: PuDirectoryEntry[];
   seededPollingUnits?: UnitResult[];
+  /** Per-unit results for every PU in the LGA, from /api/results/polling-units/summary. */
+  puSummary?: Map<string, PuSummaryUnit> | null;
+  puSummaryLoading?: boolean;
   showPollingUnitsToggle?: boolean;
   defaultShowPollingUnits?: boolean;
   onSelectPollingUnit?: (pu: PuDirectoryEntry, seededResult: UnitResult | null) => void;
@@ -95,6 +99,8 @@ export function ChoroplethMap({
   memberUnitSlugs,
   pollingUnits = [],
   seededPollingUnits = [],
+  puSummary = null,
+  puSummaryLoading = false,
   showPollingUnitsToggle = false,
   defaultShowPollingUnits = false,
   onSelectPollingUnit,
@@ -711,6 +717,8 @@ export function ChoroplethMap({
       : activeTarget?.kind === "pu"
         ? seededPuMap.get(activeTarget.pu.code) ?? null
         : null;
+  const activePuSummary =
+    activeTarget?.kind === "pu" && puSummary ? puSummary.get(activeTarget.pu.code) ?? null : null;
   const activeFeatureName =
     activeTarget?.kind === "pu"
       ? activeTarget.pu.name
@@ -1155,11 +1163,13 @@ export function ChoroplethMap({
                       const strokeW = dotStyle.strokeWidth / transform.k;
                       const tierText = formatPuTierTooltipText(dot.pu.tier, dot.pu.src);
                       const dotAria = `${dot.pu.name} (${dot.pu.code}). ${tierText}. ${
-                        dot.seeded
-                          ? dot.seeded.call_status === "no_results"
-                            ? "Seeded in demo, no results yet."
-                            : `Leader ${dot.seeded.leader_party ?? "—"} ${formatPct(dot.seeded.leader_pct)}.`
-                          : "Demo result generated on click."
+                        puSummary?.get(dot.pu.code)
+                          ? describePuSummary(puSummary.get(dot.pu.code)!)
+                          : dot.seeded
+                            ? dot.seeded.call_status === "no_results"
+                              ? "No results collated yet."
+                              : `Leader ${dot.seeded.leader_party ?? "—"} ${formatPct(dot.seeded.leader_pct)}.`
+                            : "Result loads on click."
                       }`;
 
                       return (
@@ -1322,36 +1332,39 @@ export function ChoroplethMap({
                 <p className="text-[10.5px] text-[#666666]">
                   {formatPuTierTooltipText(activeTarget.pu.tier, activeTarget.pu.src)}
                 </p>
-                {activeUnit ? (
-                  activeUnit.call_status !== "no_results" ? (
-                    <div className="space-y-1 pt-1 border-t border-[#EEEEEE] text-[12px]">
-                      {activePartyRows.map((row) => (
-                        <div key={row.party} className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 min-w-0">
-                            <span
-                              className="w-2.5 h-2.5 shrink-0"
-                              style={{ backgroundColor: row.color }}
-                            />
-                            <span className="text-[#333333] truncate">{row.party}</span>
-                          </span>
-                          <span className="tabular-nums font-semibold text-[#333333]">
-                            {formatPct(row.pct)}
-                          </span>
-                        </div>
-                      ))}
-                      <div className="pt-1 border-t border-[#EEEEEE] flex items-center justify-between text-[11px] text-[#666666]">
-                        <span>{formatNumber(activeUnit.valid_votes)} valid votes</span>
-                        <DataStatusText status={activeUnit.status} />
+                {activePuSummary ? (
+                  <PuSummaryTooltipBody unit={activePuSummary} partiesMap={partiesMap} />
+                ) : puSummaryLoading ? (
+                  <p
+                    data-testid="pu-tooltip-loading"
+                    className="text-[11px] text-[#787878] pt-1 border-t border-[#EEEEEE]"
+                  >
+                    Loading result…
+                  </p>
+                ) : activeUnit && activeUnit.call_status !== "no_results" ? (
+                  <div className="space-y-1 pt-1 border-t border-[#EEEEEE] text-[12px]">
+                    {activePartyRows.map((row) => (
+                      <div key={row.party} className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 shrink-0"
+                            style={{ backgroundColor: row.color }}
+                          />
+                          <span className="text-[#333333] truncate">{row.party}</span>
+                        </span>
+                        <span className="tabular-nums font-semibold text-[#333333]">
+                          {formatPct(row.pct)}
+                        </span>
                       </div>
+                    ))}
+                    <div className="pt-1 border-t border-[#EEEEEE] flex items-center justify-between text-[11px] text-[#666666]">
+                      <span>{formatNumber(activeUnit.valid_votes)} valid votes</span>
+                      <DataStatusText status={activeUnit.status} />
                     </div>
-                  ) : (
-                    <p className="text-[11px] text-[#787878] pt-1 border-t border-[#EEEEEE]">
-                      No results collated yet
-                    </p>
-                  )
+                  </div>
                 ) : (
                   <p className="text-[11px] text-[#787878] pt-1 border-t border-[#EEEEEE]">
-                    Click dot to view unit demo result
+                    Click dot to view this unit&apos;s result
                   </p>
                 )}
 
@@ -1829,5 +1842,58 @@ export function ChoroplethMap({
         </div>
       )}
     </section>
+  );
+}
+
+function describePuSummary(unit: PuSummaryUnit): string {
+  if (!unit.has_result) return "No results collated yet.";
+  const lead = unit.party_pcts[0];
+  return lead ? `Leader ${lead.party} ${formatPct(lead.pct)}.` : "Result available.";
+}
+
+function PuSummaryTooltipBody({
+  unit,
+  partiesMap,
+}: {
+  unit: PuSummaryUnit;
+  partiesMap?: Record<string, PartyMeta>;
+}) {
+  if (!unit.has_result) {
+    return (
+      <p
+        data-testid="pu-tooltip-no-result"
+        className="text-[11px] text-[#787878] pt-1 border-t border-[#EEEEEE]"
+      >
+        No results collated yet
+      </p>
+    );
+  }
+  return (
+    <div data-testid="pu-tooltip-result" className="space-y-1 pt-1 border-t border-[#EEEEEE] text-[12px]">
+      {unit.party_pcts.map((row) => {
+        const resolved = resolvePartyColors(row.party, partiesMap);
+        return (
+          <div key={row.party} className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="w-2.5 h-2.5 shrink-0" style={{ backgroundColor: resolved.color }} />
+              <span className="text-[#333333] truncate">{row.party}</span>
+            </span>
+            <span
+              className="tabular-nums font-semibold text-[#333333]"
+              data-testid={`pu-tooltip-pct-${row.party}`}
+            >
+              {formatPct(row.pct)}
+            </span>
+          </div>
+        );
+      })}
+      <div className="pt-1 border-t border-[#EEEEEE] flex items-center justify-between text-[11px] text-[#666666]">
+        <span>{formatNumber(unit.valid_votes)} valid votes</span>
+        <DataStatusText status={unit.status as UnitResult["status"]} />
+      </div>
+      {unit.is_generated_demo && (
+        <p className="text-[10.5px] text-[#787878]">Demo result generated for this unit</p>
+      )}
+    </div>
   );
 }

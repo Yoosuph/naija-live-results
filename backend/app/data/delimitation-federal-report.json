@@ -1,0 +1,406 @@
+{
+  "source": "https://github.com/Emeka-Onwuepe/Polling_Units_in_Nigeria",
+  "source_commit": "4e1b9d78175e63014ce08aa39d746e51e0cd99b9",
+  "licence": "No licence stated; used with Yusuf's approval, pending confirmation",
+  "rows": {
+    "rows": 176846,
+    "matched_ward": 176846
+  },
+  "split_lgas": {
+    "senate": [],
+    "house_of_reps": [
+      "lagos/lagos-island: lagos island i, lagos island ii",
+      "lagos/mushin: mushin ii, mushin i",
+      "lagos/surulere: surulere ii, surulere i",
+      "lagos/oshodi-isolo: oshodi/isolo ii, oshodi/isolo i",
+      "rivers/port-harcourt: port harcourt i, port harcourt ii"
+    ]
+  },
+  "split_wards": {
+    "senate": [],
+    "house_of_reps": []
+  },
+  "lgas_without_data": [],
+  "per_state": {
+    "abia": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 8,
+        "expected": 8
+      }
+    },
+    "adamawa": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 8,
+        "expected": 8
+      }
+    },
+    "akwa-ibom": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 10,
+        "expected": 10
+      }
+    },
+    "anambra": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 11,
+        "expected": 11
+      }
+    },
+    "bauchi": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 12,
+        "expected": 12
+      }
+    },
+    "bayelsa": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 5,
+        "expected": 5
+      }
+    },
+    "benue": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 11,
+        "expected": 11
+      }
+    },
+    "borno": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 10,
+        "expected": 10
+      }
+    },
+    "cross-river": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 8,
+        "expected": 8
+      }
+    },
+    "delta": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 10,
+        "expected": 10
+      }
+    },
+    "ebonyi": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 6,
+        "expected": 6
+      }
+    },
+    "edo": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 9,
+        "expected": 9
+      }
+    },
+    "ekiti": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 6,
+        "expected": 6
+      }
+    },
+    "enugu": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 8,
+        "expected": 8
+      }
+    },
+    "fct": {
+      "senate": {
+        "found": 1,
+        "expected": 1
+      },
+      "house_of_reps": {
+        "found": 2,
+        "expected": 2
+      }
+    },
+    "gombe": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 6,
+        "expected": 6
+      }
+    },
+    "imo": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 10,
+        "expected": 10
+      }
+    },
+    "jigawa": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 11,
+        "expected": 11
+      }
+    },
+    "kaduna": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 16,
+        "expected": 16
+      }
+    },
+    "kano": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 24,
+        "expected": 24
+      }
+    },
+    "katsina": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 15,
+        "expected": 15
+      }
+    },
+    "kebbi": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 8,
+        "expected": 8
+      }
+    },
+    "kogi": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 9,
+        "expected": 9
+      }
+    },
+    "kwara": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 6,
+        "expected": 6
+      }
+    },
+    "lagos": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 24,
+        "expected": 24
+      }
+    },
+    "nasarawa": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 5,
+        "expected": 5
+      }
+    },
+    "niger": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 10,
+        "expected": 10
+      }
+    },
+    "ogun": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 9,
+        "expected": 9
+      }
+    },
+    "ondo": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 9,
+        "expected": 9
+      }
+    },
+    "osun": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 9,
+        "expected": 9
+      }
+    },
+    "oyo": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 14,
+        "expected": 14
+      }
+    },
+    "plateau": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 8,
+        "expected": 8
+      }
+    },
+    "rivers": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 13,
+        "expected": 13
+      }
+    },
+    "sokoto": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 11,
+        "expected": 11
+      }
+    },
+    "taraba": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 6,
+        "expected": 6
+      }
+    },
+    "yobe": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 6,
+        "expected": 6
+      }
+    },
+    "zamfara": {
+      "senate": {
+        "found": 3,
+        "expected": 3
+      },
+      "house_of_reps": {
+        "found": 7,
+        "expected": 7
+      }
+    }
+  },
+  "mismatches": [],
+  "totals": {
+    "senate": 109,
+    "house_of_reps": 360
+  },
+  "split_counts": {
+    "senate": 0,
+    "house_of_reps": 5
+  },
+  "unmatched_lga_codes": {}
+}

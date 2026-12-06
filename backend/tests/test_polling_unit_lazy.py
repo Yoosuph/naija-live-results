@@ -198,7 +198,7 @@ def test_admin_verification_supersedes_lazy_demo_result(
     assert after["polling_unit"]["valid_votes"] == 212
 
 
-def test_lazy_pu_result_caches_in_redis_when_configured(
+def test_lazy_pu_result_stable_with_redis_configured(
     client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
@@ -234,21 +234,21 @@ def test_lazy_pu_result_caches_in_redis_when_configured(
         db_session.add(pu)
         db_session.commit()
 
-        redis_key = f"nlr:pu-demo:r{race.id}:lagos:ikeja:demo-ward-01:24/11/01/777"
-        rc.delete(redis_key)
-
-        r1 = client.get(
+        url = (
             f"/api/results/polling-unit?race={race.id}&state=lagos&lga=ikeja"
             "&ward=demo-ward-01&pu_code=24-11-01-777"
         )
+        r1 = client.get(url)
         assert r1.status_code == 200
-        raw_cached = rc.get(redis_key)
-        assert raw_cached is not None
-        cached_obj = json.loads(raw_cached)
-        assert cached_obj["is_generated_demo"] is True
-        assert cached_obj["demo_notice"] == LAZY_DEMO_NOTICE
-        assert cached_obj["status"] == "unofficial"
-        rc.delete(redis_key)
+        result_cache.invalidate()
+        r2 = client.get(url)
+        assert r2.status_code == 200
+        unit1, unit2 = r1.json()["polling_unit"], r2.json()["polling_unit"]
+        # Deterministic: same tally on every computation, so no per-unit cache is needed
+        assert unit1["votes_by_candidate"] == unit2["votes_by_candidate"]
+        assert unit1["is_generated_demo"] is True
+        assert unit1["demo_notice"] == LAZY_DEMO_NOTICE
+        assert unit1["status"] == "unofficial"
     finally:
         reset_redis_clients()
         get_settings.cache_clear()

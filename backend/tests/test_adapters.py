@@ -18,7 +18,7 @@ from app.ingest.base import FetchContext, NormalisedResult, RawDocument
 from app.ingest.fetcher import PoliteFetcher, RobotsDisallowedError
 from app.ingest.normaliser import AdminUnitNormaliser
 from app.ingest.runner import ingest_normalised_results
-from app.models import DataPoint, UnmappedUnit
+from app.models import DataPoint, ResultRow, UnmappedUnit
 from sqlmodel import Session, select
 
 
@@ -121,7 +121,15 @@ async def test_demo_simulator_adapter_generates_results(db_session: Session) -> 
     docs = await adapter.fetch(FetchContext(session=db_session, demo_mode=True))
     assert len(docs) == 1
     parsed = await adapter.parse(docs[0])
-    assert len(parsed) == 2
+    # The fixture has one non-verified unit; verified units are never touched.
+    verified_codes = {
+        (r.state_slug, r.pu_code)
+        for r in db_session.exec(
+            select(ResultRow).where(ResultRow.level == "pu", ResultRow.status == "verified")
+        )
+    }
+    assert 1 <= len(parsed) <= 2
+    assert all((p.state, p.pu) not in verified_codes for p in parsed)
 
 
 @pytest.mark.asyncio

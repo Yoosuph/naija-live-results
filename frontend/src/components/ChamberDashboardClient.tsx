@@ -265,7 +265,9 @@ export function ChamberDashboardClient({
             mapSourceNote={
               office === "governorship"
                 ? "Includes 28 general-cycle states (2027) and 8 staggered off-cycle governorships (2024–2027). FCT has no governor."
-                : "Demo constituency groupings matched to INEC per-state seat counts. Click any state to inspect its constituency map."
+                : office === "senate" || office === "house_of_reps"
+                  ? "Constituencies from INEC polling unit assignments (Emeka-Onwuepe/Polling_Units_in_Nigeria). Click any state to inspect its constituency map."
+                  : "Demo constituency groupings matched to INEC per-state seat counts. Click any state to inspect its constituency map."
             }
           />
         </SectionErrorBoundary>

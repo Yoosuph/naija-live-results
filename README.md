@@ -187,6 +187,7 @@ registry.register(MySourceAdapter())
   - **Nigeria education facilities** (GRID3 / NMIS via HDX, **CC BY 4.0**) — `place` estimates (`src: "school"`).
   - **GRID3 NGA Health Facilities v3.0** (**CC BY 4.0**) — `place` estimates (`src: "health"`).
   - **OpenStreetMap contributors** (**ODbL 1.0**, `"© OpenStreetMap contributors"`) — `place` estimates (`src: "osm"`).
+- **Senate & House of Reps Constituencies:** The real senatorial district (109) and federal constituency (360) of every one of the 176,846 polling units comes from [`Emeka-Onwuepe/Polling_Units_in_Nigeria`](https://github.com/Emeka-Onwuepe/Polling_Units_in_Nigeria) (scraped from INEC IReV, commit `4e1b9d7`). **No licence stated; used with Yusuf's approval, pending confirmation.** Built into `backend/app/data/delimitation-federal.csv` (import report in `delimitation-federal-report.json`) by `scripts/delimitation/build_federal_delimitation.py`; the 5 LGAs split between federal constituencies (Lagos Island, Mushin, Surulere, Oshodi/Isolo, Port Harcourt) are drawn from ward polygons in `frontend/public/geo/districts/` by `scripts/delimitation/build_district_geo.py`. State Assembly constituencies remain demo groupings.
 - **Party Colours:** Party colours defined in `backend/app/parties.py` (exposed at `GET /api/parties`) are development placeholders chosen to remain colour-blind friendly and visually distinct from brand primary red (`#E0221E`). Confirm official party colour guidelines prior to production release.
 
 ---

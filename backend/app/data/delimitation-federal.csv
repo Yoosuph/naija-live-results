@@ -1,0 +1,1620 @@
+office,state_slug,constituency_slug,constituency_name,lga_slug,ward_slug,code,source_label
+senate,abia,abia-south,Abia South Senatorial District,aba-north,,SEN-ABIA-01,abia south
+senate,abia,abia-south,Abia South Senatorial District,aba-south,,SEN-ABIA-01,abia south
+senate,abia,abia-south,Abia South Senatorial District,obi-nwga,,SEN-ABIA-01,abia south
+senate,abia,abia-south,Abia South Senatorial District,ugwunagbo,,SEN-ABIA-01,abia south
+senate,abia,abia-south,Abia South Senatorial District,ukwa-east,,SEN-ABIA-01,abia south
+senate,abia,abia-south,Abia South Senatorial District,ukwa-west,,SEN-ABIA-01,abia south
+senate,abia,abia-north,Abia North Senatorial District,arochukwu,,SEN-ABIA-02,abia north
+senate,abia,abia-north,Abia North Senatorial District,bende,,SEN-ABIA-02,abia north
+senate,abia,abia-north,Abia North Senatorial District,isuikwuato,,SEN-ABIA-02,abia north
+senate,abia,abia-north,Abia North Senatorial District,ohafia,,SEN-ABIA-02,abia north
+senate,abia,abia-north,Abia North Senatorial District,umu-nneochi,,SEN-ABIA-02,abia north
+senate,abia,abia-central,Abia Central Senatorial District,ikwuano,,SEN-ABIA-03,abia central
+senate,abia,abia-central,Abia Central Senatorial District,isiala-ngwa-north,,SEN-ABIA-03,abia central
+senate,abia,abia-central,Abia Central Senatorial District,isiala-ngwa-south,,SEN-ABIA-03,abia central
+senate,abia,abia-central,Abia Central Senatorial District,osisioma-ngwa,,SEN-ABIA-03,abia central
+senate,abia,abia-central,Abia Central Senatorial District,umuahia-north,,SEN-ABIA-03,abia central
+senate,abia,abia-central,Abia Central Senatorial District,umuahia-south,,SEN-ABIA-03,abia central
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,demsa,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,ganye,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,guyuk,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,jada,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,lamurde,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,mayo-belwa,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,numan,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,shelleng,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-south,Adamawa South Senatorial District,toungo,,SEN-ADAMAWA-01,adamawa south
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,fufore,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,girei,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,gombi,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,hong,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,song,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,yola-north,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-central,Adamawa Central Senatorial District,yola-south,,SEN-ADAMAWA-02,ademawa central
+senate,adamawa,adamawa-north,Adamawa North Senatorial District,madagali,,SEN-ADAMAWA-03,adamawa north
+senate,adamawa,adamawa-north,Adamawa North Senatorial District,maiha,,SEN-ADAMAWA-03,adamawa north
+senate,adamawa,adamawa-north,Adamawa North Senatorial District,michika,,SEN-ADAMAWA-03,adamawa north
+senate,adamawa,adamawa-north,Adamawa North Senatorial District,mubi-north,,SEN-ADAMAWA-03,adamawa north
+senate,adamawa,adamawa-north,Adamawa North Senatorial District,mubi-south,,SEN-ADAMAWA-03,adamawa north
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,abak,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,essien-udim,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,etim-ekpo,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,ika,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,ikono,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,ikot-ekpene,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,ini,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,obot-akara,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,oruk-anam,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-north,Akwa Ibom North Senatorial District,ukanafun,,SEN-AKWA-IBOM-01,akwa ibom north west
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,eastern-obolo,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,eket,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,esit-eket,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,ibeno,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,ikot-abasi,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,mbo,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,mkpat-enin,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,okobo,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,onna,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,oron,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,udung-uko,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-south,Akwa Ibom South Senatorial District,urue-offong-oruko,,SEN-AKWA-IBOM-02,akwa ibom south
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,etinan,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,ibesikpo-asutan,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,ibiono-ibom,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,itu,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,nsit-atai,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,nsit-ibom,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,nsit-ubium,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,uruan,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,akwa-ibom,akwa-ibom-north-2,Akwa Ibom North Senatorial District,uyo,,SEN-AKWA-IBOM-03,akwa ibom north east
+senate,anambra,anambra-south,Anambra South Senatorial District,aguata,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-south,Anambra South Senatorial District,ekwusigo,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-south,Anambra South Senatorial District,ihiala,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-south,Anambra South Senatorial District,nnewi-north,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-south,Anambra South Senatorial District,nnewi-south,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-south,Anambra South Senatorial District,orumba-north,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-south,Anambra South Senatorial District,orumba-south,,SEN-ANAMBRA-01,anambra south
+senate,anambra,anambra-north,Anambra North Senatorial District,anambra-east,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-north,Anambra North Senatorial District,anambra-west,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-north,Anambra North Senatorial District,ayamelum,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-north,Anambra North Senatorial District,ogbaru,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-north,Anambra North Senatorial District,onitsha-north,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-north,Anambra North Senatorial District,onitsha-south,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-north,Anambra North Senatorial District,oyi,,SEN-ANAMBRA-02,anambra north
+senate,anambra,anambra-central,Anambra Central Senatorial District,anaocha,,SEN-ANAMBRA-03,anambra central
+senate,anambra,anambra-central,Anambra Central Senatorial District,awka-north,,SEN-ANAMBRA-03,anambra central
+senate,anambra,anambra-central,Anambra Central Senatorial District,awka-south,,SEN-ANAMBRA-03,anambra central
+senate,anambra,anambra-central,Anambra Central Senatorial District,dunukofia,,SEN-ANAMBRA-03,anambra central
+senate,anambra,anambra-central,Anambra Central Senatorial District,idemili-north,,SEN-ANAMBRA-03,anambra central
+senate,anambra,anambra-central,Anambra Central Senatorial District,idemili-south,,SEN-ANAMBRA-03,anambra central
+senate,anambra,anambra-central,Anambra Central Senatorial District,njikoka,,SEN-ANAMBRA-03,anambra central
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,alkaleri,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,bauchi,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,bogoro,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,dass,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,kirfi,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,tafawa-balewa,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-south,Bauchi South Senatorial District,toro,,SEN-BAUCHI-01,bauchi south
+senate,bauchi,bauchi-central,Bauchi Central Senatorial District,dambam,,SEN-BAUCHI-02,bauchi central
+senate,bauchi,bauchi-central,Bauchi Central Senatorial District,darazo,,SEN-BAUCHI-02,bauchi central
+senate,bauchi,bauchi-central,Bauchi Central Senatorial District,ganjuwa,,SEN-BAUCHI-02,bauchi central
+senate,bauchi,bauchi-central,Bauchi Central Senatorial District,misau,,SEN-BAUCHI-02,bauchi central
+senate,bauchi,bauchi-central,Bauchi Central Senatorial District,ningi,,SEN-BAUCHI-02,bauchi central
+senate,bauchi,bauchi-central,Bauchi Central Senatorial District,warji,,SEN-BAUCHI-02,bauchi central
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,gamawa,,SEN-BAUCHI-03,bauchi north
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,giade,,SEN-BAUCHI-03,bauchi north
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,itas-gadau,,SEN-BAUCHI-03,bauchi north
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,jama-are,,SEN-BAUCHI-03,bauchi north
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,katagum,,SEN-BAUCHI-03,bauchi north
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,shira,,SEN-BAUCHI-03,bauchi north
+senate,bauchi,bauchi-north,Bauchi North Senatorial District,zaki,,SEN-BAUCHI-03,bauchi north
+senate,bayelsa,bayelsa-east,Bayelsa East Senatorial District,brass,,SEN-BAYELSA-01,bayelsa east
+senate,bayelsa,bayelsa-east,Bayelsa East Senatorial District,nembe,,SEN-BAYELSA-01,bayelsa east
+senate,bayelsa,bayelsa-east,Bayelsa East Senatorial District,ogbia,,SEN-BAYELSA-01,bayelsa east
+senate,bayelsa,bayelsa-west,Bayelsa West Senatorial District,ekeremor,,SEN-BAYELSA-02,bayelsa west
+senate,bayelsa,bayelsa-west,Bayelsa West Senatorial District,sagbama,,SEN-BAYELSA-02,bayelsa west
+senate,bayelsa,bayelsa-central,Bayelsa Central Senatorial District,kolokuma-opokuma,,SEN-BAYELSA-03,bayelsa central
+senate,bayelsa,bayelsa-central,Bayelsa Central Senatorial District,southern-ijaw,,SEN-BAYELSA-03,bayelsa central
+senate,bayelsa,bayelsa-central,Bayelsa Central Senatorial District,yenegoa,,SEN-BAYELSA-03,bayelsa central
+senate,benue,benue-south,Benue South Senatorial District,ado,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,agatu,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,apa,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,obi,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,ogbadibo,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,ohimini,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,oju,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,okpokwu,,SEN-BENUE-01,benue south
+senate,benue,benue-south,Benue South Senatorial District,oturkpo,,SEN-BENUE-01,benue south
+senate,benue,benue-north,Benue North Senatorial District,buruku,,SEN-BENUE-02,benue north west
+senate,benue,benue-north,Benue North Senatorial District,gboko,,SEN-BENUE-02,benue north west
+senate,benue,benue-north,Benue North Senatorial District,guma,,SEN-BENUE-02,benue north west
+senate,benue,benue-north,Benue North Senatorial District,gwer-east,,SEN-BENUE-02,benue north west
+senate,benue,benue-north,Benue North Senatorial District,gwer-west,,SEN-BENUE-02,benue north west
+senate,benue,benue-north,Benue North Senatorial District,makurdi,,SEN-BENUE-02,benue north west
+senate,benue,benue-north,Benue North Senatorial District,tarka,,SEN-BENUE-02,benue north west
+senate,benue,benue-north-2,Benue North Senatorial District,katsina-ala,,SEN-BENUE-03,benue north east
+senate,benue,benue-north-2,Benue North Senatorial District,konshisha,,SEN-BENUE-03,benue north east
+senate,benue,benue-north-2,Benue North Senatorial District,kwande,,SEN-BENUE-03,benue north east
+senate,benue,benue-north-2,Benue North Senatorial District,logo,,SEN-BENUE-03,benue north east
+senate,benue,benue-north-2,Benue North Senatorial District,ukum,,SEN-BENUE-03,benue north east
+senate,benue,benue-north-2,Benue North Senatorial District,ushongo,,SEN-BENUE-03,benue north east
+senate,benue,benue-north-2,Benue North Senatorial District,vandeikya,,SEN-BENUE-03,benue north east
+senate,borno,borno-north,Borno North Senatorial District,abadam,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,gubio,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,guzamala,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,kaga,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,kukawa,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,magumeri,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,marte,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,mobbar,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,monguno,,SEN-BORNO-01,borno north
+senate,borno,borno-north,Borno North Senatorial District,nganzai,,SEN-BORNO-01,borno north
+senate,borno,borno-south,Borno South Senatorial District,askira-uba,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,bayo,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,biu,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,chibok,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,damboa,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,gwoza,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,hawul,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,kwaya-kusar,,SEN-BORNO-02,borno south
+senate,borno,borno-south,Borno South Senatorial District,shani,,SEN-BORNO-02,borno south
+senate,borno,borno-central,Borno Central Senatorial District,bama,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,dikwa,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,jere,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,kala-balge,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,konduga,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,mafa,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,maiduguri,,SEN-BORNO-03,borno central
+senate,borno,borno-central,Borno Central Senatorial District,ngala,,SEN-BORNO-03,borno central
+senate,cross-river,cross-river-central,Cross River Central Senatorial District,abi,,SEN-CROSS-RIVER-01,cross river central
+senate,cross-river,cross-river-central,Cross River Central Senatorial District,boki,,SEN-CROSS-RIVER-01,cross river central
+senate,cross-river,cross-river-central,Cross River Central Senatorial District,etung,,SEN-CROSS-RIVER-01,cross river central
+senate,cross-river,cross-river-central,Cross River Central Senatorial District,ikom,,SEN-CROSS-RIVER-01,cross river central
+senate,cross-river,cross-river-central,Cross River Central Senatorial District,obubra,,SEN-CROSS-RIVER-01,cross river central
+senate,cross-river,cross-river-central,Cross River Central Senatorial District,yakurr,,SEN-CROSS-RIVER-01,cross river central
+senate,cross-river,cross-river-south,Cross River South Senatorial District,akamkpa,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-south,Cross River South Senatorial District,akpabuyo,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-south,Cross River South Senatorial District,bakassi,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-south,Cross River South Senatorial District,biase,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-south,Cross River South Senatorial District,calabar-municipal,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-south,Cross River South Senatorial District,calabar-south,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-south,Cross River South Senatorial District,odukpani,,SEN-CROSS-RIVER-02,cross river south
+senate,cross-river,cross-river-north,Cross River North Senatorial District,bekwarra,,SEN-CROSS-RIVER-03,cross river north
+senate,cross-river,cross-river-north,Cross River North Senatorial District,obanliku,,SEN-CROSS-RIVER-03,cross river north
+senate,cross-river,cross-river-north,Cross River North Senatorial District,obudu,,SEN-CROSS-RIVER-03,cross river north
+senate,cross-river,cross-river-north,Cross River North Senatorial District,ogoja,,SEN-CROSS-RIVER-03,cross river north
+senate,cross-river,cross-river-north,Cross River North Senatorial District,yala,,SEN-CROSS-RIVER-03,cross river north
+senate,delta,delta-north,Delta North Senatorial District,aniocha-north,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,aniocha-south,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,ika-north-east,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,ika-south,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,ndokwa-east,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,ndokwa-west,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,oshimili-north,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,oshimili-south,,SEN-DELTA-01,deltal north
+senate,delta,delta-north,Delta North Senatorial District,ukwuani,,SEN-DELTA-01,deltal north
+senate,delta,delta-south,Delta South Senatorial District,bomadi,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,burutu,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,isoko-north,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,isoko-south,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,patani,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,warri-north,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,warri-south,,SEN-DELTA-02,deltal south
+senate,delta,delta-south,Delta South Senatorial District,warri-south-west,,SEN-DELTA-02,deltal south
+senate,delta,delta-central,Delta Central Senatorial District,ethiope-east,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,ethiope-west,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,okpe,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,sapele,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,udu,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,ughelli-north,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,ughelli-south,,SEN-DELTA-03,deltal central
+senate,delta,delta-central,Delta Central Senatorial District,uvwie,,SEN-DELTA-03,deltal central
+senate,ebonyi,ebonyi-north,Ebonyi North Senatorial District,abakaliki,,SEN-EBONYI-01,ebonyi north
+senate,ebonyi,ebonyi-north,Ebonyi North Senatorial District,ebonyi,,SEN-EBONYI-01,ebonyi north
+senate,ebonyi,ebonyi-north,Ebonyi North Senatorial District,izzi,,SEN-EBONYI-01,ebonyi north
+senate,ebonyi,ebonyi-north,Ebonyi North Senatorial District,ohaukwu,,SEN-EBONYI-01,ebonyi north
+senate,ebonyi,ebonyi-south,Ebonyi South Senatorial District,afikpo-north,,SEN-EBONYI-02,ebonyi south
+senate,ebonyi,ebonyi-south,Ebonyi South Senatorial District,afikpo-south,,SEN-EBONYI-02,ebonyi south
+senate,ebonyi,ebonyi-south,Ebonyi South Senatorial District,ivo,,SEN-EBONYI-02,ebonyi south
+senate,ebonyi,ebonyi-south,Ebonyi South Senatorial District,ohaozara,,SEN-EBONYI-02,ebonyi south
+senate,ebonyi,ebonyi-south,Ebonyi South Senatorial District,onicha,,SEN-EBONYI-02,ebonyi south
+senate,ebonyi,ebonyi-central,Ebonyi Central Senatorial District,ezza-north,,SEN-EBONYI-03,ebonyi central
+senate,ebonyi,ebonyi-central,Ebonyi Central Senatorial District,ezza-south,,SEN-EBONYI-03,ebonyi central
+senate,ebonyi,ebonyi-central,Ebonyi Central Senatorial District,ikwo,,SEN-EBONYI-03,ebonyi central
+senate,ebonyi,ebonyi-central,Ebonyi Central Senatorial District,ishielu,,SEN-EBONYI-03,ebonyi central
+senate,edo,edo-north,Edo North Senatorial District,akoko-edo,,SEN-EDO-01,edo north
+senate,edo,edo-north,Edo North Senatorial District,etsako-central,,SEN-EDO-01,edo north
+senate,edo,edo-north,Edo North Senatorial District,etsako-east,,SEN-EDO-01,edo north
+senate,edo,edo-north,Edo North Senatorial District,etsako-west,,SEN-EDO-01,edo north
+senate,edo,edo-north,Edo North Senatorial District,owan-east,,SEN-EDO-01,edo north
+senate,edo,edo-north,Edo North Senatorial District,owan-west,,SEN-EDO-01,edo north
+senate,edo,edo-south,Edo South Senatorial District,egor,,SEN-EDO-02,edo south
+senate,edo,edo-south,Edo South Senatorial District,ikpoba-okha,,SEN-EDO-02,edo south
+senate,edo,edo-south,Edo South Senatorial District,oredo,,SEN-EDO-02,edo south
+senate,edo,edo-south,Edo South Senatorial District,orhionmwon,,SEN-EDO-02,edo south
+senate,edo,edo-south,Edo South Senatorial District,ovia-north-east,,SEN-EDO-02,edo south
+senate,edo,edo-south,Edo South Senatorial District,ovia-south-west,,SEN-EDO-02,edo south
+senate,edo,edo-south,Edo South Senatorial District,uhunmwonde,,SEN-EDO-02,edo south
+senate,edo,edo-central,Edo Central Senatorial District,esan-central,,SEN-EDO-03,edo central
+senate,edo,edo-central,Edo Central Senatorial District,esan-north-east,,SEN-EDO-03,edo central
+senate,edo,edo-central,Edo Central Senatorial District,esan-south-east,,SEN-EDO-03,edo central
+senate,edo,edo-central,Edo Central Senatorial District,esan-west,,SEN-EDO-03,edo central
+senate,edo,edo-central,Edo Central Senatorial District,iguegben,,SEN-EDO-03,edo central
+senate,ekiti,ekiti-central,Ekiti Central Senatorial District,ado-ekiti,,SEN-EKITI-01,ekiti central
+senate,ekiti,ekiti-central,Ekiti Central Senatorial District,efon,,SEN-EKITI-01,ekiti central
+senate,ekiti,ekiti-central,Ekiti Central Senatorial District,ekiti-west,,SEN-EKITI-01,ekiti central
+senate,ekiti,ekiti-central,Ekiti Central Senatorial District,ijero,,SEN-EKITI-01,ekiti central
+senate,ekiti,ekiti-central,Ekiti Central Senatorial District,irepodun-ifelodun,,SEN-EKITI-01,ekiti central
+senate,ekiti,ekiti-south,Ekiti South Senatorial District,ekiti-east,,SEN-EKITI-02,ekiti south
+senate,ekiti,ekiti-south,Ekiti South Senatorial District,ekiti-south-west,,SEN-EKITI-02,ekiti south
+senate,ekiti,ekiti-south,Ekiti South Senatorial District,emure,,SEN-EKITI-02,ekiti south
+senate,ekiti,ekiti-south,Ekiti South Senatorial District,gbonyin,,SEN-EKITI-02,ekiti south
+senate,ekiti,ekiti-south,Ekiti South Senatorial District,ikere,,SEN-EKITI-02,ekiti south
+senate,ekiti,ekiti-south,Ekiti South Senatorial District,ise-orun,,SEN-EKITI-02,ekiti south
+senate,ekiti,ekiti-north,Ekiti North Senatorial District,ido-osi,,SEN-EKITI-03,ekiti north
+senate,ekiti,ekiti-north,Ekiti North Senatorial District,ikole,,SEN-EKITI-03,ekiti north
+senate,ekiti,ekiti-north,Ekiti North Senatorial District,ilejemeje,,SEN-EKITI-03,ekiti north
+senate,ekiti,ekiti-north,Ekiti North Senatorial District,moba,,SEN-EKITI-03,ekiti north
+senate,ekiti,ekiti-north,Ekiti North Senatorial District,oye,,SEN-EKITI-03,ekiti north
+senate,enugu,enugu-west,Enugu West Senatorial District,aninri,,SEN-ENUGU-01,enugu west
+senate,enugu,enugu-west,Enugu West Senatorial District,awgu,,SEN-ENUGU-01,enugu west
+senate,enugu,enugu-west,Enugu West Senatorial District,ezeagu,,SEN-ENUGU-01,enugu west
+senate,enugu,enugu-west,Enugu West Senatorial District,oji-river,,SEN-ENUGU-01,enugu west
+senate,enugu,enugu-west,Enugu West Senatorial District,udi,,SEN-ENUGU-01,enugu west
+senate,enugu,enugu-east,Enugu East Senatorial District,enugu-east,,SEN-ENUGU-02,enugu east
+senate,enugu,enugu-east,Enugu East Senatorial District,enugu-north,,SEN-ENUGU-02,enugu east
+senate,enugu,enugu-east,Enugu East Senatorial District,enugu-south,,SEN-ENUGU-02,enugu east
+senate,enugu,enugu-east,Enugu East Senatorial District,isi-uzo,,SEN-ENUGU-02,enugu east
+senate,enugu,enugu-east,Enugu East Senatorial District,nkanu-east,,SEN-ENUGU-02,enugu east
+senate,enugu,enugu-east,Enugu East Senatorial District,nkanu-west,,SEN-ENUGU-02,enugu east
+senate,enugu,enugu-north,Enugu North Senatorial District,igbo-etiti,,SEN-ENUGU-03,enugu north
+senate,enugu,enugu-north,Enugu North Senatorial District,igbo-eze-north,,SEN-ENUGU-03,enugu north
+senate,enugu,enugu-north,Enugu North Senatorial District,igbo-eze-south,,SEN-ENUGU-03,enugu north
+senate,enugu,enugu-north,Enugu North Senatorial District,nsukka,,SEN-ENUGU-03,enugu north
+senate,enugu,enugu-north,Enugu North Senatorial District,udenu,,SEN-ENUGU-03,enugu north
+senate,enugu,enugu-north,Enugu North Senatorial District,uzo-uwani,,SEN-ENUGU-03,enugu north
+senate,fct,fct,FCT Senatorial District,abaji,,SEN-FCT-01,fct
+senate,fct,fct,FCT Senatorial District,bwari,,SEN-FCT-01,fct
+senate,fct,fct,FCT Senatorial District,gwagwalada,,SEN-FCT-01,fct
+senate,fct,fct,FCT Senatorial District,kuje,,SEN-FCT-01,fct
+senate,fct,fct,FCT Senatorial District,kwali,,SEN-FCT-01,fct
+senate,fct,fct,FCT Senatorial District,municipal-area-council,,SEN-FCT-01,fct
+senate,gombe,gombe-central,Gombe Central Senatorial District,akko,,SEN-GOMBE-01,gombe central
+senate,gombe,gombe-central,Gombe Central Senatorial District,yamaltu-deba,,SEN-GOMBE-01,gombe central
+senate,gombe,gombe-south,Gombe South Senatorial District,balanga,,SEN-GOMBE-02,gombe south
+senate,gombe,gombe-south,Gombe South Senatorial District,billiri,,SEN-GOMBE-02,gombe south
+senate,gombe,gombe-south,Gombe South Senatorial District,kaltungo,,SEN-GOMBE-02,gombe south
+senate,gombe,gombe-south,Gombe South Senatorial District,shomgom,,SEN-GOMBE-02,gombe south
+senate,gombe,gombe-north,Gombe North Senatorial District,dukku,,SEN-GOMBE-03,gombe north
+senate,gombe,gombe-north,Gombe North Senatorial District,funakaye,,SEN-GOMBE-03,gombe north
+senate,gombe,gombe-north,Gombe North Senatorial District,gombe,,SEN-GOMBE-03,gombe north
+senate,gombe,gombe-north,Gombe North Senatorial District,kwami,,SEN-GOMBE-03,gombe north
+senate,gombe,gombe-north,Gombe North Senatorial District,nafada,,SEN-GOMBE-03,gombe north
+senate,imo,imo-east,Imo East Senatorial District,aboh-mbaise,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,ahiazu-mbaise,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,ezinihitte,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,ikeduru,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,mbatoli,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,ngor-okpala,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,owerri-municipal,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,owerri-north,,SEN-IMO-01,imo east
+senate,imo,imo-east,Imo East Senatorial District,owerri-west,,SEN-IMO-01,imo east
+senate,imo,imo-north,Imo North Senatorial District,ehime-mbano,,SEN-IMO-02,imo north
+senate,imo,imo-north,Imo North Senatorial District,ihitte-uboma,,SEN-IMO-02,imo north
+senate,imo,imo-north,Imo North Senatorial District,isiala-mbano,,SEN-IMO-02,imo north
+senate,imo,imo-north,Imo North Senatorial District,obowo,,SEN-IMO-02,imo north
+senate,imo,imo-north,Imo North Senatorial District,okigwe,,SEN-IMO-02,imo north
+senate,imo,imo-north,Imo North Senatorial District,onuimo,,SEN-IMO-02,imo north
+senate,imo,imo-west,Imo West Senatorial District,ideato-north,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,ideato-south,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,isu,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,njaba,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,nkwerre,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,nwangele,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,oguta,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,ohaji-egbema,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,orlu,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,orsu,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,oru-east,,SEN-IMO-03,imo west
+senate,imo,imo-west,Imo West Senatorial District,oru-west,,SEN-IMO-03,imo west
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,auyo,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,biriniwa,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,guri,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,hadejia,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,kafin-hausa,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,kaugama,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,kiri-kasama,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-east,Jigawa North-East Senatorial District,malam-madori,,SEN-JIGAWA-01,jigawa north-east
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,babura,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,gagarawa,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,garki,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,gumel,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,gwiwa,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,kazaure,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,maigatari,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,ringim,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,roni,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,sule-tankarkar,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,taura,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-north-west,Jigawa North-West Senatorial District,yankwashi,,SEN-JIGAWA-02,jigawa north-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,birnin-kudu,,SEN-JIGAWA-03,jigawa south-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,buji,,SEN-JIGAWA-03,jigawa south-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,dutse,,SEN-JIGAWA-03,jigawa south-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,gwaram,,SEN-JIGAWA-03,jigawa south-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,jahun,,SEN-JIGAWA-03,jigawa south-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,kiyawa,,SEN-JIGAWA-03,jigawa south-west
+senate,jigawa,jigawa-south-west,Jigawa South-West Senatorial District,miga,,SEN-JIGAWA-03,jigawa south-west
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,birnin-gwari,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,chikun,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,giwa,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,igabi,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,kaduna-north,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,kaduna-south,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-central,Kaduna Central Senatorial District,kajuru,,SEN-KADUNA-01,kaduna central
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,ikara,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,kubau,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,kudan,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,lere,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,makarfi,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,sabon-gari,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,soba,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-north,Kaduna North Senatorial District,zaria,,SEN-KADUNA-02,kaduna north
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,jaba,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,jema-a,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,kachia,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,kagarko,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,kaura,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,kauru,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,sanga,,SEN-KADUNA-03,kaduna south
+senate,kaduna,kaduna-south,Kaduna South Senatorial District,zangon-kataf,,SEN-KADUNA-03,kaduna south
+senate,kano,kano-south,Kano South Senatorial District,ajingi,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,albasu,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,bebeji,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,bunkure,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,doguwa,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,garko,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,gaya,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,karaye,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,kibiya,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,kiru,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,rano,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,rogo,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,sumaila,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,takai,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,tudun-wada,,SEN-KANO-01,kano south
+senate,kano,kano-south,Kano South Senatorial District,wudil,,SEN-KANO-01,kano south
+senate,kano,kano-north,Kano North Senatorial District,bagwai,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,bichi,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,dambatta,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,dawakin-tofa,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,gabasawa,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,gwarzo,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,kabo,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,kunchi,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,makoda,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,rimin-gado,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,shanono,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,tofa,,SEN-KANO-02,kano north
+senate,kano,kano-north,Kano North Senatorial District,tsanyawa,,SEN-KANO-02,kano north
+senate,kano,kano-central,Kano Central Senatorial District,dala,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,dawakin-kudu,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,fagge,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,garun-malam,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,gezawa,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,gwale,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,kano-municipal,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,kumbotso,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,kura,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,madobi,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,minjibir,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,nassarawa,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,tarauni,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,ungogo,,SEN-KANO-03,kano central
+senate,kano,kano-central,Kano Central Senatorial District,warawa,,SEN-KANO-03,kano central
+senate,katsina,katsina-south,Katsina South Senatorial District,bakori,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,dandume,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,danja,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,faskari,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,funtua,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,kafur,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,kankara,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,malumfashi,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,matazu,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,musawa,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-south,Katsina South Senatorial District,sabuwa,,SEN-KATSINA-01,katsina south
+senate,katsina,katsina-central,Katsina Central Senatorial District,batagarawa,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,batsari,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,charanchi,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,dan-musa,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,dutsin-ma,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,jibia,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,kaita,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,katsina,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,kurfi,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,rimi,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-central,Katsina Central Senatorial District,safana,,SEN-KATSINA-02,katsina central
+senate,katsina,katsina-north,Katsina North Senatorial District,baure,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,bindawa,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,daura,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,dutsi,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,ingawa,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,kankia,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,kusada,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,mai-adua,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,mani,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,mashi,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,sandamu,,SEN-KATSINA-03,katsina north
+senate,katsina,katsina-north,Katsina North Senatorial District,zango,,SEN-KATSINA-03,katsina north
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,aleiro,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,birnin-kebbi,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,bunza,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,gwandu,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,jega,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,kalgo,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,koko-besse,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-central,Kebbi Central Senatorial District,maiyama,,SEN-KEBBI-01,kebbi central
+senate,kebbi,kebbi-north,Kebbi North Senatorial District,arewa-dandi,,SEN-KEBBI-02,kebbi north
+senate,kebbi,kebbi-north,Kebbi North Senatorial District,argungu,,SEN-KEBBI-02,kebbi north
+senate,kebbi,kebbi-north,Kebbi North Senatorial District,augie,,SEN-KEBBI-02,kebbi north
+senate,kebbi,kebbi-north,Kebbi North Senatorial District,bagudu,,SEN-KEBBI-02,kebbi north
+senate,kebbi,kebbi-north,Kebbi North Senatorial District,dandi,,SEN-KEBBI-02,kebbi north
+senate,kebbi,kebbi-north,Kebbi North Senatorial District,suru,,SEN-KEBBI-02,kebbi north
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,fakai,,SEN-KEBBI-03,kebbi south
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,ngaski,,SEN-KEBBI-03,kebbi south
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,sakaba,,SEN-KEBBI-03,kebbi south
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,shanga,,SEN-KEBBI-03,kebbi south
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,wasagu-danko,,SEN-KEBBI-03,kebbi south
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,yauri,,SEN-KEBBI-03,kebbi south
+senate,kebbi,kebbi-south,Kebbi South Senatorial District,zuru,,SEN-KEBBI-03,kebbi south
+senate,kogi,kogi-central,Kogi Central Senatorial District,adavi,,SEN-KOGI-01,kogi central
+senate,kogi,kogi-central,Kogi Central Senatorial District,ajaokuta,,SEN-KOGI-01,kogi central
+senate,kogi,kogi-central,Kogi Central Senatorial District,ogori-magongo,,SEN-KOGI-01,kogi central
+senate,kogi,kogi-central,Kogi Central Senatorial District,okehi,,SEN-KOGI-01,kogi central
+senate,kogi,kogi-central,Kogi Central Senatorial District,okene,,SEN-KOGI-01,kogi central
+senate,kogi,kogi-east,Kogi East Senatorial District,ankpa,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,bassa,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,dekina,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,ibaji,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,idah,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,igalamela-odolu,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,ofu,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,olamaboro,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-east,Kogi East Senatorial District,omala,,SEN-KOGI-02,kogi east
+senate,kogi,kogi-west,Kogi West Senatorial District,ijumu,,SEN-KOGI-03,kogi west
+senate,kogi,kogi-west,Kogi West Senatorial District,kabba-bunu,,SEN-KOGI-03,kogi west
+senate,kogi,kogi-west,Kogi West Senatorial District,kogi,,SEN-KOGI-03,kogi west
+senate,kogi,kogi-west,Kogi West Senatorial District,lokoja,,SEN-KOGI-03,kogi west
+senate,kogi,kogi-west,Kogi West Senatorial District,mopa-muro,,SEN-KOGI-03,kogi west
+senate,kogi,kogi-west,Kogi West Senatorial District,yagba-east,,SEN-KOGI-03,kogi west
+senate,kogi,kogi-west,Kogi West Senatorial District,yagba-west,,SEN-KOGI-03,kogi west
+senate,kwara,kwara-central,Kwara Central Senatorial District,asa,,SEN-KWARA-01,kwara central
+senate,kwara,kwara-central,Kwara Central Senatorial District,ilorin-east,,SEN-KWARA-01,kwara central
+senate,kwara,kwara-central,Kwara Central Senatorial District,ilorin-south,,SEN-KWARA-01,kwara central
+senate,kwara,kwara-central,Kwara Central Senatorial District,ilorin-west,,SEN-KWARA-01,kwara central
+senate,kwara,kwara-north,Kwara North Senatorial District,baruten,,SEN-KWARA-02,kwara north
+senate,kwara,kwara-north,Kwara North Senatorial District,edu,,SEN-KWARA-02,kwara north
+senate,kwara,kwara-north,Kwara North Senatorial District,kaiama,,SEN-KWARA-02,kwara north
+senate,kwara,kwara-north,Kwara North Senatorial District,moro,,SEN-KWARA-02,kwara north
+senate,kwara,kwara-north,Kwara North Senatorial District,pategi,,SEN-KWARA-02,kwara north
+senate,kwara,kwara-south,Kwara South Senatorial District,ekiti,,SEN-KWARA-03,kwara south
+senate,kwara,kwara-south,Kwara South Senatorial District,ifelodun,,SEN-KWARA-03,kwara south
+senate,kwara,kwara-south,Kwara South Senatorial District,irepodun,,SEN-KWARA-03,kwara south
+senate,kwara,kwara-south,Kwara South Senatorial District,isin,,SEN-KWARA-03,kwara south
+senate,kwara,kwara-south,Kwara South Senatorial District,offa,,SEN-KWARA-03,kwara south
+senate,kwara,kwara-south,Kwara South Senatorial District,oke-ero,,SEN-KWARA-03,kwara south
+senate,kwara,kwara-south,Kwara South Senatorial District,oyun,,SEN-KWARA-03,kwara south
+senate,lagos,lagos-west,Lagos West Senatorial District,agege,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,ajeromi-ifelodun,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,alimosho,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,amuwo-odofin,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,badagry,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,ifako-ijaye,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,ikeja,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,mushin,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,ojo,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-west,Lagos West Senatorial District,oshodi-isolo,,SEN-LAGOS-01,lagos west
+senate,lagos,lagos-central,Lagos Central Senatorial District,apapa,,SEN-LAGOS-02,lagos central
+senate,lagos,lagos-central,Lagos Central Senatorial District,eti-osa,,SEN-LAGOS-02,lagos central
+senate,lagos,lagos-central,Lagos Central Senatorial District,lagos-island,,SEN-LAGOS-02,lagos central
+senate,lagos,lagos-central,Lagos Central Senatorial District,lagos-mainland,,SEN-LAGOS-02,lagos central
+senate,lagos,lagos-central,Lagos Central Senatorial District,surulere,,SEN-LAGOS-02,lagos central
+senate,lagos,lagos-east,Lagos East Senatorial District,epe,,SEN-LAGOS-03,lagos east
+senate,lagos,lagos-east,Lagos East Senatorial District,ibeju-lekki,,SEN-LAGOS-03,lagos east
+senate,lagos,lagos-east,Lagos East Senatorial District,ikorodu,,SEN-LAGOS-03,lagos east
+senate,lagos,lagos-east,Lagos East Senatorial District,kosofe,,SEN-LAGOS-03,lagos east
+senate,lagos,lagos-east,Lagos East Senatorial District,shomolu,,SEN-LAGOS-03,lagos east
+senate,nasarawa,nasarawa-north,Nasarawa North Senatorial District,akwanga,,SEN-NASARAWA-01,nassarawa north
+senate,nasarawa,nasarawa-north,Nasarawa North Senatorial District,nasarawa-egon,,SEN-NASARAWA-01,nassarawa north
+senate,nasarawa,nasarawa-north,Nasarawa North Senatorial District,wamba,,SEN-NASARAWA-01,nassarawa north
+senate,nasarawa,nasarawa-south,Nasarawa South Senatorial District,awe,,SEN-NASARAWA-02,nassarawa south
+senate,nasarawa,nasarawa-south,Nasarawa South Senatorial District,doma,,SEN-NASARAWA-02,nassarawa south
+senate,nasarawa,nasarawa-south,Nasarawa South Senatorial District,keana,,SEN-NASARAWA-02,nassarawa south
+senate,nasarawa,nasarawa-south,Nasarawa South Senatorial District,lafia,,SEN-NASARAWA-02,nassarawa south
+senate,nasarawa,nasarawa-south,Nasarawa South Senatorial District,obi,,SEN-NASARAWA-02,nassarawa south
+senate,nasarawa,nasarawa-west,Nasarawa West Senatorial District,karu,,SEN-NASARAWA-03,nassarawa west
+senate,nasarawa,nasarawa-west,Nasarawa West Senatorial District,keffi,,SEN-NASARAWA-03,nassarawa west
+senate,nasarawa,nasarawa-west,Nasarawa West Senatorial District,kokona,,SEN-NASARAWA-03,nassarawa west
+senate,nasarawa,nasarawa-west,Nasarawa West Senatorial District,nasarawa,,SEN-NASARAWA-03,nassarawa west
+senate,nasarawa,nasarawa-west,Nasarawa West Senatorial District,toto,,SEN-NASARAWA-03,nassarawa west
+senate,niger,niger-south,Niger South Senatorial District,agaie,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,bida,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,edati,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,gbako,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,katcha,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,lapai,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,lavun,,SEN-NIGER-01,niger south
+senate,niger,niger-south,Niger South Senatorial District,mokwa,,SEN-NIGER-01,niger south
+senate,niger,niger-north,Niger North Senatorial District,agwara,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,borgu,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,kontagora,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,magama,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,mariga,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,mashegu,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,rijau,,SEN-NIGER-02,niger north
+senate,niger,niger-north,Niger North Senatorial District,wushishi,,SEN-NIGER-02,niger north
+senate,niger,niger-east,Niger East Senatorial District,bosso,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,chanchaga,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,gurara,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,munya,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,paikoro,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,rafi,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,shiroro,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,suleja,,SEN-NIGER-03,niger east
+senate,niger,niger-east,Niger East Senatorial District,tafa,,SEN-NIGER-03,niger east
+senate,ogun,ogun-central,Ogun Central Senatorial District,abeokuta-north,,SEN-OGUN-01,ogun central
+senate,ogun,ogun-central,Ogun Central Senatorial District,abeokuta-south,,SEN-OGUN-01,ogun central
+senate,ogun,ogun-central,Ogun Central Senatorial District,ewekoro,,SEN-OGUN-01,ogun central
+senate,ogun,ogun-central,Ogun Central Senatorial District,ifo,,SEN-OGUN-01,ogun central
+senate,ogun,ogun-central,Ogun Central Senatorial District,obafemi-owode,,SEN-OGUN-01,ogun central
+senate,ogun,ogun-central,Ogun Central Senatorial District,odeda,,SEN-OGUN-01,ogun central
+senate,ogun,ogun-west,Ogun West Senatorial District,ado-odo-ota,,SEN-OGUN-02,ogun west
+senate,ogun,ogun-west,Ogun West Senatorial District,imeko-afon,,SEN-OGUN-02,ogun west
+senate,ogun,ogun-west,Ogun West Senatorial District,ipokia,,SEN-OGUN-02,ogun west
+senate,ogun,ogun-west,Ogun West Senatorial District,yewa-north,,SEN-OGUN-02,ogun west
+senate,ogun,ogun-west,Ogun West Senatorial District,yewa-south,,SEN-OGUN-02,ogun west
+senate,ogun,ogun-east,Ogun East Senatorial District,ijebu-east,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,ijebu-north,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,ijebu-north-east,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,ijebu-ode,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,ikenne,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,odogbolu,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,ogun-waterside,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,remo-north,,SEN-OGUN-03,ogun east
+senate,ogun,ogun-east,Ogun East Senatorial District,shagamu,,SEN-OGUN-03,ogun east
+senate,ondo,ondo-north,Ondo North Senatorial District,akoko-north-east,,SEN-ONDO-01,ondo north
+senate,ondo,ondo-north,Ondo North Senatorial District,akoko-north-west,,SEN-ONDO-01,ondo north
+senate,ondo,ondo-north,Ondo North Senatorial District,akoko-south-east,,SEN-ONDO-01,ondo north
+senate,ondo,ondo-north,Ondo North Senatorial District,akoko-south-west,,SEN-ONDO-01,ondo north
+senate,ondo,ondo-north,Ondo North Senatorial District,ose,,SEN-ONDO-01,ondo north
+senate,ondo,ondo-north,Ondo North Senatorial District,owo,,SEN-ONDO-01,ondo north
+senate,ondo,ondo-central,Ondo Central Senatorial District,akure-north,,SEN-ONDO-02,ondo central
+senate,ondo,ondo-central,Ondo Central Senatorial District,akure-south,,SEN-ONDO-02,ondo central
+senate,ondo,ondo-central,Ondo Central Senatorial District,idanre,,SEN-ONDO-02,ondo central
+senate,ondo,ondo-central,Ondo Central Senatorial District,ifedore,,SEN-ONDO-02,ondo central
+senate,ondo,ondo-central,Ondo Central Senatorial District,ondo-east,,SEN-ONDO-02,ondo central
+senate,ondo,ondo-central,Ondo Central Senatorial District,ondo-west,,SEN-ONDO-02,ondo central
+senate,ondo,ondo-south,Ondo South Senatorial District,ese-odo,,SEN-ONDO-03,ondo south
+senate,ondo,ondo-south,Ondo South Senatorial District,ilaje,,SEN-ONDO-03,ondo south
+senate,ondo,ondo-south,Ondo South Senatorial District,ile-oluji-okeigbo,,SEN-ONDO-03,ondo south
+senate,ondo,ondo-south,Ondo South Senatorial District,irele,,SEN-ONDO-03,ondo south
+senate,ondo,ondo-south,Ondo South Senatorial District,odigbo,,SEN-ONDO-03,ondo south
+senate,ondo,ondo-south,Ondo South Senatorial District,okitipupa,,SEN-ONDO-03,ondo south
+senate,osun,osun-east,Osun East Senatorial District,atakunmosa-east,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,atakunmosa-west,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,ife-central,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,ife-east,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,ife-north,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,ife-south,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,ilesha-east,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,ilesha-west,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,obokun,,SEN-OSUN-01,osun east
+senate,osun,osun-east,Osun East Senatorial District,oriade,,SEN-OSUN-01,osun east
+senate,osun,osun-west,Osun West Senatorial District,ayedade,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,ayedire,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,ede-north,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,ede-south,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,egbedore,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,ejigbo,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,irewole,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,isokan,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,iwo,,SEN-OSUN-02,osun west
+senate,osun,osun-west,Osun West Senatorial District,ola-oluwa,,SEN-OSUN-02,osun west
+senate,osun,osun-central,Osun Central Senatorial District,boluwaduro,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,boripe,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,ifedayo,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,ifelodun,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,ila,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,irepodun,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,odo-otin,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,olorunda,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,orolu,,SEN-OSUN-03,osun central
+senate,osun,osun-central,Osun Central Senatorial District,osogbo,,SEN-OSUN-03,osun central
+senate,oyo,oyo-central,Oyo Central Senatorial District,afijio,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,akinyele,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,atiba,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,egbeda,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,lagelu,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,ogo-oluwa,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,oluyole,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,ona-ara,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,oyo-east,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,oyo-west,,SEN-OYO-01,oyo central
+senate,oyo,oyo-central,Oyo Central Senatorial District,surulere,,SEN-OYO-01,oyo central
+senate,oyo,oyo-north,Oyo North Senatorial District,atisbo,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,irepo,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,iseyin,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,itesiwaju,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,iwajowa,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,kajola,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,ogbomosho-north,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,ogbomosho-south,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,olorunsogo,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,orelope,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,ori-ire,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,saki-east,,SEN-OYO-02,oyo north
+senate,oyo,oyo-north,Oyo North Senatorial District,saki-west,,SEN-OYO-02,oyo north
+senate,oyo,oyo-south,Oyo South Senatorial District,ibadan-north,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibadan-north-east,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibadan-north-west,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibadan-south-east,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibadan-south-west,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibarapa-central,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibarapa-east,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ibarapa-north,,SEN-OYO-03,oyo south
+senate,oyo,oyo-south,Oyo South Senatorial District,ido,,SEN-OYO-03,oyo south
+senate,plateau,plateau-north,Plateau North Senatorial District,barkin-ladi,,SEN-PLATEAU-01,plateau north
+senate,plateau,plateau-north,Plateau North Senatorial District,bassa,,SEN-PLATEAU-01,plateau north
+senate,plateau,plateau-north,Plateau North Senatorial District,jos-east,,SEN-PLATEAU-01,plateau north
+senate,plateau,plateau-north,Plateau North Senatorial District,jos-north,,SEN-PLATEAU-01,plateau north
+senate,plateau,plateau-north,Plateau North Senatorial District,jos-south,,SEN-PLATEAU-01,plateau north
+senate,plateau,plateau-north,Plateau North Senatorial District,riyom,,SEN-PLATEAU-01,plateau north
+senate,plateau,plateau-central,Plateau Central Senatorial District,bokkos,,SEN-PLATEAU-02,plateau central
+senate,plateau,plateau-central,Plateau Central Senatorial District,kanam,,SEN-PLATEAU-02,plateau central
+senate,plateau,plateau-central,Plateau Central Senatorial District,kanke,,SEN-PLATEAU-02,plateau central
+senate,plateau,plateau-central,Plateau Central Senatorial District,mangu,,SEN-PLATEAU-02,plateau central
+senate,plateau,plateau-central,Plateau Central Senatorial District,pankshin,,SEN-PLATEAU-02,plateau central
+senate,plateau,plateau-south,Plateau South Senatorial District,langtang-north,,SEN-PLATEAU-03,plateau south
+senate,plateau,plateau-south,Plateau South Senatorial District,langtang-south,,SEN-PLATEAU-03,plateau south
+senate,plateau,plateau-south,Plateau South Senatorial District,mikang,,SEN-PLATEAU-03,plateau south
+senate,plateau,plateau-south,Plateau South Senatorial District,qua-an-pan,,SEN-PLATEAU-03,plateau south
+senate,plateau,plateau-south,Plateau South Senatorial District,shendam,,SEN-PLATEAU-03,plateau south
+senate,plateau,plateau-south,Plateau South Senatorial District,wase,,SEN-PLATEAU-03,plateau south
+senate,rivers,rivers-west,Rivers West Senatorial District,abua-odual,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,ahoada-east,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,ahoada-west,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,akuku-toru,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,asari-toru,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,bonny,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,degema,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-west,Rivers West Senatorial District,ogba-egbema-ndoni,,SEN-RIVERS-01,rivers west
+senate,rivers,rivers-south,Rivers South Senatorial District,andoni,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-south,Rivers South Senatorial District,eleme,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-south,Rivers South Senatorial District,gokana,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-south,Rivers South Senatorial District,khana,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-south,Rivers South Senatorial District,opobo-nkoro,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-south,Rivers South Senatorial District,oyigbo,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-south,Rivers South Senatorial District,tai,,SEN-RIVERS-02,rivers south east
+senate,rivers,rivers-east,Rivers East Senatorial District,emuoha,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,etche,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,ikwerre,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,obio-akpor,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,ogu-bolo,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,okrika,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,omumma,,SEN-RIVERS-03,rivers east
+senate,rivers,rivers-east,Rivers East Senatorial District,port-harcourt,,SEN-RIVERS-03,rivers east
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,binji,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,gudu,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,kware,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,silame,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,sokoto-north,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,sokoto-south,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,tangaza,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-north,Sokoto North Senatorial District,wamakko,,SEN-SOKOTO-01,sokoto north
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,bodinga,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,dange-shuni,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,kebbe,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,shagari,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,tambuwal,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,tureta,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-south,Sokoto South Senatorial District,yabo,,SEN-SOKOTO-02,sokoto south
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,gada,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,goronyo,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,gwadabawa,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,illela,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,isa,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,rabah,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,sabon-birni,,SEN-SOKOTO-03,sokoto east
+senate,sokoto,sokoto-east,Sokoto East Senatorial District,wurno,,SEN-SOKOTO-03,sokoto east
+senate,taraba,taraba-north,Taraba North Senatorial District,ardo-kola,,SEN-TARABA-01,taraba north
+senate,taraba,taraba-north,Taraba North Senatorial District,jalingo,,SEN-TARABA-01,taraba north
+senate,taraba,taraba-north,Taraba North Senatorial District,karim-lamido,,SEN-TARABA-01,taraba north
+senate,taraba,taraba-north,Taraba North Senatorial District,lau,,SEN-TARABA-01,taraba north
+senate,taraba,taraba-north,Taraba North Senatorial District,yorro,,SEN-TARABA-01,taraba north
+senate,taraba,taraba-north,Taraba North Senatorial District,zing,,SEN-TARABA-01,taraba north
+senate,taraba,taraba-central,Taraba Central Senatorial District,bali,,SEN-TARABA-02,taraba central
+senate,taraba,taraba-central,Taraba Central Senatorial District,gashaka,,SEN-TARABA-02,taraba central
+senate,taraba,taraba-central,Taraba Central Senatorial District,gassol,,SEN-TARABA-02,taraba central
+senate,taraba,taraba-central,Taraba Central Senatorial District,kurmi,,SEN-TARABA-02,taraba central
+senate,taraba,taraba-central,Taraba Central Senatorial District,sardauna,,SEN-TARABA-02,taraba central
+senate,taraba,taraba-south,Taraba South Senatorial District,donga,,SEN-TARABA-03,taraba south
+senate,taraba,taraba-south,Taraba South Senatorial District,ibi,,SEN-TARABA-03,taraba south
+senate,taraba,taraba-south,Taraba South Senatorial District,takum,,SEN-TARABA-03,taraba south
+senate,taraba,taraba-south,Taraba South Senatorial District,ussa,,SEN-TARABA-03,taraba south
+senate,taraba,taraba-south,Taraba South Senatorial District,wukari,,SEN-TARABA-03,taraba south
+senate,yobe,yobe-north,Yobe North Senatorial District,bade,,SEN-YOBE-01,yobe north
+senate,yobe,yobe-north,Yobe North Senatorial District,jakusko,,SEN-YOBE-01,yobe north
+senate,yobe,yobe-north,Yobe North Senatorial District,karasuwa,,SEN-YOBE-01,yobe north
+senate,yobe,yobe-north,Yobe North Senatorial District,machina,,SEN-YOBE-01,yobe north
+senate,yobe,yobe-north,Yobe North Senatorial District,nguru,,SEN-YOBE-01,yobe north
+senate,yobe,yobe-north,Yobe North Senatorial District,yusufari,,SEN-YOBE-01,yobe north
+senate,yobe,yobe-east,Yobe East Senatorial District,bursari,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-east,Yobe East Senatorial District,damaturu,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-east,Yobe East Senatorial District,geidam,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-east,Yobe East Senatorial District,gujba,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-east,Yobe East Senatorial District,gulani,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-east,Yobe East Senatorial District,tarmuwa,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-east,Yobe East Senatorial District,yunusari,,SEN-YOBE-02,yobe east
+senate,yobe,yobe-south,Yobe South Senatorial District,fika,,SEN-YOBE-03,yobe south
+senate,yobe,yobe-south,Yobe South Senatorial District,fune,,SEN-YOBE-03,yobe south
+senate,yobe,yobe-south,Yobe South Senatorial District,nangere,,SEN-YOBE-03,yobe south
+senate,yobe,yobe-south,Yobe South Senatorial District,potiskum,,SEN-YOBE-03,yobe south
+senate,zamfara,zamfara-west,Zamfara West Senatorial District,anka,,SEN-ZAMFARA-01,zamfara west
+senate,zamfara,zamfara-west,Zamfara West Senatorial District,bakura,,SEN-ZAMFARA-01,zamfara west
+senate,zamfara,zamfara-west,Zamfara West Senatorial District,bukkuyum,,SEN-ZAMFARA-01,zamfara west
+senate,zamfara,zamfara-west,Zamfara West Senatorial District,gummi,,SEN-ZAMFARA-01,zamfara west
+senate,zamfara,zamfara-west,Zamfara West Senatorial District,maradun,,SEN-ZAMFARA-01,zamfara west
+senate,zamfara,zamfara-west,Zamfara West Senatorial District,talata-mafara,,SEN-ZAMFARA-01,zamfara west
+senate,zamfara,zamfara-north,Zamfara North Senatorial District,birnin-magaji-kiyaw,,SEN-ZAMFARA-02,zamfara north
+senate,zamfara,zamfara-north,Zamfara North Senatorial District,kaura-namoda,,SEN-ZAMFARA-02,zamfara north
+senate,zamfara,zamfara-north,Zamfara North Senatorial District,shinkafi,,SEN-ZAMFARA-02,zamfara north
+senate,zamfara,zamfara-north,Zamfara North Senatorial District,zurmi,,SEN-ZAMFARA-02,zamfara north
+senate,zamfara,zamfara-central,Zamfara Central Senatorial District,bungudu,,SEN-ZAMFARA-03,zamfara central
+senate,zamfara,zamfara-central,Zamfara Central Senatorial District,gusau,,SEN-ZAMFARA-03,zamfara central
+senate,zamfara,zamfara-central,Zamfara Central Senatorial District,maru,,SEN-ZAMFARA-03,zamfara central
+senate,zamfara,zamfara-central,Zamfara Central Senatorial District,tsafe,,SEN-ZAMFARA-03,zamfara central
+house_of_reps,abia,abia-aba-north-aba-south,Aba North/Aba South Federal Constituency,aba-north,,HOR-ABIA-01,aba north/aba south
+house_of_reps,abia,abia-aba-north-aba-south,Aba North/Aba South Federal Constituency,aba-south,,HOR-ABIA-01,aba north/aba south
+house_of_reps,abia,abia-arochukwu-ohafia,Arochukwu/Ohafia Federal Constituency,arochukwu,,HOR-ABIA-02,arochukwu/ohafia
+house_of_reps,abia,abia-arochukwu-ohafia,Arochukwu/Ohafia Federal Constituency,ohafia,,HOR-ABIA-02,arochukwu/ohafia
+house_of_reps,abia,abia-bende,Bende Federal Constituency,bende,,HOR-ABIA-03,bende
+house_of_reps,abia,abia-ikwuano-umuahia-north-umuahia-south,Ikwuano/Umuahia North/Umuahia South Federal Constituency,ikwuano,,HOR-ABIA-04,umuahia north/ umuahia south/ikwuano
+house_of_reps,abia,abia-ikwuano-umuahia-north-umuahia-south,Ikwuano/Umuahia North/Umuahia South Federal Constituency,umuahia-north,,HOR-ABIA-04,umuahia north/ umuahia south/ikwuano
+house_of_reps,abia,abia-ikwuano-umuahia-north-umuahia-south,Ikwuano/Umuahia North/Umuahia South Federal Constituency,umuahia-south,,HOR-ABIA-04,umuahia north/ umuahia south/ikwuano
+house_of_reps,abia,abia-isiala-ngwa-north-isiala-ngwa-south,Isiala-Ngwa North/Isiala-Ngwa South Federal Constituency,isiala-ngwa-north,,HOR-ABIA-05,isiala ngwa north/isiala ngwa south
+house_of_reps,abia,abia-isiala-ngwa-north-isiala-ngwa-south,Isiala-Ngwa North/Isiala-Ngwa South Federal Constituency,isiala-ngwa-south,,HOR-ABIA-05,isiala ngwa north/isiala ngwa south
+house_of_reps,abia,abia-isuikwuato-umu-nneochi,Isuikwuato/Umu-Nneochi Federal Constituency,isuikwuato,,HOR-ABIA-06,isuikwuato/umu-nneochi
+house_of_reps,abia,abia-isuikwuato-umu-nneochi,Isuikwuato/Umu-Nneochi Federal Constituency,umu-nneochi,,HOR-ABIA-06,isuikwuato/umu-nneochi
+house_of_reps,abia,abia-obi-nwga-osisioma-ngwa-ugwunagbo,Obi Nwga/Osisioma Ngwa/Ugwunagbo Federal Constituency,obi-nwga,,HOR-ABIA-07,obingwa/ugwunagbo/osisioma
+house_of_reps,abia,abia-obi-nwga-osisioma-ngwa-ugwunagbo,Obi Nwga/Osisioma Ngwa/Ugwunagbo Federal Constituency,osisioma-ngwa,,HOR-ABIA-07,obingwa/ugwunagbo/osisioma
+house_of_reps,abia,abia-obi-nwga-osisioma-ngwa-ugwunagbo,Obi Nwga/Osisioma Ngwa/Ugwunagbo Federal Constituency,ugwunagbo,,HOR-ABIA-07,obingwa/ugwunagbo/osisioma
+house_of_reps,abia,abia-ukwa-east-ukwa-west,Ukwa East/Ukwa West Federal Constituency,ukwa-east,,HOR-ABIA-08,ukwa east/ukwa west
+house_of_reps,abia,abia-ukwa-east-ukwa-west,Ukwa East/Ukwa West Federal Constituency,ukwa-west,,HOR-ABIA-08,ukwa east/ukwa west
+house_of_reps,adamawa,adamawa-demsa-lamurde-numan,Demsa/Lamurde/Numan Federal Constituency,demsa,,HOR-ADAMAWA-01,demsa/numan/lamurde
+house_of_reps,adamawa,adamawa-demsa-lamurde-numan,Demsa/Lamurde/Numan Federal Constituency,lamurde,,HOR-ADAMAWA-01,demsa/numan/lamurde
+house_of_reps,adamawa,adamawa-demsa-lamurde-numan,Demsa/Lamurde/Numan Federal Constituency,numan,,HOR-ADAMAWA-01,demsa/numan/lamurde
+house_of_reps,adamawa,adamawa-fufore-song,Fufore/Song Federal Constituency,fufore,,HOR-ADAMAWA-02,furore/song
+house_of_reps,adamawa,adamawa-fufore-song,Fufore/Song Federal Constituency,song,,HOR-ADAMAWA-02,furore/song
+house_of_reps,adamawa,adamawa-ganye-jada-mayo-belwa-toungo,Ganye/Jada/Mayo-Belwa/Toungo Federal Constituency,ganye,,HOR-ADAMAWA-03,mayo belwa/ganye/jada /toungo
+house_of_reps,adamawa,adamawa-ganye-jada-mayo-belwa-toungo,Ganye/Jada/Mayo-Belwa/Toungo Federal Constituency,jada,,HOR-ADAMAWA-03,mayo belwa/ganye/jada /toungo
+house_of_reps,adamawa,adamawa-ganye-jada-mayo-belwa-toungo,Ganye/Jada/Mayo-Belwa/Toungo Federal Constituency,mayo-belwa,,HOR-ADAMAWA-03,mayo belwa/ganye/jada /toungo
+house_of_reps,adamawa,adamawa-ganye-jada-mayo-belwa-toungo,Ganye/Jada/Mayo-Belwa/Toungo Federal Constituency,toungo,,HOR-ADAMAWA-03,mayo belwa/ganye/jada /toungo
+house_of_reps,adamawa,adamawa-girei-yola-north-yola-south,Girei/Yola North/Yola South Federal Constituency,girei,,HOR-ADAMAWA-04,yola north/yola south/girei
+house_of_reps,adamawa,adamawa-girei-yola-north-yola-south,Girei/Yola North/Yola South Federal Constituency,yola-north,,HOR-ADAMAWA-04,yola north/yola south/girei
+house_of_reps,adamawa,adamawa-girei-yola-north-yola-south,Girei/Yola North/Yola South Federal Constituency,yola-south,,HOR-ADAMAWA-04,yola north/yola south/girei
+house_of_reps,adamawa,adamawa-gombi-hong,Gombi/Hong Federal Constituency,gombi,,HOR-ADAMAWA-05,gombi/hong
+house_of_reps,adamawa,adamawa-gombi-hong,Gombi/Hong Federal Constituency,hong,,HOR-ADAMAWA-05,gombi/hong
+house_of_reps,adamawa,adamawa-guyuk-shelleng,Guyuk/Shelleng Federal Constituency,guyuk,,HOR-ADAMAWA-06,guyuk/shelleng
+house_of_reps,adamawa,adamawa-guyuk-shelleng,Guyuk/Shelleng Federal Constituency,shelleng,,HOR-ADAMAWA-06,guyuk/shelleng
+house_of_reps,adamawa,adamawa-madagali-michika,Madagali/Michika Federal Constituency,madagali,,HOR-ADAMAWA-07,madagali/michika
+house_of_reps,adamawa,adamawa-madagali-michika,Madagali/Michika Federal Constituency,michika,,HOR-ADAMAWA-07,madagali/michika
+house_of_reps,adamawa,adamawa-maiha-mubi-north-mubi-south,Maiha/Mubi North/Mubi South Federal Constituency,maiha,,HOR-ADAMAWA-08,maiha/mubi north/mubi south
+house_of_reps,adamawa,adamawa-maiha-mubi-north-mubi-south,Maiha/Mubi North/Mubi South Federal Constituency,mubi-north,,HOR-ADAMAWA-08,maiha/mubi north/mubi south
+house_of_reps,adamawa,adamawa-maiha-mubi-north-mubi-south,Maiha/Mubi North/Mubi South Federal Constituency,mubi-south,,HOR-ADAMAWA-08,maiha/mubi north/mubi south
+house_of_reps,akwa-ibom,akwa-ibom-abak-etim-ekpo-ika,Abak/Etim Ekpo/Ika Federal Constituency,abak,,HOR-AKWA-IBOM-01,abak/etim ekpo/ika
+house_of_reps,akwa-ibom,akwa-ibom-abak-etim-ekpo-ika,Abak/Etim Ekpo/Ika Federal Constituency,etim-ekpo,,HOR-AKWA-IBOM-01,abak/etim ekpo/ika
+house_of_reps,akwa-ibom,akwa-ibom-abak-etim-ekpo-ika,Abak/Etim Ekpo/Ika Federal Constituency,ika,,HOR-AKWA-IBOM-01,abak/etim ekpo/ika
+house_of_reps,akwa-ibom,akwa-ibom-eastern-obolo-ikot-abasi-mkpat-enin,Eastern Obolo/Ikot Abasi/Mkpat Enin Federal Constituency,eastern-obolo,,HOR-AKWA-IBOM-02,ikot abasi/mkpat enin/eastern obolo
+house_of_reps,akwa-ibom,akwa-ibom-eastern-obolo-ikot-abasi-mkpat-enin,Eastern Obolo/Ikot Abasi/Mkpat Enin Federal Constituency,ikot-abasi,,HOR-AKWA-IBOM-02,ikot abasi/mkpat enin/eastern obolo
+house_of_reps,akwa-ibom,akwa-ibom-eastern-obolo-ikot-abasi-mkpat-enin,Eastern Obolo/Ikot Abasi/Mkpat Enin Federal Constituency,mkpat-enin,,HOR-AKWA-IBOM-02,ikot abasi/mkpat enin/eastern obolo
+house_of_reps,akwa-ibom,akwa-ibom-eket-esit-eket-ibeno-onna,Eket/Esit Eket/Ibeno/Onna Federal Constituency,eket,,HOR-AKWA-IBOM-03,eket/onna/esit eket/ibeno
+house_of_reps,akwa-ibom,akwa-ibom-eket-esit-eket-ibeno-onna,Eket/Esit Eket/Ibeno/Onna Federal Constituency,esit-eket,,HOR-AKWA-IBOM-03,eket/onna/esit eket/ibeno
+house_of_reps,akwa-ibom,akwa-ibom-eket-esit-eket-ibeno-onna,Eket/Esit Eket/Ibeno/Onna Federal Constituency,ibeno,,HOR-AKWA-IBOM-03,eket/onna/esit eket/ibeno
+house_of_reps,akwa-ibom,akwa-ibom-eket-esit-eket-ibeno-onna,Eket/Esit Eket/Ibeno/Onna Federal Constituency,onna,,HOR-AKWA-IBOM-03,eket/onna/esit eket/ibeno
+house_of_reps,akwa-ibom,akwa-ibom-essien-udim-ikot-ekpene-obot-akara,Essien Udim/Ikot Ekpene/Obot Akara Federal Constituency,essien-udim,,HOR-AKWA-IBOM-04,ikot ekpene/essien udim/ obot akara f
+house_of_reps,akwa-ibom,akwa-ibom-essien-udim-ikot-ekpene-obot-akara,Essien Udim/Ikot Ekpene/Obot Akara Federal Constituency,ikot-ekpene,,HOR-AKWA-IBOM-04,ikot ekpene/essien udim/ obot akara f
+house_of_reps,akwa-ibom,akwa-ibom-essien-udim-ikot-ekpene-obot-akara,Essien Udim/Ikot Ekpene/Obot Akara Federal Constituency,obot-akara,,HOR-AKWA-IBOM-04,ikot ekpene/essien udim/ obot akara f
+house_of_reps,akwa-ibom,akwa-ibom-etinan-nsit-ibom-nsit-ubium,Etinan/Nsit Ibom/Nsit Ubium Federal Constituency,etinan,,HOR-AKWA-IBOM-05,etinan/nsit ibom/nsit ubium
+house_of_reps,akwa-ibom,akwa-ibom-etinan-nsit-ibom-nsit-ubium,Etinan/Nsit Ibom/Nsit Ubium Federal Constituency,nsit-ibom,,HOR-AKWA-IBOM-05,etinan/nsit ibom/nsit ubium
+house_of_reps,akwa-ibom,akwa-ibom-etinan-nsit-ibom-nsit-ubium,Etinan/Nsit Ibom/Nsit Ubium Federal Constituency,nsit-ubium,,HOR-AKWA-IBOM-05,etinan/nsit ibom/nsit ubium
+house_of_reps,akwa-ibom,akwa-ibom-ibesikpo-asutan-nsit-atai-uruan-uyo,Ibesikpo Asutan/Nsit Atai/Uruan/Uyo Federal Constituency,ibesikpo-asutan,,HOR-AKWA-IBOM-06,uyo/uruan/nsit atai/ ibesikpo asutan
+house_of_reps,akwa-ibom,akwa-ibom-ibesikpo-asutan-nsit-atai-uruan-uyo,Ibesikpo Asutan/Nsit Atai/Uruan/Uyo Federal Constituency,nsit-atai,,HOR-AKWA-IBOM-06,uyo/uruan/nsit atai/ ibesikpo asutan
+house_of_reps,akwa-ibom,akwa-ibom-ibesikpo-asutan-nsit-atai-uruan-uyo,Ibesikpo Asutan/Nsit Atai/Uruan/Uyo Federal Constituency,uruan,,HOR-AKWA-IBOM-06,uyo/uruan/nsit atai/ ibesikpo asutan
+house_of_reps,akwa-ibom,akwa-ibom-ibesikpo-asutan-nsit-atai-uruan-uyo,Ibesikpo Asutan/Nsit Atai/Uruan/Uyo Federal Constituency,uyo,,HOR-AKWA-IBOM-06,uyo/uruan/nsit atai/ ibesikpo asutan
+house_of_reps,akwa-ibom,akwa-ibom-ibiono-ibom-itu,Ibiono Ibom/Itu Federal Constituency,ibiono-ibom,,HOR-AKWA-IBOM-07,itu/ibiono ibom
+house_of_reps,akwa-ibom,akwa-ibom-ibiono-ibom-itu,Ibiono Ibom/Itu Federal Constituency,itu,,HOR-AKWA-IBOM-07,itu/ibiono ibom
+house_of_reps,akwa-ibom,akwa-ibom-ikono-ini,Ikono/Ini Federal Constituency,ikono,,HOR-AKWA-IBOM-08,ikono/ini
+house_of_reps,akwa-ibom,akwa-ibom-ikono-ini,Ikono/Ini Federal Constituency,ini,,HOR-AKWA-IBOM-08,ikono/ini
+house_of_reps,akwa-ibom,akwa-ibom-mbo-okobo-oron-udung-uko-urue-offong-oruko,Mbo/Okobo/Oron/Udung Uko/Urue Offong/Oruko Federal Constituency,mbo,,HOR-AKWA-IBOM-09,oron/mbo/okobo/udung uko/urue offong/oruko
+house_of_reps,akwa-ibom,akwa-ibom-mbo-okobo-oron-udung-uko-urue-offong-oruko,Mbo/Okobo/Oron/Udung Uko/Urue Offong/Oruko Federal Constituency,okobo,,HOR-AKWA-IBOM-09,oron/mbo/okobo/udung uko/urue offong/oruko
+house_of_reps,akwa-ibom,akwa-ibom-mbo-okobo-oron-udung-uko-urue-offong-oruko,Mbo/Okobo/Oron/Udung Uko/Urue Offong/Oruko Federal Constituency,oron,,HOR-AKWA-IBOM-09,oron/mbo/okobo/udung uko/urue offong/oruko
+house_of_reps,akwa-ibom,akwa-ibom-mbo-okobo-oron-udung-uko-urue-offong-oruko,Mbo/Okobo/Oron/Udung Uko/Urue Offong/Oruko Federal Constituency,udung-uko,,HOR-AKWA-IBOM-09,oron/mbo/okobo/udung uko/urue offong/oruko
+house_of_reps,akwa-ibom,akwa-ibom-mbo-okobo-oron-udung-uko-urue-offong-oruko,Mbo/Okobo/Oron/Udung Uko/Urue Offong/Oruko Federal Constituency,urue-offong-oruko,,HOR-AKWA-IBOM-09,oron/mbo/okobo/udung uko/urue offong/oruko
+house_of_reps,akwa-ibom,akwa-ibom-oruk-anam-ukanafun,Oruk Anam/Ukanafun Federal Constituency,oruk-anam,,HOR-AKWA-IBOM-10,ukanafun/oruk anam
+house_of_reps,akwa-ibom,akwa-ibom-oruk-anam-ukanafun,Oruk Anam/Ukanafun Federal Constituency,ukanafun,,HOR-AKWA-IBOM-10,ukanafun/oruk anam
+house_of_reps,anambra,anambra-aguata,Aguata Federal Constituency,aguata,,HOR-ANAMBRA-01,aguata
+house_of_reps,anambra,anambra-east-anambra-west,Anambra East/Anambra West Federal Constituency,anambra-east,,HOR-ANAMBRA-02,anambra east/anambra west
+house_of_reps,anambra,anambra-east-anambra-west,Anambra East/Anambra West Federal Constituency,anambra-west,,HOR-ANAMBRA-02,anambra east/anambra west
+house_of_reps,anambra,anambra-anaocha-dunukofia-njikoka,Anaocha/Dunukofia/Njikoka Federal Constituency,anaocha,,HOR-ANAMBRA-03,njikoka/dunukofia/anaocha
+house_of_reps,anambra,anambra-anaocha-dunukofia-njikoka,Anaocha/Dunukofia/Njikoka Federal Constituency,dunukofia,,HOR-ANAMBRA-03,njikoka/dunukofia/anaocha
+house_of_reps,anambra,anambra-anaocha-dunukofia-njikoka,Anaocha/Dunukofia/Njikoka Federal Constituency,njikoka,,HOR-ANAMBRA-03,njikoka/dunukofia/anaocha
+house_of_reps,anambra,anambra-awka-north-awka-south,Awka North/Awka South Federal Constituency,awka-north,,HOR-ANAMBRA-04,awka north/awka south
+house_of_reps,anambra,anambra-awka-north-awka-south,Awka North/Awka South Federal Constituency,awka-south,,HOR-ANAMBRA-04,awka north/awka south
+house_of_reps,anambra,anambra-ayamelum-oyi,Ayamelum/Oyi Federal Constituency,ayamelum,,HOR-ANAMBRA-05,oyi/ayamelum
+house_of_reps,anambra,anambra-ayamelum-oyi,Ayamelum/Oyi Federal Constituency,oyi,,HOR-ANAMBRA-05,oyi/ayamelum
+house_of_reps,anambra,anambra-ekwusigo-nnewi-north-nnewi-south,Ekwusigo/Nnewi North/Nnewi South Federal Constituency,ekwusigo,,HOR-ANAMBRA-06,nnewi north/nnewi south/ ekwusigo
+house_of_reps,anambra,anambra-ekwusigo-nnewi-north-nnewi-south,Ekwusigo/Nnewi North/Nnewi South Federal Constituency,nnewi-north,,HOR-ANAMBRA-06,nnewi north/nnewi south/ ekwusigo
+house_of_reps,anambra,anambra-ekwusigo-nnewi-north-nnewi-south,Ekwusigo/Nnewi North/Nnewi South Federal Constituency,nnewi-south,,HOR-ANAMBRA-06,nnewi north/nnewi south/ ekwusigo
+house_of_reps,anambra,anambra-idemili-north-idemili-south,Idemili North/Idemili South Federal Constituency,idemili-north,,HOR-ANAMBRA-07,idemili north/idemili south
+house_of_reps,anambra,anambra-idemili-north-idemili-south,Idemili North/Idemili South Federal Constituency,idemili-south,,HOR-ANAMBRA-07,idemili north/idemili south
+house_of_reps,anambra,anambra-ihiala,Ihiala Federal Constituency,ihiala,,HOR-ANAMBRA-08,ihiala
+house_of_reps,anambra,anambra-ogbaru,Ogbaru Federal Constituency,ogbaru,,HOR-ANAMBRA-09,ogbaru
+house_of_reps,anambra,anambra-onitsha-north-onitsha-south,Onitsha North/Onitsha South Federal Constituency,onitsha-north,,HOR-ANAMBRA-10,onitsha north/onitsha south
+house_of_reps,anambra,anambra-onitsha-north-onitsha-south,Onitsha North/Onitsha South Federal Constituency,onitsha-south,,HOR-ANAMBRA-10,onitsha north/onitsha south
+house_of_reps,anambra,anambra-orumba-north-orumba-south,Orumba North/Orumba South Federal Constituency,orumba-north,,HOR-ANAMBRA-11,orumba north/orumba south
+house_of_reps,anambra,anambra-orumba-north-orumba-south,Orumba North/Orumba South Federal Constituency,orumba-south,,HOR-ANAMBRA-11,orumba north/orumba south
+house_of_reps,bauchi,bauchi-alkaleri-kirfi,Alkaleri/Kirfi Federal Constituency,alkaleri,,HOR-BAUCHI-01,alkaleri/kirfi
+house_of_reps,bauchi,bauchi-alkaleri-kirfi,Alkaleri/Kirfi Federal Constituency,kirfi,,HOR-BAUCHI-01,alkaleri/kirfi
+house_of_reps,bauchi,bauchi,Bauchi Federal Constituency,bauchi,,HOR-BAUCHI-02,bauchi
+house_of_reps,bauchi,bauchi-bogoro-dass-tafawa-balewa,Bogoro/Dass/Tafawa-Balewa Federal Constituency,bogoro,,HOR-BAUCHI-03,bogoro/dass/tafawa balewa
+house_of_reps,bauchi,bauchi-bogoro-dass-tafawa-balewa,Bogoro/Dass/Tafawa-Balewa Federal Constituency,dass,,HOR-BAUCHI-03,bogoro/dass/tafawa balewa
+house_of_reps,bauchi,bauchi-bogoro-dass-tafawa-balewa,Bogoro/Dass/Tafawa-Balewa Federal Constituency,tafawa-balewa,,HOR-BAUCHI-03,bogoro/dass/tafawa balewa
+house_of_reps,bauchi,bauchi-dambam-misau,Dambam/Misau Federal Constituency,dambam,,HOR-BAUCHI-04,misau/dambam
+house_of_reps,bauchi,bauchi-dambam-misau,Dambam/Misau Federal Constituency,misau,,HOR-BAUCHI-04,misau/dambam
+house_of_reps,bauchi,bauchi-darazo-ganjuwa,Darazo/Ganjuwa Federal Constituency,darazo,,HOR-BAUCHI-05,darazo/gunjuwa
+house_of_reps,bauchi,bauchi-darazo-ganjuwa,Darazo/Ganjuwa Federal Constituency,ganjuwa,,HOR-BAUCHI-05,darazo/gunjuwa
+house_of_reps,bauchi,bauchi-gamawa,Gamawa Federal Constituency,gamawa,,HOR-BAUCHI-06,gamawa
+house_of_reps,bauchi,bauchi-giade-shira,Giade/Shira Federal Constituency,giade,,HOR-BAUCHI-07,shira/giade
+house_of_reps,bauchi,bauchi-giade-shira,Giade/Shira Federal Constituency,shira,,HOR-BAUCHI-07,shira/giade
+house_of_reps,bauchi,bauchi-itas-gadau-jama-are,Itas/Gadau/Jama'Are Federal Constituency,itas-gadau,,HOR-BAUCHI-08,jama’are/itas-gadau
+house_of_reps,bauchi,bauchi-itas-gadau-jama-are,Itas/Gadau/Jama'Are Federal Constituency,jama-are,,HOR-BAUCHI-08,jama’are/itas-gadau
+house_of_reps,bauchi,bauchi-katagum,Katagum Federal Constituency,katagum,,HOR-BAUCHI-09,katagum
+house_of_reps,bauchi,bauchi-ningi-warji,Ningi/Warji Federal Constituency,ningi,,HOR-BAUCHI-10,ningi/warji
+house_of_reps,bauchi,bauchi-ningi-warji,Ningi/Warji Federal Constituency,warji,,HOR-BAUCHI-10,ningi/warji
+house_of_reps,bauchi,bauchi-toro,Toro Federal Constituency,toro,,HOR-BAUCHI-11,toro
+house_of_reps,bauchi,bauchi-zaki,Zaki Federal Constituency,zaki,,HOR-BAUCHI-12,zaki
+house_of_reps,bayelsa,bayelsa-brass-nembe,Brass/Nembe Federal Constituency,brass,,HOR-BAYELSA-01,brass/nembe
+house_of_reps,bayelsa,bayelsa-brass-nembe,Brass/Nembe Federal Constituency,nembe,,HOR-BAYELSA-01,brass/nembe
+house_of_reps,bayelsa,bayelsa-ekeremor-sagbama,Ekeremor/Sagbama Federal Constituency,ekeremor,,HOR-BAYELSA-02,sagbama/ekeremor
+house_of_reps,bayelsa,bayelsa-ekeremor-sagbama,Ekeremor/Sagbama Federal Constituency,sagbama,,HOR-BAYELSA-02,sagbama/ekeremor
+house_of_reps,bayelsa,bayelsa-kolokuma-opokuma-yenegoa,Kolokuma/Opokuma/Yenegoa Federal Constituency,kolokuma-opokuma,,HOR-BAYELSA-03,yenagoa/kolokuna/opokuma
+house_of_reps,bayelsa,bayelsa-kolokuma-opokuma-yenegoa,Kolokuma/Opokuma/Yenegoa Federal Constituency,yenegoa,,HOR-BAYELSA-03,yenagoa/kolokuna/opokuma
+house_of_reps,bayelsa,bayelsa-ogbia,Ogbia Federal Constituency,ogbia,,HOR-BAYELSA-04,ogbia
+house_of_reps,bayelsa,bayelsa-southern-ijaw,Southern Ijaw Federal Constituency,southern-ijaw,,HOR-BAYELSA-05,southern ijaw
+house_of_reps,benue,benue-ado-ogbadibo-okpokwu,Ado/Ogbadibo/Okpokwu Federal Constituency,ado,,HOR-BENUE-01,ado/obadigbo/okpokwu
+house_of_reps,benue,benue-ado-ogbadibo-okpokwu,Ado/Ogbadibo/Okpokwu Federal Constituency,ogbadibo,,HOR-BENUE-01,ado/obadigbo/okpokwu
+house_of_reps,benue,benue-ado-ogbadibo-okpokwu,Ado/Ogbadibo/Okpokwu Federal Constituency,okpokwu,,HOR-BENUE-01,ado/obadigbo/okpokwu
+house_of_reps,benue,benue-agatu-apa,Agatu/Apa Federal Constituency,agatu,,HOR-BENUE-02,apa/agatu
+house_of_reps,benue,benue-agatu-apa,Agatu/Apa Federal Constituency,apa,,HOR-BENUE-02,apa/agatu
+house_of_reps,benue,benue-buruku,Buruku Federal Constituency,buruku,,HOR-BENUE-03,buruku
+house_of_reps,benue,benue-gboko-tarka,Gboko/Tarka Federal Constituency,gboko,,HOR-BENUE-04,gboko/tarka
+house_of_reps,benue,benue-gboko-tarka,Gboko/Tarka Federal Constituency,tarka,,HOR-BENUE-04,gboko/tarka
+house_of_reps,benue,benue-guma-makurdi,Guma/Makurdi Federal Constituency,guma,,HOR-BENUE-05,guma/makurdi
+house_of_reps,benue,benue-guma-makurdi,Guma/Makurdi Federal Constituency,makurdi,,HOR-BENUE-05,guma/makurdi
+house_of_reps,benue,benue-gwer-east-gwer-west,Gwer East/Gwer West Federal Constituency,gwer-east,,HOR-BENUE-06,gwer east/gwer west
+house_of_reps,benue,benue-gwer-east-gwer-west,Gwer East/Gwer West Federal Constituency,gwer-west,,HOR-BENUE-06,gwer east/gwer west
+house_of_reps,benue,benue-katsina-ala-logo-ukum,Katsina-Ala/Logo/Ukum Federal Constituency,katsina-ala,,HOR-BENUE-07,katsina-ala/ukum/logo
+house_of_reps,benue,benue-katsina-ala-logo-ukum,Katsina-Ala/Logo/Ukum Federal Constituency,logo,,HOR-BENUE-07,katsina-ala/ukum/logo
+house_of_reps,benue,benue-katsina-ala-logo-ukum,Katsina-Ala/Logo/Ukum Federal Constituency,ukum,,HOR-BENUE-07,katsina-ala/ukum/logo
+house_of_reps,benue,benue-konshisha-vandeikya,Konshisha/Vandeikya Federal Constituency,konshisha,,HOR-BENUE-08,konshisha/vandeikya
+house_of_reps,benue,benue-konshisha-vandeikya,Konshisha/Vandeikya Federal Constituency,vandeikya,,HOR-BENUE-08,konshisha/vandeikya
+house_of_reps,benue,benue-kwande-ushongo,Kwande/Ushongo Federal Constituency,kwande,,HOR-BENUE-09,kwande/ushongo
+house_of_reps,benue,benue-kwande-ushongo,Kwande/Ushongo Federal Constituency,ushongo,,HOR-BENUE-09,kwande/ushongo
+house_of_reps,benue,benue-obi-oju,Obi/Oju Federal Constituency,obi,,HOR-BENUE-10,oju/obi
+house_of_reps,benue,benue-obi-oju,Obi/Oju Federal Constituency,oju,,HOR-BENUE-10,oju/obi
+house_of_reps,benue,benue-ohimini-oturkpo,Ohimini/Oturkpo Federal Constituency,ohimini,,HOR-BENUE-11,otukpo/ohimini
+house_of_reps,benue,benue-ohimini-oturkpo,Ohimini/Oturkpo Federal Constituency,oturkpo,,HOR-BENUE-11,otukpo/ohimini
+house_of_reps,borno,borno-abadam-guzamala-kukawa-mobbar,Abadam/Guzamala/Kukawa/Mobbar Federal Constituency,abadam,,HOR-BORNO-01,kukawa/mobbar/abadam/ guzamali
+house_of_reps,borno,borno-abadam-guzamala-kukawa-mobbar,Abadam/Guzamala/Kukawa/Mobbar Federal Constituency,guzamala,,HOR-BORNO-01,kukawa/mobbar/abadam/ guzamali
+house_of_reps,borno,borno-abadam-guzamala-kukawa-mobbar,Abadam/Guzamala/Kukawa/Mobbar Federal Constituency,kukawa,,HOR-BORNO-01,kukawa/mobbar/abadam/ guzamali
+house_of_reps,borno,borno-abadam-guzamala-kukawa-mobbar,Abadam/Guzamala/Kukawa/Mobbar Federal Constituency,mobbar,,HOR-BORNO-01,kukawa/mobbar/abadam/ guzamali
+house_of_reps,borno,borno-askira-uba-hawul,Askira Uba/Hawul Federal Constituency,askira-uba,,HOR-BORNO-02,askira-uba/hawul
+house_of_reps,borno,borno-askira-uba-hawul,Askira Uba/Hawul Federal Constituency,hawul,,HOR-BORNO-02,askira-uba/hawul
+house_of_reps,borno,borno-bama-kala-balge-ngala,Bama/Kala Balge/Ngala Federal Constituency,bama,,HOR-BORNO-03,bama/ngala/kala-balge
+house_of_reps,borno,borno-bama-kala-balge-ngala,Bama/Kala Balge/Ngala Federal Constituency,kala-balge,,HOR-BORNO-03,bama/ngala/kala-balge
+house_of_reps,borno,borno-bama-kala-balge-ngala,Bama/Kala Balge/Ngala Federal Constituency,ngala,,HOR-BORNO-03,bama/ngala/kala-balge
+house_of_reps,borno,borno-bayo-biu-kwaya-kusar-shani,Bayo/Biu/Kwaya Kusar/Shani Federal Constituency,bayo,,HOR-BORNO-04,biu/kwaya-kusar/shani/bayo
+house_of_reps,borno,borno-bayo-biu-kwaya-kusar-shani,Bayo/Biu/Kwaya Kusar/Shani Federal Constituency,biu,,HOR-BORNO-04,biu/kwaya-kusar/shani/bayo
+house_of_reps,borno,borno-bayo-biu-kwaya-kusar-shani,Bayo/Biu/Kwaya Kusar/Shani Federal Constituency,kwaya-kusar,,HOR-BORNO-04,biu/kwaya-kusar/shani/bayo
+house_of_reps,borno,borno-bayo-biu-kwaya-kusar-shani,Bayo/Biu/Kwaya Kusar/Shani Federal Constituency,shani,,HOR-BORNO-04,biu/kwaya-kusar/shani/bayo
+house_of_reps,borno,borno-chibok-damboa-gwoza,Chibok/Damboa/Gwoza Federal Constituency,chibok,,HOR-BORNO-05,damboa/gwoza/chibok
+house_of_reps,borno,borno-chibok-damboa-gwoza,Chibok/Damboa/Gwoza Federal Constituency,damboa,,HOR-BORNO-05,damboa/gwoza/chibok
+house_of_reps,borno,borno-chibok-damboa-gwoza,Chibok/Damboa/Gwoza Federal Constituency,gwoza,,HOR-BORNO-05,damboa/gwoza/chibok
+house_of_reps,borno,borno-dikwa-konduga-mafa,Dikwa/Konduga/Mafa Federal Constituency,dikwa,,HOR-BORNO-06,dikwa/mafa/konduga
+house_of_reps,borno,borno-dikwa-konduga-mafa,Dikwa/Konduga/Mafa Federal Constituency,konduga,,HOR-BORNO-06,dikwa/mafa/konduga
+house_of_reps,borno,borno-dikwa-konduga-mafa,Dikwa/Konduga/Mafa Federal Constituency,mafa,,HOR-BORNO-06,dikwa/mafa/konduga
+house_of_reps,borno,borno-gubio-kaga-magumeri,Gubio/Kaga/Magumeri Federal Constituency,gubio,,HOR-BORNO-07,kaga/gubio/magumeri
+house_of_reps,borno,borno-gubio-kaga-magumeri,Gubio/Kaga/Magumeri Federal Constituency,kaga,,HOR-BORNO-07,kaga/gubio/magumeri
+house_of_reps,borno,borno-gubio-kaga-magumeri,Gubio/Kaga/Magumeri Federal Constituency,magumeri,,HOR-BORNO-07,kaga/gubio/magumeri
+house_of_reps,borno,borno-jere,Jere Federal Constituency,jere,,HOR-BORNO-08,jere
+house_of_reps,borno,borno-maiduguri,Maiduguri Federal Constituency,maiduguri,,HOR-BORNO-09,maiduguri (metropolitan)
+house_of_reps,borno,borno-marte-monguno-nganzai,Marte/Monguno/Nganzai Federal Constituency,marte,,HOR-BORNO-10,monguno/nganzai/marte
+house_of_reps,borno,borno-marte-monguno-nganzai,Marte/Monguno/Nganzai Federal Constituency,monguno,,HOR-BORNO-10,monguno/nganzai/marte
+house_of_reps,borno,borno-marte-monguno-nganzai,Marte/Monguno/Nganzai Federal Constituency,nganzai,,HOR-BORNO-10,monguno/nganzai/marte
+house_of_reps,cross-river,cross-river-abi-yakurr,Abi/Yakurr Federal Constituency,abi,,HOR-CROSS-RIVER-01,yakurr/abi
+house_of_reps,cross-river,cross-river-abi-yakurr,Abi/Yakurr Federal Constituency,yakurr,,HOR-CROSS-RIVER-01,yakurr/abi
+house_of_reps,cross-river,cross-river-akamkpa-biase,Akamkpa/Biase Federal Constituency,akamkpa,,HOR-CROSS-RIVER-02,akamkpa/biase
+house_of_reps,cross-river,cross-river-akamkpa-biase,Akamkpa/Biase Federal Constituency,biase,,HOR-CROSS-RIVER-02,akamkpa/biase
+house_of_reps,cross-river,cross-river-akpabuyo-bakassi-calabar-south,Akpabuyo/Bakassi/Calabar South Federal Constituency,akpabuyo,,HOR-CROSS-RIVER-03,calabar south/akpabuyo/bakassi
+house_of_reps,cross-river,cross-river-akpabuyo-bakassi-calabar-south,Akpabuyo/Bakassi/Calabar South Federal Constituency,bakassi,,HOR-CROSS-RIVER-03,calabar south/akpabuyo/bakassi
+house_of_reps,cross-river,cross-river-akpabuyo-bakassi-calabar-south,Akpabuyo/Bakassi/Calabar South Federal Constituency,calabar-south,,HOR-CROSS-RIVER-03,calabar south/akpabuyo/bakassi
+house_of_reps,cross-river,cross-river-bekwarra-obanliku-obudu,Bekwarra/Obanliku/Obudu Federal Constituency,bekwarra,,HOR-CROSS-RIVER-04,obanliku/obudu/bekwarra
+house_of_reps,cross-river,cross-river-bekwarra-obanliku-obudu,Bekwarra/Obanliku/Obudu Federal Constituency,obanliku,,HOR-CROSS-RIVER-04,obanliku/obudu/bekwarra
+house_of_reps,cross-river,cross-river-bekwarra-obanliku-obudu,Bekwarra/Obanliku/Obudu Federal Constituency,obudu,,HOR-CROSS-RIVER-04,obanliku/obudu/bekwarra
+house_of_reps,cross-river,cross-river-boki-ikom,Boki/Ikom Federal Constituency,boki,,HOR-CROSS-RIVER-05,boki/ikom
+house_of_reps,cross-river,cross-river-boki-ikom,Boki/Ikom Federal Constituency,ikom,,HOR-CROSS-RIVER-05,boki/ikom
+house_of_reps,cross-river,cross-river-calabar-municipal-odukpani,Calabar Municipal/Odukpani Federal Constituency,calabar-municipal,,HOR-CROSS-RIVER-06,calabar municipality/odukpani
+house_of_reps,cross-river,cross-river-calabar-municipal-odukpani,Calabar Municipal/Odukpani Federal Constituency,odukpani,,HOR-CROSS-RIVER-06,calabar municipality/odukpani
+house_of_reps,cross-river,cross-river-etung-obubra,Etung/Obubra Federal Constituency,etung,,HOR-CROSS-RIVER-07,obubra/etung
+house_of_reps,cross-river,cross-river-etung-obubra,Etung/Obubra Federal Constituency,obubra,,HOR-CROSS-RIVER-07,obubra/etung
+house_of_reps,cross-river,cross-river-ogoja-yala,Ogoja/Yala Federal Constituency,ogoja,,HOR-CROSS-RIVER-08,ogoja/yala
+house_of_reps,cross-river,cross-river-ogoja-yala,Ogoja/Yala Federal Constituency,yala,,HOR-CROSS-RIVER-08,ogoja/yala
+house_of_reps,delta,delta-aniocha-north-aniocha-south-oshimili-north-oshimili-so,Aniocha North/Aniocha South/Oshimili North/Oshimili South Federal Constituency,aniocha-north,,HOR-DELTA-01,aniocha north/aniocha south/oshimili north & south
+house_of_reps,delta,delta-aniocha-north-aniocha-south-oshimili-north-oshimili-so,Aniocha North/Aniocha South/Oshimili North/Oshimili South Federal Constituency,aniocha-south,,HOR-DELTA-01,aniocha north/aniocha south/oshimili north & south
+house_of_reps,delta,delta-aniocha-north-aniocha-south-oshimili-north-oshimili-so,Aniocha North/Aniocha South/Oshimili North/Oshimili South Federal Constituency,oshimili-north,,HOR-DELTA-01,aniocha north/aniocha south/oshimili north & south
+house_of_reps,delta,delta-aniocha-north-aniocha-south-oshimili-north-oshimili-so,Aniocha North/Aniocha South/Oshimili North/Oshimili South Federal Constituency,oshimili-south,,HOR-DELTA-01,aniocha north/aniocha south/oshimili north & south
+house_of_reps,delta,delta-bomadi-patani,Bomadi/Patani Federal Constituency,bomadi,,HOR-DELTA-02,bomadi/patani
+house_of_reps,delta,delta-bomadi-patani,Bomadi/Patani Federal Constituency,patani,,HOR-DELTA-02,bomadi/patani
+house_of_reps,delta,delta-burutu,Burutu Federal Constituency,burutu,,HOR-DELTA-03,burutu
+house_of_reps,delta,delta-ethiope-east-ethiope-west,Ethiope East/Ethiope West Federal Constituency,ethiope-east,,HOR-DELTA-04,ethiope east/ethiope west
+house_of_reps,delta,delta-ethiope-east-ethiope-west,Ethiope East/Ethiope West Federal Constituency,ethiope-west,,HOR-DELTA-04,ethiope east/ethiope west
+house_of_reps,delta,delta-ika-north-east-ika-south,Ika North East/Ika South Federal Constituency,ika-north-east,,HOR-DELTA-05,ika north east/ika south
+house_of_reps,delta,delta-ika-north-east-ika-south,Ika North East/Ika South Federal Constituency,ika-south,,HOR-DELTA-05,ika north east/ika south
+house_of_reps,delta,delta-isoko-north-isoko-south,Isoko North/Isoko South Federal Constituency,isoko-north,,HOR-DELTA-06,isoko north/isoko south
+house_of_reps,delta,delta-isoko-north-isoko-south,Isoko North/Isoko South Federal Constituency,isoko-south,,HOR-DELTA-06,isoko north/isoko south
+house_of_reps,delta,delta-ndokwa-east-ndokwa-west-ukwuani,Ndokwa East/Ndokwa West/Ukwuani Federal Constituency,ndokwa-east,,HOR-DELTA-07,nkokwa east/ndokwa west/ ukwuani
+house_of_reps,delta,delta-ndokwa-east-ndokwa-west-ukwuani,Ndokwa East/Ndokwa West/Ukwuani Federal Constituency,ndokwa-west,,HOR-DELTA-07,nkokwa east/ndokwa west/ ukwuani
+house_of_reps,delta,delta-ndokwa-east-ndokwa-west-ukwuani,Ndokwa East/Ndokwa West/Ukwuani Federal Constituency,ukwuani,,HOR-DELTA-07,nkokwa east/ndokwa west/ ukwuani
+house_of_reps,delta,delta-okpe-sapele-uvwie,Okpe/Sapele/Uvwie Federal Constituency,okpe,,HOR-DELTA-08,okpe/sapele/uvwie
+house_of_reps,delta,delta-okpe-sapele-uvwie,Okpe/Sapele/Uvwie Federal Constituency,sapele,,HOR-DELTA-08,okpe/sapele/uvwie
+house_of_reps,delta,delta-okpe-sapele-uvwie,Okpe/Sapele/Uvwie Federal Constituency,uvwie,,HOR-DELTA-08,okpe/sapele/uvwie
+house_of_reps,delta,delta-udu-ughelli-north-ughelli-south,Udu/Ughelli North/Ughelli South Federal Constituency,udu,,HOR-DELTA-09,"ughelli north, ughelli south/udu"
+house_of_reps,delta,delta-udu-ughelli-north-ughelli-south,Udu/Ughelli North/Ughelli South Federal Constituency,ughelli-north,,HOR-DELTA-09,"ughelli north, ughelli south/udu"
+house_of_reps,delta,delta-udu-ughelli-north-ughelli-south,Udu/Ughelli North/Ughelli South Federal Constituency,ughelli-south,,HOR-DELTA-09,"ughelli north, ughelli south/udu"
+house_of_reps,delta,delta-warri-north-warri-south-warri-south-west,Warri North/Warri South/Warri South-West Federal Constituency,warri-north,,HOR-DELTA-10,warri north/warri south/ warri south west
+house_of_reps,delta,delta-warri-north-warri-south-warri-south-west,Warri North/Warri South/Warri South-West Federal Constituency,warri-south,,HOR-DELTA-10,warri north/warri south/ warri south west
+house_of_reps,delta,delta-warri-north-warri-south-warri-south-west,Warri North/Warri South/Warri South-West Federal Constituency,warri-south-west,,HOR-DELTA-10,warri north/warri south/ warri south west
+house_of_reps,ebonyi,ebonyi-abakaliki-izzi,Abakaliki/Izzi Federal Constituency,abakaliki,,HOR-EBONYI-01,abakaliki/izzi
+house_of_reps,ebonyi,ebonyi-abakaliki-izzi,Abakaliki/Izzi Federal Constituency,izzi,,HOR-EBONYI-01,abakaliki/izzi
+house_of_reps,ebonyi,ebonyi-afikpo-north-afikpo-south,Afikpo North/Afikpo South Federal Constituency,afikpo-north,,HOR-EBONYI-02,fikpo north/afikpo south
+house_of_reps,ebonyi,ebonyi-afikpo-north-afikpo-south,Afikpo North/Afikpo South Federal Constituency,afikpo-south,,HOR-EBONYI-02,fikpo north/afikpo south
+house_of_reps,ebonyi,ebonyi-ohaukwu,Ebonyi/Ohaukwu Federal Constituency,ebonyi,,HOR-EBONYI-03,ebonyi/ohaukwu
+house_of_reps,ebonyi,ebonyi-ohaukwu,Ebonyi/Ohaukwu Federal Constituency,ohaukwu,,HOR-EBONYI-03,ebonyi/ohaukwu
+house_of_reps,ebonyi,ebonyi-ezza-north-ishielu,Ezza North/Ishielu Federal Constituency,ezza-north,,HOR-EBONYI-04,ezza north/ishielu
+house_of_reps,ebonyi,ebonyi-ezza-north-ishielu,Ezza North/Ishielu Federal Constituency,ishielu,,HOR-EBONYI-04,ezza north/ishielu
+house_of_reps,ebonyi,ebonyi-ezza-south-ikwo,Ezza South/Ikwo Federal Constituency,ezza-south,,HOR-EBONYI-05,ezza south/ikwo
+house_of_reps,ebonyi,ebonyi-ezza-south-ikwo,Ezza South/Ikwo Federal Constituency,ikwo,,HOR-EBONYI-05,ezza south/ikwo
+house_of_reps,ebonyi,ebonyi-ivo-ohaozara-onicha,Ivo/Ohaozara/Onicha Federal Constituency,ivo,,HOR-EBONYI-06,ivo-ohaozara/onicha
+house_of_reps,ebonyi,ebonyi-ivo-ohaozara-onicha,Ivo/Ohaozara/Onicha Federal Constituency,ohaozara,,HOR-EBONYI-06,ivo-ohaozara/onicha
+house_of_reps,ebonyi,ebonyi-ivo-ohaozara-onicha,Ivo/Ohaozara/Onicha Federal Constituency,onicha,,HOR-EBONYI-06,ivo-ohaozara/onicha
+house_of_reps,edo,edo-akoko-edo,Akoko-Edo Federal Constituency,akoko-edo,,HOR-EDO-01,akoko-edo
+house_of_reps,edo,edo-egor-ikpoba-okha,Egor/Ikpoba-Okha Federal Constituency,egor,,HOR-EDO-02,egor/ikpoba-okha
+house_of_reps,edo,edo-egor-ikpoba-okha,Egor/Ikpoba-Okha Federal Constituency,ikpoba-okha,,HOR-EDO-02,egor/ikpoba-okha
+house_of_reps,edo,edo-esan-central-esan-west-iguegben,Esan Central/Esan West/Iguegben Federal Constituency,esan-central,,HOR-EDO-03,esan central/esan west /igueben
+house_of_reps,edo,edo-esan-central-esan-west-iguegben,Esan Central/Esan West/Iguegben Federal Constituency,esan-west,,HOR-EDO-03,esan central/esan west /igueben
+house_of_reps,edo,edo-esan-central-esan-west-iguegben,Esan Central/Esan West/Iguegben Federal Constituency,iguegben,,HOR-EDO-03,esan central/esan west /igueben
+house_of_reps,edo,edo-esan-north-east-esan-south-east,Esan North-East/Esan South-East Federal Constituency,esan-north-east,,HOR-EDO-04,esan north east/esan south east
+house_of_reps,edo,edo-esan-north-east-esan-south-east,Esan North-East/Esan South-East Federal Constituency,esan-south-east,,HOR-EDO-04,esan north east/esan south east
+house_of_reps,edo,edo-etsako-central-etsako-east-etsako-west,Etsako Central/Etsako East/Etsako West Federal Constituency,etsako-central,,HOR-EDO-05,etsako east/etsako west/ etsako central
+house_of_reps,edo,edo-etsako-central-etsako-east-etsako-west,Etsako Central/Etsako East/Etsako West Federal Constituency,etsako-east,,HOR-EDO-05,etsako east/etsako west/ etsako central
+house_of_reps,edo,edo-etsako-central-etsako-east-etsako-west,Etsako Central/Etsako East/Etsako West Federal Constituency,etsako-west,,HOR-EDO-05,etsako east/etsako west/ etsako central
+house_of_reps,edo,edo-oredo,Oredo Federal Constituency,oredo,,HOR-EDO-06,oredo
+house_of_reps,edo,edo-orhionmwon-uhunmwonde,Orhionmwon/Uhunmwonde Federal Constituency,orhionmwon,,HOR-EDO-07,orhionmwon/uhunmwonde
+house_of_reps,edo,edo-orhionmwon-uhunmwonde,Orhionmwon/Uhunmwonde Federal Constituency,uhunmwonde,,HOR-EDO-07,orhionmwon/uhunmwonde
+house_of_reps,edo,edo-ovia-north-east-ovia-south-west,Ovia North-East/Ovia South-West Federal Constituency,ovia-north-east,,HOR-EDO-08,ovia north east/ovia south west
+house_of_reps,edo,edo-ovia-north-east-ovia-south-west,Ovia North-East/Ovia South-West Federal Constituency,ovia-south-west,,HOR-EDO-08,ovia north east/ovia south west
+house_of_reps,edo,edo-owan-east-owan-west,Owan East/Owan West Federal Constituency,owan-east,,HOR-EDO-09,owan east/owan west
+house_of_reps,edo,edo-owan-east-owan-west,Owan East/Owan West Federal Constituency,owan-west,,HOR-EDO-09,owan east/owan west
+house_of_reps,ekiti,ekiti-ado-ekiti-irepodun-ifelodun,Ado-Ekiti/Irepodun/Ifelodun Federal Constituency,ado-ekiti,,HOR-EKITI-01,ado ekiti/irepodun/ifelodun
+house_of_reps,ekiti,ekiti-ado-ekiti-irepodun-ifelodun,Ado-Ekiti/Irepodun/Ifelodun Federal Constituency,irepodun-ifelodun,,HOR-EKITI-01,ado ekiti/irepodun/ifelodun
+house_of_reps,ekiti,ekiti-efon-ekiti-west-ijero,Efon/Ekiti West/Ijero Federal Constituency,efon,,HOR-EKITI-02,ijero/ekiti west/efon
+house_of_reps,ekiti,ekiti-efon-ekiti-west-ijero,Efon/Ekiti West/Ijero Federal Constituency,ekiti-west,,HOR-EKITI-02,ijero/ekiti west/efon
+house_of_reps,ekiti,ekiti-efon-ekiti-west-ijero,Efon/Ekiti West/Ijero Federal Constituency,ijero,,HOR-EKITI-02,ijero/ekiti west/efon
+house_of_reps,ekiti,ekiti-east-emure-gbonyin,Ekiti East/Emure/Gbonyin Federal Constituency,ekiti-east,,HOR-EKITI-03,emure/gbonyin/ekiti east
+house_of_reps,ekiti,ekiti-east-emure-gbonyin,Ekiti East/Emure/Gbonyin Federal Constituency,emure,,HOR-EKITI-03,emure/gbonyin/ekiti east
+house_of_reps,ekiti,ekiti-east-emure-gbonyin,Ekiti East/Emure/Gbonyin Federal Constituency,gbonyin,,HOR-EKITI-03,emure/gbonyin/ekiti east
+house_of_reps,ekiti,ekiti-south-west-ikere-ise-orun,Ekiti South-West/Ikere/Ise/Orun Federal Constituency,ekiti-south-west,,HOR-EKITI-04,ekiti south west/ikere/orun/ ise
+house_of_reps,ekiti,ekiti-south-west-ikere-ise-orun,Ekiti South-West/Ikere/Ise/Orun Federal Constituency,ikere,,HOR-EKITI-04,ekiti south west/ikere/orun/ ise
+house_of_reps,ekiti,ekiti-south-west-ikere-ise-orun,Ekiti South-West/Ikere/Ise/Orun Federal Constituency,ise-orun,,HOR-EKITI-04,ekiti south west/ikere/orun/ ise
+house_of_reps,ekiti,ekiti-ido-osi-ilejemeje-moba,Ido-Osi/Ilejemeje/Moba Federal Constituency,ido-osi,,HOR-EKITI-05,"ido/osi, moba/ilejeme"
+house_of_reps,ekiti,ekiti-ido-osi-ilejemeje-moba,Ido-Osi/Ilejemeje/Moba Federal Constituency,ilejemeje,,HOR-EKITI-05,"ido/osi, moba/ilejeme"
+house_of_reps,ekiti,ekiti-ido-osi-ilejemeje-moba,Ido-Osi/Ilejemeje/Moba Federal Constituency,moba,,HOR-EKITI-05,"ido/osi, moba/ilejeme"
+house_of_reps,ekiti,ekiti-ikole-oye,Ikole/Oye Federal Constituency,ikole,,HOR-EKITI-06,ikole/oye
+house_of_reps,ekiti,ekiti-ikole-oye,Ikole/Oye Federal Constituency,oye,,HOR-EKITI-06,ikole/oye
+house_of_reps,enugu,enugu-aninri-awgu-oji-river,Aninri/Awgu/Oji-River Federal Constituency,aninri,,HOR-ENUGU-01,aninri/awgu/oji river
+house_of_reps,enugu,enugu-aninri-awgu-oji-river,Aninri/Awgu/Oji-River Federal Constituency,awgu,,HOR-ENUGU-01,aninri/awgu/oji river
+house_of_reps,enugu,enugu-aninri-awgu-oji-river,Aninri/Awgu/Oji-River Federal Constituency,oji-river,,HOR-ENUGU-01,aninri/awgu/oji river
+house_of_reps,enugu,enugu-east-isi-uzo,Enugu East/Isi-Uzo Federal Constituency,enugu-east,,HOR-ENUGU-02,enugu east/isi uzo
+house_of_reps,enugu,enugu-east-isi-uzo,Enugu East/Isi-Uzo Federal Constituency,isi-uzo,,HOR-ENUGU-02,enugu east/isi uzo
+house_of_reps,enugu,enugu-north-enugu-south,Enugu North/Enugu South Federal Constituency,enugu-north,,HOR-ENUGU-03,enugu north/enugu south
+house_of_reps,enugu,enugu-north-enugu-south,Enugu North/Enugu South Federal Constituency,enugu-south,,HOR-ENUGU-03,enugu north/enugu south
+house_of_reps,enugu,enugu-ezeagu-udi,Ezeagu/Udi Federal Constituency,ezeagu,,HOR-ENUGU-04,ezeagu/udi
+house_of_reps,enugu,enugu-ezeagu-udi,Ezeagu/Udi Federal Constituency,udi,,HOR-ENUGU-04,ezeagu/udi
+house_of_reps,enugu,enugu-igbo-etiti-uzo-uwani,Igbo-Etiti/Uzo-Uwani Federal Constituency,igbo-etiti,,HOR-ENUGU-05,igbo-etiti/uzo-uwani
+house_of_reps,enugu,enugu-igbo-etiti-uzo-uwani,Igbo-Etiti/Uzo-Uwani Federal Constituency,uzo-uwani,,HOR-ENUGU-05,igbo-etiti/uzo-uwani
+house_of_reps,enugu,enugu-igbo-eze-north-udenu,Igbo-Eze North/Udenu Federal Constituency,igbo-eze-north,,HOR-ENUGU-06,igbo-eze north/udenu
+house_of_reps,enugu,enugu-igbo-eze-north-udenu,Igbo-Eze North/Udenu Federal Constituency,udenu,,HOR-ENUGU-06,igbo-eze north/udenu
+house_of_reps,enugu,enugu-igbo-eze-south-nsukka,Igbo-Eze-South/Nsukka Federal Constituency,igbo-eze-south,,HOR-ENUGU-07,nsukka/igbo-eze south
+house_of_reps,enugu,enugu-igbo-eze-south-nsukka,Igbo-Eze-South/Nsukka Federal Constituency,nsukka,,HOR-ENUGU-07,nsukka/igbo-eze south
+house_of_reps,enugu,enugu-nkanu-east-nkanu-west,Nkanu East/Nkanu West Federal Constituency,nkanu-east,,HOR-ENUGU-08,nkanu east/nkanu west
+house_of_reps,enugu,enugu-nkanu-east-nkanu-west,Nkanu East/Nkanu West Federal Constituency,nkanu-west,,HOR-ENUGU-08,nkanu east/nkanu west
+house_of_reps,fct,fct-abaji-gwagwalada-kuje-kwali,Abaji/Gwagwalada/Kuje/Kwali Federal Constituency,abaji,,HOR-FCT-01,abaji/gwagwalada/kwali/kuje
+house_of_reps,fct,fct-abaji-gwagwalada-kuje-kwali,Abaji/Gwagwalada/Kuje/Kwali Federal Constituency,gwagwalada,,HOR-FCT-01,abaji/gwagwalada/kwali/kuje
+house_of_reps,fct,fct-abaji-gwagwalada-kuje-kwali,Abaji/Gwagwalada/Kuje/Kwali Federal Constituency,kuje,,HOR-FCT-01,abaji/gwagwalada/kwali/kuje
+house_of_reps,fct,fct-abaji-gwagwalada-kuje-kwali,Abaji/Gwagwalada/Kuje/Kwali Federal Constituency,kwali,,HOR-FCT-01,abaji/gwagwalada/kwali/kuje
+house_of_reps,fct,fct-bwari-municipal-area-council,Bwari/Municipal Area Council Federal Constituency,bwari,,HOR-FCT-02,municipal/bwari
+house_of_reps,fct,fct-bwari-municipal-area-council,Bwari/Municipal Area Council Federal Constituency,municipal-area-council,,HOR-FCT-02,municipal/bwari
+house_of_reps,gombe,gombe-akko,Akko Federal Constituency,akko,,HOR-GOMBE-01,akko
+house_of_reps,gombe,gombe-balanga-billiri,Balanga/Billiri Federal Constituency,balanga,,HOR-GOMBE-02,balanga/billiri
+house_of_reps,gombe,gombe-balanga-billiri,Balanga/Billiri Federal Constituency,billiri,,HOR-GOMBE-02,balanga/billiri
+house_of_reps,gombe,gombe-dukku-nafada,Dukku/Nafada Federal Constituency,dukku,,HOR-GOMBE-03,dukku/nafada
+house_of_reps,gombe,gombe-dukku-nafada,Dukku/Nafada Federal Constituency,nafada,,HOR-GOMBE-03,dukku/nafada
+house_of_reps,gombe,gombe-funakaye-gombe-kwami,Funakaye/Gombe/Kwami Federal Constituency,funakaye,,HOR-GOMBE-04,gombe/kwami/funakaye
+house_of_reps,gombe,gombe-funakaye-gombe-kwami,Funakaye/Gombe/Kwami Federal Constituency,gombe,,HOR-GOMBE-04,gombe/kwami/funakaye
+house_of_reps,gombe,gombe-funakaye-gombe-kwami,Funakaye/Gombe/Kwami Federal Constituency,kwami,,HOR-GOMBE-04,gombe/kwami/funakaye
+house_of_reps,gombe,gombe-kaltungo-shomgom,Kaltungo/Shomgom Federal Constituency,kaltungo,,HOR-GOMBE-05,kaltungo/shongom
+house_of_reps,gombe,gombe-kaltungo-shomgom,Kaltungo/Shomgom Federal Constituency,shomgom,,HOR-GOMBE-05,kaltungo/shongom
+house_of_reps,gombe,gombe-yamaltu-deba,Yamaltu/Deba Federal Constituency,yamaltu-deba,,HOR-GOMBE-06,yamaltu/deba
+house_of_reps,imo,imo-aboh-mbaise-ngor-okpala,Aboh-Mbaise/Ngor-Okpala Federal Constituency,aboh-mbaise,,HOR-IMO-01,aboh mbaise/ngor okpala
+house_of_reps,imo,imo-aboh-mbaise-ngor-okpala,Aboh-Mbaise/Ngor-Okpala Federal Constituency,ngor-okpala,,HOR-IMO-01,aboh mbaise/ngor okpala
+house_of_reps,imo,imo-ahiazu-mbaise-ezinihitte,Ahiazu-Mbaise/Ezinihitte Federal Constituency,ahiazu-mbaise,,HOR-IMO-02,ahiazu mbaise/ezinhitte
+house_of_reps,imo,imo-ahiazu-mbaise-ezinihitte,Ahiazu-Mbaise/Ezinihitte Federal Constituency,ezinihitte,,HOR-IMO-02,ahiazu mbaise/ezinhitte
+house_of_reps,imo,imo-ehime-mbano-ihitte-uboma-obowo,Ehime-Mbano/Ihitte/Uboma/Obowo Federal Constituency,ehime-mbano,,HOR-IMO-03,ehime mbano/ihite-uboma/ obowo
+house_of_reps,imo,imo-ehime-mbano-ihitte-uboma-obowo,Ehime-Mbano/Ihitte/Uboma/Obowo Federal Constituency,ihitte-uboma,,HOR-IMO-03,ehime mbano/ihite-uboma/ obowo
+house_of_reps,imo,imo-ehime-mbano-ihitte-uboma-obowo,Ehime-Mbano/Ihitte/Uboma/Obowo Federal Constituency,obowo,,HOR-IMO-03,ehime mbano/ihite-uboma/ obowo
+house_of_reps,imo,imo-ideato-north-ideato-south,Ideato North/Ideato South Federal Constituency,ideato-north,,HOR-IMO-04,ideato north/ideato south
+house_of_reps,imo,imo-ideato-north-ideato-south,Ideato North/Ideato South Federal Constituency,ideato-south,,HOR-IMO-04,ideato north/ideato south
+house_of_reps,imo,imo-ikeduru-mbatoli,Ikeduru/Mbatoli Federal Constituency,ikeduru,,HOR-IMO-05,ikeduru/mbaitoli
+house_of_reps,imo,imo-ikeduru-mbatoli,Ikeduru/Mbatoli Federal Constituency,mbatoli,,HOR-IMO-05,ikeduru/mbaitoli
+house_of_reps,imo,imo-isiala-mbano-okigwe-onuimo,Isiala Mbano/Okigwe/Onuimo Federal Constituency,isiala-mbano,,HOR-IMO-06,isiala mbano/okigwe/onuimo
+house_of_reps,imo,imo-isiala-mbano-okigwe-onuimo,Isiala Mbano/Okigwe/Onuimo Federal Constituency,okigwe,,HOR-IMO-06,isiala mbano/okigwe/onuimo
+house_of_reps,imo,imo-isiala-mbano-okigwe-onuimo,Isiala Mbano/Okigwe/Onuimo Federal Constituency,onuimo,,HOR-IMO-06,isiala mbano/okigwe/onuimo
+house_of_reps,imo,imo-isu-njaba-nkwerre-nwangele,Isu/Njaba/Nkwerre/Nwangele Federal Constituency,isu,,HOR-IMO-07,isu/njaba/nkwerre/nwangele
+house_of_reps,imo,imo-isu-njaba-nkwerre-nwangele,Isu/Njaba/Nkwerre/Nwangele Federal Constituency,njaba,,HOR-IMO-07,isu/njaba/nkwerre/nwangele
+house_of_reps,imo,imo-isu-njaba-nkwerre-nwangele,Isu/Njaba/Nkwerre/Nwangele Federal Constituency,nkwerre,,HOR-IMO-07,isu/njaba/nkwerre/nwangele
+house_of_reps,imo,imo-isu-njaba-nkwerre-nwangele,Isu/Njaba/Nkwerre/Nwangele Federal Constituency,nwangele,,HOR-IMO-07,isu/njaba/nkwerre/nwangele
+house_of_reps,imo,imo-oguta-ohaji-egbema-oru-west,Oguta/Ohaji/Egbema/Oru West Federal Constituency,oguta,,HOR-IMO-08,oguta/ohaji-egbema/oru west
+house_of_reps,imo,imo-oguta-ohaji-egbema-oru-west,Oguta/Ohaji/Egbema/Oru West Federal Constituency,ohaji-egbema,,HOR-IMO-08,oguta/ohaji-egbema/oru west
+house_of_reps,imo,imo-oguta-ohaji-egbema-oru-west,Oguta/Ohaji/Egbema/Oru West Federal Constituency,oru-west,,HOR-IMO-08,oguta/ohaji-egbema/oru west
+house_of_reps,imo,imo-orlu-orsu-oru-east,Orlu/Orsu/Oru East Federal Constituency,orlu,,HOR-IMO-09,oru east/orsu/orlu
+house_of_reps,imo,imo-orlu-orsu-oru-east,Orlu/Orsu/Oru East Federal Constituency,orsu,,HOR-IMO-09,oru east/orsu/orlu
+house_of_reps,imo,imo-orlu-orsu-oru-east,Orlu/Orsu/Oru East Federal Constituency,oru-east,,HOR-IMO-09,oru east/orsu/orlu
+house_of_reps,imo,imo-owerri-municipal-owerri-north-owerri-west,Owerri Municipal/Owerri North/Owerri West Federal Constituency,owerri-municipal,,HOR-IMO-10,owerri municipal/owerri north/owerri west
+house_of_reps,imo,imo-owerri-municipal-owerri-north-owerri-west,Owerri Municipal/Owerri North/Owerri West Federal Constituency,owerri-north,,HOR-IMO-10,owerri municipal/owerri north/owerri west
+house_of_reps,imo,imo-owerri-municipal-owerri-north-owerri-west,Owerri Municipal/Owerri North/Owerri West Federal Constituency,owerri-west,,HOR-IMO-10,owerri municipal/owerri north/owerri west
+house_of_reps,jigawa,jigawa-auyo-hadejia-kafin-hausa,Auyo/Hadejia/Kafin Hausa Federal Constituency,auyo,,HOR-JIGAWA-01,hadejia/kafin hausa/auyo
+house_of_reps,jigawa,jigawa-auyo-hadejia-kafin-hausa,Auyo/Hadejia/Kafin Hausa Federal Constituency,hadejia,,HOR-JIGAWA-01,hadejia/kafin hausa/auyo
+house_of_reps,jigawa,jigawa-auyo-hadejia-kafin-hausa,Auyo/Hadejia/Kafin Hausa Federal Constituency,kafin-hausa,,HOR-JIGAWA-01,hadejia/kafin hausa/auyo
+house_of_reps,jigawa,jigawa-babura-garki,Babura/Garki Federal Constituency,babura,,HOR-JIGAWA-02,babura/garki
+house_of_reps,jigawa,jigawa-babura-garki,Babura/Garki Federal Constituency,garki,,HOR-JIGAWA-02,babura/garki
+house_of_reps,jigawa,jigawa-biriniwa-guri-kiri-kasama,Biriniwa/Guri/Kiri Kasama Federal Constituency,biriniwa,,HOR-JIGAWA-03,birniwa guri/kirikasamma
+house_of_reps,jigawa,jigawa-biriniwa-guri-kiri-kasama,Biriniwa/Guri/Kiri Kasama Federal Constituency,guri,,HOR-JIGAWA-03,birniwa guri/kirikasamma
+house_of_reps,jigawa,jigawa-biriniwa-guri-kiri-kasama,Biriniwa/Guri/Kiri Kasama Federal Constituency,kiri-kasama,,HOR-JIGAWA-03,birniwa guri/kirikasamma
+house_of_reps,jigawa,jigawa-birnin-kudu-buji,Birnin Kudu/Buji Federal Constituency,birnin-kudu,,HOR-JIGAWA-04,birnin kudu/buji
+house_of_reps,jigawa,jigawa-birnin-kudu-buji,Birnin Kudu/Buji Federal Constituency,buji,,HOR-JIGAWA-04,birnin kudu/buji
+house_of_reps,jigawa,jigawa-dutse-kiyawa,Dutse/Kiyawa Federal Constituency,dutse,,HOR-JIGAWA-05,dutse/kiyawa
+house_of_reps,jigawa,jigawa-dutse-kiyawa,Dutse/Kiyawa Federal Constituency,kiyawa,,HOR-JIGAWA-05,dutse/kiyawa
+house_of_reps,jigawa,jigawa-gagarawa-gumel-maigatari-sule-tankarkar,Gagarawa/Gumel/Maigatari/Sule Tankarkar Federal Constituency,gagarawa,,HOR-JIGAWA-06,gumel/maigatari/sule tankarkar/gagarawa
+house_of_reps,jigawa,jigawa-gagarawa-gumel-maigatari-sule-tankarkar,Gagarawa/Gumel/Maigatari/Sule Tankarkar Federal Constituency,gumel,,HOR-JIGAWA-06,gumel/maigatari/sule tankarkar/gagarawa
+house_of_reps,jigawa,jigawa-gagarawa-gumel-maigatari-sule-tankarkar,Gagarawa/Gumel/Maigatari/Sule Tankarkar Federal Constituency,maigatari,,HOR-JIGAWA-06,gumel/maigatari/sule tankarkar/gagarawa
+house_of_reps,jigawa,jigawa-gagarawa-gumel-maigatari-sule-tankarkar,Gagarawa/Gumel/Maigatari/Sule Tankarkar Federal Constituency,sule-tankarkar,,HOR-JIGAWA-06,gumel/maigatari/sule tankarkar/gagarawa
+house_of_reps,jigawa,jigawa-gwaram,Gwaram Federal Constituency,gwaram,,HOR-JIGAWA-07,gwaram
+house_of_reps,jigawa,jigawa-gwiwa-kazaure-roni-yankwashi,Gwiwa/Kazaure/Roni/Yankwashi Federal Constituency,gwiwa,,HOR-JIGAWA-08,kazaure/roni/gwiwa/yankwashi
+house_of_reps,jigawa,jigawa-gwiwa-kazaure-roni-yankwashi,Gwiwa/Kazaure/Roni/Yankwashi Federal Constituency,kazaure,,HOR-JIGAWA-08,kazaure/roni/gwiwa/yankwashi
+house_of_reps,jigawa,jigawa-gwiwa-kazaure-roni-yankwashi,Gwiwa/Kazaure/Roni/Yankwashi Federal Constituency,roni,,HOR-JIGAWA-08,kazaure/roni/gwiwa/yankwashi
+house_of_reps,jigawa,jigawa-gwiwa-kazaure-roni-yankwashi,Gwiwa/Kazaure/Roni/Yankwashi Federal Constituency,yankwashi,,HOR-JIGAWA-08,kazaure/roni/gwiwa/yankwashi
+house_of_reps,jigawa,jigawa-jahun-miga,Jahun/Miga Federal Constituency,jahun,,HOR-JIGAWA-09,jahun/miga
+house_of_reps,jigawa,jigawa-jahun-miga,Jahun/Miga Federal Constituency,miga,,HOR-JIGAWA-09,jahun/miga
+house_of_reps,jigawa,jigawa-kaugama-malam-madori,Kaugama/Malam Madori Federal Constituency,kaugama,,HOR-JIGAWA-10,mallam madori/kaugama
+house_of_reps,jigawa,jigawa-kaugama-malam-madori,Kaugama/Malam Madori Federal Constituency,malam-madori,,HOR-JIGAWA-10,mallam madori/kaugama
+house_of_reps,jigawa,jigawa-ringim-taura,Ringim/Taura Federal Constituency,ringim,,HOR-JIGAWA-11,ringim/taura
+house_of_reps,jigawa,jigawa-ringim-taura,Ringim/Taura Federal Constituency,taura,,HOR-JIGAWA-11,ringim/taura
+house_of_reps,kaduna,kaduna-birnin-gwari-giwa,Birnin Gwari/Giwa Federal Constituency,birnin-gwari,,HOR-KADUNA-01,birnin gwari/giwa
+house_of_reps,kaduna,kaduna-birnin-gwari-giwa,Birnin Gwari/Giwa Federal Constituency,giwa,,HOR-KADUNA-01,birnin gwari/giwa
+house_of_reps,kaduna,kaduna-chikun-kajuru,Chikun/Kajuru Federal Constituency,chikun,,HOR-KADUNA-02,chikun/kajuru
+house_of_reps,kaduna,kaduna-chikun-kajuru,Chikun/Kajuru Federal Constituency,kajuru,,HOR-KADUNA-02,chikun/kajuru
+house_of_reps,kaduna,kaduna-igabi,Igabi Federal Constituency,igabi,,HOR-KADUNA-03,igabi
+house_of_reps,kaduna,kaduna-ikara-kubau,Ikara/Kubau Federal Constituency,ikara,,HOR-KADUNA-04,ikara/kubau
+house_of_reps,kaduna,kaduna-ikara-kubau,Ikara/Kubau Federal Constituency,kubau,,HOR-KADUNA-04,ikara/kubau
+house_of_reps,kaduna,kaduna-jaba-zangon-kataf,Jaba/Zangon Kataf Federal Constituency,jaba,,HOR-KADUNA-05,zangon kataf/jaba
+house_of_reps,kaduna,kaduna-jaba-zangon-kataf,Jaba/Zangon Kataf Federal Constituency,zangon-kataf,,HOR-KADUNA-05,zangon kataf/jaba
+house_of_reps,kaduna,kaduna-jema-a-sanga,Jema'A/Sanga Federal Constituency,jema-a,,HOR-KADUNA-06,jema’a/sanga
+house_of_reps,kaduna,kaduna-jema-a-sanga,Jema'A/Sanga Federal Constituency,sanga,,HOR-KADUNA-06,jema’a/sanga
+house_of_reps,kaduna,kaduna-kachia-kagarko,Kachia/Kagarko Federal Constituency,kachia,,HOR-KADUNA-07,kachia/kagarko
+house_of_reps,kaduna,kaduna-kachia-kagarko,Kachia/Kagarko Federal Constituency,kagarko,,HOR-KADUNA-07,kachia/kagarko
+house_of_reps,kaduna,kaduna-north,Kaduna North Federal Constituency,kaduna-north,,HOR-KADUNA-08,kaduna north
+house_of_reps,kaduna,kaduna-south,Kaduna South Federal Constituency,kaduna-south,,HOR-KADUNA-09,kaduna south
+house_of_reps,kaduna,kaduna-kaura,Kaura Federal Constituency,kaura,,HOR-KADUNA-10,kaura
+house_of_reps,kaduna,kaduna-kauru,Kauru Federal Constituency,kauru,,HOR-KADUNA-11,kauru
+house_of_reps,kaduna,kaduna-kudan-makarfi,Kudan/Makarfi Federal Constituency,kudan,,HOR-KADUNA-12,makarfi/kudan
+house_of_reps,kaduna,kaduna-kudan-makarfi,Kudan/Makarfi Federal Constituency,makarfi,,HOR-KADUNA-12,makarfi/kudan
+house_of_reps,kaduna,kaduna-lere,Lere Federal Constituency,lere,,HOR-KADUNA-13,lere
+house_of_reps,kaduna,kaduna-sabon-gari,Sabon Gari Federal Constituency,sabon-gari,,HOR-KADUNA-14,sabon gari
+house_of_reps,kaduna,kaduna-soba,Soba Federal Constituency,soba,,HOR-KADUNA-15,soba
+house_of_reps,kaduna,kaduna-zaria,Zaria Federal Constituency,zaria,,HOR-KADUNA-16,zaria
+house_of_reps,kano,kano-ajingi-albasu-gaya,Ajingi/Albasu/Gaya Federal Constituency,ajingi,,HOR-KANO-01,alabasu/gaya/ajingi
+house_of_reps,kano,kano-ajingi-albasu-gaya,Ajingi/Albasu/Gaya Federal Constituency,albasu,,HOR-KANO-01,alabasu/gaya/ajingi
+house_of_reps,kano,kano-ajingi-albasu-gaya,Ajingi/Albasu/Gaya Federal Constituency,gaya,,HOR-KANO-01,alabasu/gaya/ajingi
+house_of_reps,kano,kano-bagwai-shanono,Bagwai/Shanono Federal Constituency,bagwai,,HOR-KANO-02,shanono/bagwai
+house_of_reps,kano,kano-bagwai-shanono,Bagwai/Shanono Federal Constituency,shanono,,HOR-KANO-02,shanono/bagwai
+house_of_reps,kano,kano-bebeji-kiru,Bebeji/Kiru Federal Constituency,bebeji,,HOR-KANO-03,bebeji/kiru
+house_of_reps,kano,kano-bebeji-kiru,Bebeji/Kiru Federal Constituency,kiru,,HOR-KANO-03,bebeji/kiru
+house_of_reps,kano,kano-bichi,Bichi Federal Constituency,bichi,,HOR-KANO-04,bichi
+house_of_reps,kano,kano-bunkure-kibiya-rano,Bunkure/Kibiya/Rano Federal Constituency,bunkure,,HOR-KANO-05,rano/bunkure/kibiya
+house_of_reps,kano,kano-bunkure-kibiya-rano,Bunkure/Kibiya/Rano Federal Constituency,kibiya,,HOR-KANO-05,rano/bunkure/kibiya
+house_of_reps,kano,kano-bunkure-kibiya-rano,Bunkure/Kibiya/Rano Federal Constituency,rano,,HOR-KANO-05,rano/bunkure/kibiya
+house_of_reps,kano,kano-dala,Dala Federal Constituency,dala,,HOR-KANO-06,dala
+house_of_reps,kano,kano-dambatta-makoda,Dambatta/Makoda Federal Constituency,dambatta,,HOR-KANO-07,dambatta/makoda
+house_of_reps,kano,kano-dambatta-makoda,Dambatta/Makoda Federal Constituency,makoda,,HOR-KANO-07,dambatta/makoda
+house_of_reps,kano,kano-dawakin-kudu-warawa,Dawakin Kudu/Warawa Federal Constituency,dawakin-kudu,,HOR-KANO-08,dawakin kudu/warawa
+house_of_reps,kano,kano-dawakin-kudu-warawa,Dawakin Kudu/Warawa Federal Constituency,warawa,,HOR-KANO-08,dawakin kudu/warawa
+house_of_reps,kano,kano-dawakin-tofa-rimin-gado-tofa,Dawakin Tofa/Rimin Gado/Tofa Federal Constituency,dawakin-tofa,,HOR-KANO-09,dawakin tofa/tofa/rimin gado
+house_of_reps,kano,kano-dawakin-tofa-rimin-gado-tofa,Dawakin Tofa/Rimin Gado/Tofa Federal Constituency,rimin-gado,,HOR-KANO-09,dawakin tofa/tofa/rimin gado
+house_of_reps,kano,kano-dawakin-tofa-rimin-gado-tofa,Dawakin Tofa/Rimin Gado/Tofa Federal Constituency,tofa,,HOR-KANO-09,dawakin tofa/tofa/rimin gado
+house_of_reps,kano,kano-doguwa-tudun-wada,Doguwa/Tudun Wada Federal Constituency,doguwa,,HOR-KANO-10,doguwa/tudun wada
+house_of_reps,kano,kano-doguwa-tudun-wada,Doguwa/Tudun Wada Federal Constituency,tudun-wada,,HOR-KANO-10,doguwa/tudun wada
+house_of_reps,kano,kano-fagge,Fagge Federal Constituency,fagge,,HOR-KANO-11,fagge
+house_of_reps,kano,kano-gabasawa-gezawa,Gabasawa/Gezawa Federal Constituency,gabasawa,,HOR-KANO-12,gezawa/gabasawa
+house_of_reps,kano,kano-gabasawa-gezawa,Gabasawa/Gezawa Federal Constituency,gezawa,,HOR-KANO-12,gezawa/gabasawa
+house_of_reps,kano,kano-garko-wudil,Garko/Wudil Federal Constituency,garko,,HOR-KANO-13,wudil/garko
+house_of_reps,kano,kano-garko-wudil,Garko/Wudil Federal Constituency,wudil,,HOR-KANO-13,wudil/garko
+house_of_reps,kano,kano-garun-malam-kura-madobi,Garun Malam/Kura/Madobi Federal Constituency,garun-malam,,HOR-KANO-14,kura/madobi/garun mallam
+house_of_reps,kano,kano-garun-malam-kura-madobi,Garun Malam/Kura/Madobi Federal Constituency,kura,,HOR-KANO-14,kura/madobi/garun mallam
+house_of_reps,kano,kano-garun-malam-kura-madobi,Garun Malam/Kura/Madobi Federal Constituency,madobi,,HOR-KANO-14,kura/madobi/garun mallam
+house_of_reps,kano,kano-gwale,Gwale Federal Constituency,gwale,,HOR-KANO-15,gwale
+house_of_reps,kano,kano-gwarzo-kabo,Gwarzo/Kabo Federal Constituency,gwarzo,,HOR-KANO-16,gwarzo/ikabo
+house_of_reps,kano,kano-gwarzo-kabo,Gwarzo/Kabo Federal Constituency,kabo,,HOR-KANO-16,gwarzo/ikabo
+house_of_reps,kano,kano-municipal,Kano Municipal Federal Constituency,kano-municipal,,HOR-KANO-17,municipal
+house_of_reps,kano,kano-karaye-rogo,Karaye/Rogo Federal Constituency,karaye,,HOR-KANO-18,karaye/rogo
+house_of_reps,kano,kano-karaye-rogo,Karaye/Rogo Federal Constituency,rogo,,HOR-KANO-18,karaye/rogo
+house_of_reps,kano,kano-kumbotso,Kumbotso Federal Constituency,kumbotso,,HOR-KANO-19,kumbotso
+house_of_reps,kano,kano-kunchi-tsanyawa,Kunchi/Tsanyawa Federal Constituency,kunchi,,HOR-KANO-20,tsanyawa/kunchi
+house_of_reps,kano,kano-kunchi-tsanyawa,Kunchi/Tsanyawa Federal Constituency,tsanyawa,,HOR-KANO-20,tsanyawa/kunchi
+house_of_reps,kano,kano-minjibir-ungogo,Minjibir/Ungogo Federal Constituency,minjibir,,HOR-KANO-21,minjibir/ungogo
+house_of_reps,kano,kano-minjibir-ungogo,Minjibir/Ungogo Federal Constituency,ungogo,,HOR-KANO-21,minjibir/ungogo
+house_of_reps,kano,kano-nassarawa,Nassarawa Federal Constituency,nassarawa,,HOR-KANO-22,nassarawa
+house_of_reps,kano,kano-sumaila-takai,Sumaila/Takai Federal Constituency,sumaila,,HOR-KANO-23,sumaila/takai
+house_of_reps,kano,kano-sumaila-takai,Sumaila/Takai Federal Constituency,takai,,HOR-KANO-23,sumaila/takai
+house_of_reps,kano,kano-tarauni,Tarauni Federal Constituency,tarauni,,HOR-KANO-24,tarauni
+house_of_reps,katsina,katsina-bakori-danja,Bakori/Danja Federal Constituency,bakori,,HOR-KATSINA-01,bakori/danja
+house_of_reps,katsina,katsina-bakori-danja,Bakori/Danja Federal Constituency,danja,,HOR-KATSINA-01,bakori/danja
+house_of_reps,katsina,katsina-batagarawa-charanchi-rimi,Batagarawa/Charanchi/Rimi Federal Constituency,batagarawa,,HOR-KATSINA-02,batagarawa/charanchi/rimi
+house_of_reps,katsina,katsina-batagarawa-charanchi-rimi,Batagarawa/Charanchi/Rimi Federal Constituency,charanchi,,HOR-KATSINA-02,batagarawa/charanchi/rimi
+house_of_reps,katsina,katsina-batagarawa-charanchi-rimi,Batagarawa/Charanchi/Rimi Federal Constituency,rimi,,HOR-KATSINA-02,batagarawa/charanchi/rimi
+house_of_reps,katsina,katsina-batsari-dan-musa-safana,Batsari/Dan Musa/Safana Federal Constituency,batsari,,HOR-KATSINA-03,batsari/safana/danmusa
+house_of_reps,katsina,katsina-batsari-dan-musa-safana,Batsari/Dan Musa/Safana Federal Constituency,dan-musa,,HOR-KATSINA-03,batsari/safana/danmusa
+house_of_reps,katsina,katsina-batsari-dan-musa-safana,Batsari/Dan Musa/Safana Federal Constituency,safana,,HOR-KATSINA-03,batsari/safana/danmusa
+house_of_reps,katsina,katsina-baure-zango,Baure/Zango Federal Constituency,baure,,HOR-KATSINA-04,zango/baure
+house_of_reps,katsina,katsina-baure-zango,Baure/Zango Federal Constituency,zango,,HOR-KATSINA-04,zango/baure
+house_of_reps,katsina,katsina-bindawa-mani,Bindawa/Mani Federal Constituency,bindawa,,HOR-KATSINA-05,bindawa/mani
+house_of_reps,katsina,katsina-bindawa-mani,Bindawa/Mani Federal Constituency,mani,,HOR-KATSINA-05,bindawa/mani
+house_of_reps,katsina,katsina-dandume-funtua,Dandume/Funtua Federal Constituency,dandume,,HOR-KATSINA-06,funtua/dandume
+house_of_reps,katsina,katsina-dandume-funtua,Dandume/Funtua Federal Constituency,funtua,,HOR-KATSINA-06,funtua/dandume
+house_of_reps,katsina,katsina-daura-mai-adua-sandamu,Daura/Mai'Adua/Sandamu Federal Constituency,daura,,HOR-KATSINA-07,daura/sandamu/mai’adua
+house_of_reps,katsina,katsina-daura-mai-adua-sandamu,Daura/Mai'Adua/Sandamu Federal Constituency,mai-adua,,HOR-KATSINA-07,daura/sandamu/mai’adua
+house_of_reps,katsina,katsina-daura-mai-adua-sandamu,Daura/Mai'Adua/Sandamu Federal Constituency,sandamu,,HOR-KATSINA-07,daura/sandamu/mai’adua
+house_of_reps,katsina,katsina-dutsi-mashi,Dutsi/Mashi Federal Constituency,dutsi,,HOR-KATSINA-08,mashi/dutsi
+house_of_reps,katsina,katsina-dutsi-mashi,Dutsi/Mashi Federal Constituency,mashi,,HOR-KATSINA-08,mashi/dutsi
+house_of_reps,katsina,katsina-dutsin-ma-kurfi,Dutsin Ma/Kurfi Federal Constituency,dutsin-ma,,HOR-KATSINA-09,dutsin-ma/kurfi
+house_of_reps,katsina,katsina-dutsin-ma-kurfi,Dutsin Ma/Kurfi Federal Constituency,kurfi,,HOR-KATSINA-09,dutsin-ma/kurfi
+house_of_reps,katsina,katsina-faskari-kankara-sabuwa,Faskari/Kankara/Sabuwa Federal Constituency,faskari,,HOR-KATSINA-10,faskari/kankara/sabuwa
+house_of_reps,katsina,katsina-faskari-kankara-sabuwa,Faskari/Kankara/Sabuwa Federal Constituency,kankara,,HOR-KATSINA-10,faskari/kankara/sabuwa
+house_of_reps,katsina,katsina-faskari-kankara-sabuwa,Faskari/Kankara/Sabuwa Federal Constituency,sabuwa,,HOR-KATSINA-10,faskari/kankara/sabuwa
+house_of_reps,katsina,katsina-ingawa-kankia-kusada,Ingawa/Kankia/Kusada Federal Constituency,ingawa,,HOR-KATSINA-11,ingawa/kankia/kusada
+house_of_reps,katsina,katsina-ingawa-kankia-kusada,Ingawa/Kankia/Kusada Federal Constituency,kankia,,HOR-KATSINA-11,ingawa/kankia/kusada
+house_of_reps,katsina,katsina-ingawa-kankia-kusada,Ingawa/Kankia/Kusada Federal Constituency,kusada,,HOR-KATSINA-11,ingawa/kankia/kusada
+house_of_reps,katsina,katsina-jibia-kaita,Jibia/Kaita Federal Constituency,jibia,,HOR-KATSINA-12,jibia/kaita
+house_of_reps,katsina,katsina-jibia-kaita,Jibia/Kaita Federal Constituency,kaita,,HOR-KATSINA-12,jibia/kaita
+house_of_reps,katsina,katsina-kafur-malumfashi,Kafur/Malumfashi Federal Constituency,kafur,,HOR-KATSINA-13,malumfashi/kafur
+house_of_reps,katsina,katsina-kafur-malumfashi,Kafur/Malumfashi Federal Constituency,malumfashi,,HOR-KATSINA-13,malumfashi/kafur
+house_of_reps,katsina,katsina,Katsina Federal Constituency,katsina,,HOR-KATSINA-14,katsina
+house_of_reps,katsina,katsina-matazu-musawa,Matazu/Musawa Federal Constituency,matazu,,HOR-KATSINA-15,matazu/musawa
+house_of_reps,katsina,katsina-matazu-musawa,Matazu/Musawa Federal Constituency,musawa,,HOR-KATSINA-15,matazu/musawa
+house_of_reps,kebbi,kebbi-aleiro-gwandu-jega,Aleiro/Gwandu/Jega Federal Constituency,aleiro,,HOR-KEBBI-01,aleiro/gwandu/jega
+house_of_reps,kebbi,kebbi-aleiro-gwandu-jega,Aleiro/Gwandu/Jega Federal Constituency,gwandu,,HOR-KEBBI-01,aleiro/gwandu/jega
+house_of_reps,kebbi,kebbi-aleiro-gwandu-jega,Aleiro/Gwandu/Jega Federal Constituency,jega,,HOR-KEBBI-01,aleiro/gwandu/jega
+house_of_reps,kebbi,kebbi-arewa-dandi-dandi,Arewa Dandi/Dandi Federal Constituency,arewa-dandi,,HOR-KEBBI-02,arewa/dandi
+house_of_reps,kebbi,kebbi-arewa-dandi-dandi,Arewa Dandi/Dandi Federal Constituency,dandi,,HOR-KEBBI-02,arewa/dandi
+house_of_reps,kebbi,kebbi-argungu-augie,Argungu/Augie Federal Constituency,argungu,,HOR-KEBBI-03,argungu/augie
+house_of_reps,kebbi,kebbi-argungu-augie,Argungu/Augie Federal Constituency,augie,,HOR-KEBBI-03,argungu/augie
+house_of_reps,kebbi,kebbi-bagudu-suru,Bagudu/Suru Federal Constituency,bagudu,,HOR-KEBBI-04,bagudo/suru
+house_of_reps,kebbi,kebbi-bagudu-suru,Bagudu/Suru Federal Constituency,suru,,HOR-KEBBI-04,bagudo/suru
+house_of_reps,kebbi,kebbi-birnin-kebbi-bunza-kalgo,Birnin Kebbi/Bunza/Kalgo Federal Constituency,birnin-kebbi,,HOR-KEBBI-05,bunza/birnin kebbi/kalgo
+house_of_reps,kebbi,kebbi-birnin-kebbi-bunza-kalgo,Birnin Kebbi/Bunza/Kalgo Federal Constituency,bunza,,HOR-KEBBI-05,bunza/birnin kebbi/kalgo
+house_of_reps,kebbi,kebbi-birnin-kebbi-bunza-kalgo,Birnin Kebbi/Bunza/Kalgo Federal Constituency,kalgo,,HOR-KEBBI-05,bunza/birnin kebbi/kalgo
+house_of_reps,kebbi,kebbi-fakai-sakaba-wasagu-danko-zuru,Fakai/Sakaba/Wasagu-Danko/Zuru Federal Constituency,fakai,,HOR-KEBBI-06,fakai/sakaba/wasagu/danko/ zuru
+house_of_reps,kebbi,kebbi-fakai-sakaba-wasagu-danko-zuru,Fakai/Sakaba/Wasagu-Danko/Zuru Federal Constituency,sakaba,,HOR-KEBBI-06,fakai/sakaba/wasagu/danko/ zuru
+house_of_reps,kebbi,kebbi-fakai-sakaba-wasagu-danko-zuru,Fakai/Sakaba/Wasagu-Danko/Zuru Federal Constituency,wasagu-danko,,HOR-KEBBI-06,fakai/sakaba/wasagu/danko/ zuru
+house_of_reps,kebbi,kebbi-fakai-sakaba-wasagu-danko-zuru,Fakai/Sakaba/Wasagu-Danko/Zuru Federal Constituency,zuru,,HOR-KEBBI-06,fakai/sakaba/wasagu/danko/ zuru
+house_of_reps,kebbi,kebbi-koko-besse-maiyama,Koko-Besse/Maiyama Federal Constituency,koko-besse,,HOR-KEBBI-07,koko-besse/maiyama
+house_of_reps,kebbi,kebbi-koko-besse-maiyama,Koko-Besse/Maiyama Federal Constituency,maiyama,,HOR-KEBBI-07,koko-besse/maiyama
+house_of_reps,kebbi,kebbi-ngaski-shanga-yauri,Ngaski/Shanga/Yauri Federal Constituency,ngaski,,HOR-KEBBI-08,ngaski/shanga/yauri
+house_of_reps,kebbi,kebbi-ngaski-shanga-yauri,Ngaski/Shanga/Yauri Federal Constituency,shanga,,HOR-KEBBI-08,ngaski/shanga/yauri
+house_of_reps,kebbi,kebbi-ngaski-shanga-yauri,Ngaski/Shanga/Yauri Federal Constituency,yauri,,HOR-KEBBI-08,ngaski/shanga/yauri
+house_of_reps,kogi,kogi-adavi-okehi,Adavi/Okehi Federal Constituency,adavi,,HOR-KOGI-01,adavi/okehi
+house_of_reps,kogi,kogi-adavi-okehi,Adavi/Okehi Federal Constituency,okehi,,HOR-KOGI-01,adavi/okehi
+house_of_reps,kogi,kogi-ajaokuta,Ajaokuta Federal Constituency,ajaokuta,,HOR-KOGI-02,ajaokuta
+house_of_reps,kogi,kogi-ankpa-olamaboro-omala,Ankpa/Olamaboro/Omala Federal Constituency,ankpa,,HOR-KOGI-03,ankpa/omala/olamaboro
+house_of_reps,kogi,kogi-ankpa-olamaboro-omala,Ankpa/Olamaboro/Omala Federal Constituency,olamaboro,,HOR-KOGI-03,ankpa/omala/olamaboro
+house_of_reps,kogi,kogi-ankpa-olamaboro-omala,Ankpa/Olamaboro/Omala Federal Constituency,omala,,HOR-KOGI-03,ankpa/omala/olamaboro
+house_of_reps,kogi,kogi-bassa-dekina,Bassa/Dekina Federal Constituency,bassa,,HOR-KOGI-04,bassa/dekina
+house_of_reps,kogi,kogi-bassa-dekina,Bassa/Dekina Federal Constituency,dekina,,HOR-KOGI-04,bassa/dekina
+house_of_reps,kogi,kogi-ibaji-idah-igalamela-odolu-ofu,Ibaji/Idah/Igalamela-Odolu/Ofu Federal Constituency,ibaji,,HOR-KOGI-05,idah/igalamela odolu/ibaji/ ofu
+house_of_reps,kogi,kogi-ibaji-idah-igalamela-odolu-ofu,Ibaji/Idah/Igalamela-Odolu/Ofu Federal Constituency,idah,,HOR-KOGI-05,idah/igalamela odolu/ibaji/ ofu
+house_of_reps,kogi,kogi-ibaji-idah-igalamela-odolu-ofu,Ibaji/Idah/Igalamela-Odolu/Ofu Federal Constituency,igalamela-odolu,,HOR-KOGI-05,idah/igalamela odolu/ibaji/ ofu
+house_of_reps,kogi,kogi-ibaji-idah-igalamela-odolu-ofu,Ibaji/Idah/Igalamela-Odolu/Ofu Federal Constituency,ofu,,HOR-KOGI-05,idah/igalamela odolu/ibaji/ ofu
+house_of_reps,kogi,kogi-ijumu-kabba-bunu,Ijumu/Kabba/Bunu Federal Constituency,ijumu,,HOR-KOGI-06,ijumu/kabba-bunu
+house_of_reps,kogi,kogi-ijumu-kabba-bunu,Ijumu/Kabba/Bunu Federal Constituency,kabba-bunu,,HOR-KOGI-06,ijumu/kabba-bunu
+house_of_reps,kogi,kogi-lokoja,Kogi/Lokoja Federal Constituency,kogi,,HOR-KOGI-07,kogi (lokoja)/kogi (k.k.)
+house_of_reps,kogi,kogi-lokoja,Kogi/Lokoja Federal Constituency,lokoja,,HOR-KOGI-07,kogi (lokoja)/kogi (k.k.)
+house_of_reps,kogi,kogi-mopa-muro-yagba-east-yagba-west,Mopa-Muro/Yagba East/Yagba West Federal Constituency,mopa-muro,,HOR-KOGI-08,yagba east/yagba west/ mopamuro
+house_of_reps,kogi,kogi-mopa-muro-yagba-east-yagba-west,Mopa-Muro/Yagba East/Yagba West Federal Constituency,yagba-east,,HOR-KOGI-08,yagba east/yagba west/ mopamuro
+house_of_reps,kogi,kogi-mopa-muro-yagba-east-yagba-west,Mopa-Muro/Yagba East/Yagba West Federal Constituency,yagba-west,,HOR-KOGI-08,yagba east/yagba west/ mopamuro
+house_of_reps,kogi,kogi-ogori-magongo-okene,Ogori/Magongo/Okene Federal Constituency,ogori-magongo,,HOR-KOGI-09,okene/ogori-magogo
+house_of_reps,kogi,kogi-ogori-magongo-okene,Ogori/Magongo/Okene Federal Constituency,okene,,HOR-KOGI-09,okene/ogori-magogo
+house_of_reps,kwara,kwara-asa-ilorin-west,Asa/Ilorin West Federal Constituency,asa,,HOR-KWARA-01,ilorin west/asa
+house_of_reps,kwara,kwara-asa-ilorin-west,Asa/Ilorin West Federal Constituency,ilorin-west,,HOR-KWARA-01,ilorin west/asa
+house_of_reps,kwara,kwara-baruten-kaiama,Baruten/Kaiama Federal Constituency,baruten,,HOR-KWARA-02,baruten/kaiama
+house_of_reps,kwara,kwara-baruten-kaiama,Baruten/Kaiama Federal Constituency,kaiama,,HOR-KWARA-02,baruten/kaiama
+house_of_reps,kwara,kwara-edu-moro-pategi,Edu/Moro/Pategi Federal Constituency,edu,,HOR-KWARA-03,edu/moro/pategi
+house_of_reps,kwara,kwara-edu-moro-pategi,Edu/Moro/Pategi Federal Constituency,moro,,HOR-KWARA-03,edu/moro/pategi
+house_of_reps,kwara,kwara-edu-moro-pategi,Edu/Moro/Pategi Federal Constituency,pategi,,HOR-KWARA-03,edu/moro/pategi
+house_of_reps,kwara,kwara-ekiti-irepodun-isin-oke-ero,Ekiti/Irepodun/Isin/Oke Ero Federal Constituency,ekiti,,HOR-KWARA-04,ekiti/isin/irepodun/oke-ero
+house_of_reps,kwara,kwara-ekiti-irepodun-isin-oke-ero,Ekiti/Irepodun/Isin/Oke Ero Federal Constituency,irepodun,,HOR-KWARA-04,ekiti/isin/irepodun/oke-ero
+house_of_reps,kwara,kwara-ekiti-irepodun-isin-oke-ero,Ekiti/Irepodun/Isin/Oke Ero Federal Constituency,isin,,HOR-KWARA-04,ekiti/isin/irepodun/oke-ero
+house_of_reps,kwara,kwara-ekiti-irepodun-isin-oke-ero,Ekiti/Irepodun/Isin/Oke Ero Federal Constituency,oke-ero,,HOR-KWARA-04,ekiti/isin/irepodun/oke-ero
+house_of_reps,kwara,kwara-ifelodun-offa-oyun,Ifelodun/Offa/Oyun Federal Constituency,ifelodun,,HOR-KWARA-05,ifelodun/offa/oyun
+house_of_reps,kwara,kwara-ifelodun-offa-oyun,Ifelodun/Offa/Oyun Federal Constituency,offa,,HOR-KWARA-05,ifelodun/offa/oyun
+house_of_reps,kwara,kwara-ifelodun-offa-oyun,Ifelodun/Offa/Oyun Federal Constituency,oyun,,HOR-KWARA-05,ifelodun/offa/oyun
+house_of_reps,kwara,kwara-ilorin-east-ilorin-south,Ilorin East/Ilorin South Federal Constituency,ilorin-east,,HOR-KWARA-06,ilorin east/ilorin south
+house_of_reps,kwara,kwara-ilorin-east-ilorin-south,Ilorin East/Ilorin South Federal Constituency,ilorin-south,,HOR-KWARA-06,ilorin east/ilorin south
+house_of_reps,lagos,lagos-agege,Agege Federal Constituency,agege,,HOR-LAGOS-01,agege
+house_of_reps,lagos,lagos-ajeromi-ifelodun,Ajeromi/Ifelodun Federal Constituency,ajeromi-ifelodun,,HOR-LAGOS-02,ajeromi/ifelodun
+house_of_reps,lagos,lagos-alimosho,Alimosho Federal Constituency,alimosho,,HOR-LAGOS-03,alimosho
+house_of_reps,lagos,lagos-amuwo-odofin,Amuwo Odofin Federal Constituency,amuwo-odofin,,HOR-LAGOS-04,amuwo-odofin
+house_of_reps,lagos,lagos-apapa,Apapa Federal Constituency,apapa,,HOR-LAGOS-05,apapa
+house_of_reps,lagos,lagos-badagry,Badagry Federal Constituency,badagry,,HOR-LAGOS-06,badagry
+house_of_reps,lagos,lagos-epe,Epe Federal Constituency,epe,,HOR-LAGOS-07,epe
+house_of_reps,lagos,lagos-eti-osa,Eti Osa Federal Constituency,eti-osa,,HOR-LAGOS-08,eti-osa
+house_of_reps,lagos,lagos-ibeju-lekki,Ibeju Lekki Federal Constituency,ibeju-lekki,,HOR-LAGOS-09,ibeju lekki
+house_of_reps,lagos,lagos-ifako-ijaye,Ifako/Ijaye Federal Constituency,ifako-ijaye,,HOR-LAGOS-10,ifako/ijaiye
+house_of_reps,lagos,lagos-ikeja,Ikeja Federal Constituency,ikeja,,HOR-LAGOS-11,ikeja
+house_of_reps,lagos,lagos-ikorodu,Ikorodu Federal Constituency,ikorodu,,HOR-LAGOS-12,ikorodu
+house_of_reps,lagos,lagos-kosofe,Kosofe Federal Constituency,kosofe,,HOR-LAGOS-13,kosofe
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,agarawu-obadina,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,idumota-oke,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,iduntafa,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,ilupesi,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,isale-agbede,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,oju-oto,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,oko-awo,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,olosun,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,olowogbowo-elegbata,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-i,Lagos Island I Federal Constituency,lagos-island,oluwole,HOR-LAGOS-14,lagos island i
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,anikantamo,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,eiyekole,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,epetedo,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,lafiaji-ebute,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,oko-faji,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,olushi-kakawa,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,onikan,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,popo-aguda,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-island-ii,Lagos Island II Federal Constituency,lagos-island,sandgrouse,HOR-LAGOS-15,lagos island ii
+house_of_reps,lagos,lagos-mainland,Lagos Mainland Federal Constituency,lagos-mainland,,HOR-LAGOS-16,lagos mainland
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,alakara,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,babalosa,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,idi-oro-odi-olowu,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,ilupeju,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,ilupeju-industrial-estate,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,kayode-fadeyi,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,ojuwoye,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-i,Mushin I Federal Constituency,mushin,olateju,HOR-LAGOS-17,mushin i
+house_of_reps,lagos,lagos-mushin-ii,Mushin II Federal Constituency,mushin,babalosa-idi-araba,HOR-LAGOS-18,mushin ii
+house_of_reps,lagos,lagos-mushin-ii,Mushin II Federal Constituency,mushin,idi-araba,HOR-LAGOS-18,mushin ii
+house_of_reps,lagos,lagos-mushin-ii,Mushin II Federal Constituency,mushin,ilasamaja,HOR-LAGOS-18,mushin ii
+house_of_reps,lagos,lagos-mushin-ii,Mushin II Federal Constituency,mushin,itire,HOR-LAGOS-18,mushin ii
+house_of_reps,lagos,lagos-mushin-ii,Mushin II Federal Constituency,mushin,mushin-atewolara,HOR-LAGOS-18,mushin ii
+house_of_reps,lagos,lagos-mushin-ii,Mushin II Federal Constituency,mushin,papa-ajao,HOR-LAGOS-18,mushin ii
+house_of_reps,lagos,lagos-ojo,Ojo Federal Constituency,ojo,,HOR-LAGOS-19,ojo
+house_of_reps,lagos,lagos-oshodi-isolo-i,Oshodi/Isolo I Federal Constituency,oshodi-isolo,mafoluku,HOR-LAGOS-20,oshodi/isolo i
+house_of_reps,lagos,lagos-oshodi-isolo-i,Oshodi/Isolo I Federal Constituency,oshodi-isolo,orile-oshodi,HOR-LAGOS-20,oshodi/isolo i
+house_of_reps,lagos,lagos-oshodi-isolo-i,Oshodi/Isolo I Federal Constituency,oshodi-isolo,oshodi-bolade,HOR-LAGOS-20,oshodi/isolo i
+house_of_reps,lagos,lagos-oshodi-isolo-i,Oshodi/Isolo I Federal Constituency,oshodi-isolo,sogunle,HOR-LAGOS-20,oshodi/isolo i
+house_of_reps,lagos,lagos-oshodi-isolo-i,Oshodi/Isolo I Federal Constituency,oshodi-isolo,sogunle-alasia,HOR-LAGOS-20,oshodi/isolo i
+house_of_reps,lagos,lagos-oshodi-isolo-ii,Oshodi/Isolo II Federal Constituency,oshodi-isolo,ajao-estate,HOR-LAGOS-21,oshodi/isolo ii
+house_of_reps,lagos,lagos-oshodi-isolo-ii,Oshodi/Isolo II Federal Constituency,oshodi-isolo,ilasamaja,HOR-LAGOS-21,oshodi/isolo ii
+house_of_reps,lagos,lagos-oshodi-isolo-ii,Oshodi/Isolo II Federal Constituency,oshodi-isolo,ishagatedo,HOR-LAGOS-21,oshodi/isolo ii
+house_of_reps,lagos,lagos-oshodi-isolo-ii,Oshodi/Isolo II Federal Constituency,oshodi-isolo,isolo,HOR-LAGOS-21,oshodi/isolo ii
+house_of_reps,lagos,lagos-oshodi-isolo-ii,Oshodi/Isolo II Federal Constituency,oshodi-isolo,oke-afa-ejigbo,HOR-LAGOS-21,oshodi/isolo ii
+house_of_reps,lagos,lagos-oshodi-isolo-ii,Oshodi/Isolo II Federal Constituency,oshodi-isolo,okota,HOR-LAGOS-21,oshodi/isolo ii
+house_of_reps,lagos,lagos-shomolu,Shomolu Federal Constituency,shomolu,,HOR-LAGOS-22,shomolu
+house_of_reps,lagos,lagos-surulere-i,Surulere I Federal Constituency,surulere,adeniran-ogunsanya,HOR-LAGOS-23,surulere i
+house_of_reps,lagos,lagos-surulere-i,Surulere I Federal Constituency,surulere,akinhanmi-cole,HOR-LAGOS-23,surulere i
+house_of_reps,lagos,lagos-surulere-i,Surulere I Federal Constituency,surulere,igbaja-stadium,HOR-LAGOS-23,surulere i
+house_of_reps,lagos,lagos-surulere-i,Surulere I Federal Constituency,surulere,iponri-housing-estate-eric-moore,HOR-LAGOS-23,surulere i
+house_of_reps,lagos,lagos-surulere-i,Surulere I Federal Constituency,surulere,shitta-ogunlana-drive,HOR-LAGOS-23,surulere i
+house_of_reps,lagos,lagos-surulere-i,Surulere I Federal Constituency,surulere,yaba-ojuelegba,HOR-LAGOS-23,surulere i
+house_of_reps,lagos,lagos-surulere-ii,Surulere II Federal Constituency,surulere,aguda,HOR-LAGOS-24,surulere ii
+house_of_reps,lagos,lagos-surulere-ii,Surulere II Federal Constituency,surulere,coker,HOR-LAGOS-24,surulere ii
+house_of_reps,lagos,lagos-surulere-ii,Surulere II Federal Constituency,surulere,ijeshatedo,HOR-LAGOS-24,surulere ii
+house_of_reps,lagos,lagos-surulere-ii,Surulere II Federal Constituency,surulere,ikate,HOR-LAGOS-24,surulere ii
+house_of_reps,lagos,lagos-surulere-ii,Surulere II Federal Constituency,surulere,itire,HOR-LAGOS-24,surulere ii
+house_of_reps,lagos,lagos-surulere-ii,Surulere II Federal Constituency,surulere,orile,HOR-LAGOS-24,surulere ii
+house_of_reps,nasarawa,nasarawa-akwanga-nasarawa-egon-wamba,Akwanga/Nasarawa Egon/Wamba Federal Constituency,akwanga,,HOR-NASARAWA-01,akwanga/nassarawa-eggon/wamba
+house_of_reps,nasarawa,nasarawa-akwanga-nasarawa-egon-wamba,Akwanga/Nasarawa Egon/Wamba Federal Constituency,nasarawa-egon,,HOR-NASARAWA-01,akwanga/nassarawa-eggon/wamba
+house_of_reps,nasarawa,nasarawa-akwanga-nasarawa-egon-wamba,Akwanga/Nasarawa Egon/Wamba Federal Constituency,wamba,,HOR-NASARAWA-01,akwanga/nassarawa-eggon/wamba
+house_of_reps,nasarawa,nasarawa-awe-doma-keana,Awe/Doma/Keana Federal Constituency,awe,,HOR-NASARAWA-02,awe/doma/keana
+house_of_reps,nasarawa,nasarawa-awe-doma-keana,Awe/Doma/Keana Federal Constituency,doma,,HOR-NASARAWA-02,awe/doma/keana
+house_of_reps,nasarawa,nasarawa-awe-doma-keana,Awe/Doma/Keana Federal Constituency,keana,,HOR-NASARAWA-02,awe/doma/keana
+house_of_reps,nasarawa,nasarawa-karu-keffi-kokona,Karu/Keffi/Kokona Federal Constituency,karu,,HOR-NASARAWA-03,keffi/karu/kokona
+house_of_reps,nasarawa,nasarawa-karu-keffi-kokona,Karu/Keffi/Kokona Federal Constituency,keffi,,HOR-NASARAWA-03,keffi/karu/kokona
+house_of_reps,nasarawa,nasarawa-karu-keffi-kokona,Karu/Keffi/Kokona Federal Constituency,kokona,,HOR-NASARAWA-03,keffi/karu/kokona
+house_of_reps,nasarawa,nasarawa-lafia-obi,Lafia/Obi Federal Constituency,lafia,,HOR-NASARAWA-04,lafia/obi
+house_of_reps,nasarawa,nasarawa-lafia-obi,Lafia/Obi Federal Constituency,obi,,HOR-NASARAWA-04,lafia/obi
+house_of_reps,nasarawa,nasarawa-toto,Nasarawa/Toto Federal Constituency,nasarawa,,HOR-NASARAWA-05,nassarawa/toto
+house_of_reps,nasarawa,nasarawa-toto,Nasarawa/Toto Federal Constituency,toto,,HOR-NASARAWA-05,nassarawa/toto
+house_of_reps,niger,niger-agaie-lapai,Agaie/Lapai Federal Constituency,agaie,,HOR-NIGER-01,agaie/lapai
+house_of_reps,niger,niger-agaie-lapai,Agaie/Lapai Federal Constituency,lapai,,HOR-NIGER-01,agaie/lapai
+house_of_reps,niger,niger-agwara-borgu,Agwara/Borgu Federal Constituency,agwara,,HOR-NIGER-02,agwara/borgu
+house_of_reps,niger,niger-agwara-borgu,Agwara/Borgu Federal Constituency,borgu,,HOR-NIGER-02,agwara/borgu
+house_of_reps,niger,niger-bida-gbako-katcha,Bida/Gbako/Katcha Federal Constituency,bida,,HOR-NIGER-03,bida/gbako/katcha
+house_of_reps,niger,niger-bida-gbako-katcha,Bida/Gbako/Katcha Federal Constituency,gbako,,HOR-NIGER-03,bida/gbako/katcha
+house_of_reps,niger,niger-bida-gbako-katcha,Bida/Gbako/Katcha Federal Constituency,katcha,,HOR-NIGER-03,bida/gbako/katcha
+house_of_reps,niger,niger-bosso-paikoro,Bosso/Paikoro Federal Constituency,bosso,,HOR-NIGER-04,booso/paikoro
+house_of_reps,niger,niger-bosso-paikoro,Bosso/Paikoro Federal Constituency,paikoro,,HOR-NIGER-04,booso/paikoro
+house_of_reps,niger,niger-chanchaga,Chanchaga Federal Constituency,chanchaga,,HOR-NIGER-05,chanchaga
+house_of_reps,niger,niger-edati-lavun-mokwa,Edati/Lavun/Mokwa Federal Constituency,edati,,HOR-NIGER-06,lavun/mokwa/edati
+house_of_reps,niger,niger-edati-lavun-mokwa,Edati/Lavun/Mokwa Federal Constituency,lavun,,HOR-NIGER-06,lavun/mokwa/edati
+house_of_reps,niger,niger-edati-lavun-mokwa,Edati/Lavun/Mokwa Federal Constituency,mokwa,,HOR-NIGER-06,lavun/mokwa/edati
+house_of_reps,niger,niger-gurara-suleja-tafa,Gurara/Suleja/Tafa Federal Constituency,gurara,,HOR-NIGER-07,gurara/suleja/tapa
+house_of_reps,niger,niger-gurara-suleja-tafa,Gurara/Suleja/Tafa Federal Constituency,suleja,,HOR-NIGER-07,gurara/suleja/tapa
+house_of_reps,niger,niger-gurara-suleja-tafa,Gurara/Suleja/Tafa Federal Constituency,tafa,,HOR-NIGER-07,gurara/suleja/tapa
+house_of_reps,niger,niger-kontagora-mariga-mashegu-wushishi,Kontagora/Mariga/Mashegu/Wushishi Federal Constituency,kontagora,,HOR-NIGER-08,kontagora/wushishi/mariga/ mashegu
+house_of_reps,niger,niger-kontagora-mariga-mashegu-wushishi,Kontagora/Mariga/Mashegu/Wushishi Federal Constituency,mariga,,HOR-NIGER-08,kontagora/wushishi/mariga/ mashegu
+house_of_reps,niger,niger-kontagora-mariga-mashegu-wushishi,Kontagora/Mariga/Mashegu/Wushishi Federal Constituency,mashegu,,HOR-NIGER-08,kontagora/wushishi/mariga/ mashegu
+house_of_reps,niger,niger-kontagora-mariga-mashegu-wushishi,Kontagora/Mariga/Mashegu/Wushishi Federal Constituency,wushishi,,HOR-NIGER-08,kontagora/wushishi/mariga/ mashegu
+house_of_reps,niger,niger-magama-rijau,Magama/Rijau Federal Constituency,magama,,HOR-NIGER-09,magama/rijau
+house_of_reps,niger,niger-magama-rijau,Magama/Rijau Federal Constituency,rijau,,HOR-NIGER-09,magama/rijau
+house_of_reps,niger,niger-munya-rafi-shiroro,Munya/Rafi/Shiroro Federal Constituency,munya,,HOR-NIGER-10,shiroro/rafi/munya
+house_of_reps,niger,niger-munya-rafi-shiroro,Munya/Rafi/Shiroro Federal Constituency,rafi,,HOR-NIGER-10,shiroro/rafi/munya
+house_of_reps,niger,niger-munya-rafi-shiroro,Munya/Rafi/Shiroro Federal Constituency,shiroro,,HOR-NIGER-10,shiroro/rafi/munya
+house_of_reps,ogun,ogun-abeokuta-north-obafemi-owode-odeda,Abeokuta North/Obafemi Owode/Odeda Federal Constituency,abeokuta-north,,HOR-OGUN-01,owode/odeda
+house_of_reps,ogun,ogun-abeokuta-north-obafemi-owode-odeda,Abeokuta North/Obafemi Owode/Odeda Federal Constituency,obafemi-owode,,HOR-OGUN-01,owode/odeda
+house_of_reps,ogun,ogun-abeokuta-north-obafemi-owode-odeda,Abeokuta North/Obafemi Owode/Odeda Federal Constituency,odeda,,HOR-OGUN-01,owode/odeda
+house_of_reps,ogun,ogun-abeokuta-south,Abeokuta South Federal Constituency,abeokuta-south,,HOR-OGUN-02,abeokuta south
+house_of_reps,ogun,ogun-ado-odo-ota,Ado Odo/Ota Federal Constituency,ado-odo-ota,,HOR-OGUN-03,ado-odo/ota
+house_of_reps,ogun,ogun-ewekoro-ifo,Ewekoro/Ifo Federal Constituency,ewekoro,,HOR-OGUN-04,ifo/ewekoro
+house_of_reps,ogun,ogun-ewekoro-ifo,Ewekoro/Ifo Federal Constituency,ifo,,HOR-OGUN-04,ifo/ewekoro
+house_of_reps,ogun,ogun-ijebu-east-ijebu-north-ogun-waterside,Ijebu East/Ijebu North/Ogun Waterside Federal Constituency,ijebu-east,,HOR-OGUN-05,ijebu north/ijebu east/ogun waterside
+house_of_reps,ogun,ogun-ijebu-east-ijebu-north-ogun-waterside,Ijebu East/Ijebu North/Ogun Waterside Federal Constituency,ijebu-north,,HOR-OGUN-05,ijebu north/ijebu east/ogun waterside
+house_of_reps,ogun,ogun-ijebu-east-ijebu-north-ogun-waterside,Ijebu East/Ijebu North/Ogun Waterside Federal Constituency,ogun-waterside,,HOR-OGUN-05,ijebu north/ijebu east/ogun waterside
+house_of_reps,ogun,ogun-ijebu-north-east-ijebu-ode-odogbolu,Ijebu North East/Ijebu Ode/Odogbolu Federal Constituency,ijebu-north-east,,HOR-OGUN-06,ijebu ode /odogbolu /ijebu north east
+house_of_reps,ogun,ogun-ijebu-north-east-ijebu-ode-odogbolu,Ijebu North East/Ijebu Ode/Odogbolu Federal Constituency,ijebu-ode,,HOR-OGUN-06,ijebu ode /odogbolu /ijebu north east
+house_of_reps,ogun,ogun-ijebu-north-east-ijebu-ode-odogbolu,Ijebu North East/Ijebu Ode/Odogbolu Federal Constituency,odogbolu,,HOR-OGUN-06,ijebu ode /odogbolu /ijebu north east
+house_of_reps,ogun,ogun-ikenne-remo-north-shagamu,Ikenne/Remo North/Shagamu Federal Constituency,ikenne,,HOR-OGUN-07,ikenne/shagamu/remo north
+house_of_reps,ogun,ogun-ikenne-remo-north-shagamu,Ikenne/Remo North/Shagamu Federal Constituency,remo-north,,HOR-OGUN-07,ikenne/shagamu/remo north
+house_of_reps,ogun,ogun-ikenne-remo-north-shagamu,Ikenne/Remo North/Shagamu Federal Constituency,shagamu,,HOR-OGUN-07,ikenne/shagamu/remo north
+house_of_reps,ogun,ogun-imeko-afon-yewa-north,Imeko Afon/Yewa North Federal Constituency,imeko-afon,,HOR-OGUN-08,egbado north/imeko-afon
+house_of_reps,ogun,ogun-imeko-afon-yewa-north,Imeko Afon/Yewa North Federal Constituency,yewa-north,,HOR-OGUN-08,egbado north/imeko-afon
+house_of_reps,ogun,ogun-ipokia-yewa-south,Ipokia/Yewa South Federal Constituency,ipokia,,HOR-OGUN-09,egbado south/ipokia
+house_of_reps,ogun,ogun-ipokia-yewa-south,Ipokia/Yewa South Federal Constituency,yewa-south,,HOR-OGUN-09,egbado south/ipokia
+house_of_reps,ondo,ondo-akoko-north-east-akoko-north-west,Akoko North East/Akoko North West Federal Constituency,akoko-north-east,,HOR-ONDO-01,akoko north east/akoko north west
+house_of_reps,ondo,ondo-akoko-north-east-akoko-north-west,Akoko North East/Akoko North West Federal Constituency,akoko-north-west,,HOR-ONDO-01,akoko north east/akoko north west
+house_of_reps,ondo,ondo-akoko-south-east-akoko-south-west,Akoko South East/Akoko South West Federal Constituency,akoko-south-east,,HOR-ONDO-02,akoko south east/akoko south west
+house_of_reps,ondo,ondo-akoko-south-east-akoko-south-west,Akoko South East/Akoko South West Federal Constituency,akoko-south-west,,HOR-ONDO-02,akoko south east/akoko south west
+house_of_reps,ondo,ondo-akure-north-akure-south,Akure North/Akure South Federal Constituency,akure-north,,HOR-ONDO-03,akure north/akure south
+house_of_reps,ondo,ondo-akure-north-akure-south,Akure North/Akure South Federal Constituency,akure-south,,HOR-ONDO-03,akure north/akure south
+house_of_reps,ondo,ondo-ese-odo-ilaje,Ese Odo/Ilaje Federal Constituency,ese-odo,,HOR-ONDO-04,eseodo/ilaje
+house_of_reps,ondo,ondo-ese-odo-ilaje,Ese Odo/Ilaje Federal Constituency,ilaje,,HOR-ONDO-04,eseodo/ilaje
+house_of_reps,ondo,ondo-idanre-ifedore,Idanre/Ifedore Federal Constituency,idanre,,HOR-ONDO-05,idanre/ifedore
+house_of_reps,ondo,ondo-idanre-ifedore,Idanre/Ifedore Federal Constituency,ifedore,,HOR-ONDO-05,idanre/ifedore
+house_of_reps,ondo,ondo-ile-oluji-okeigbo-odigbo,Ile Oluji/Okeigbo/Odigbo Federal Constituency,ile-oluji-okeigbo,,HOR-ONDO-06,ileoluji/okeigbo/odigbo
+house_of_reps,ondo,ondo-ile-oluji-okeigbo-odigbo,Ile Oluji/Okeigbo/Odigbo Federal Constituency,odigbo,,HOR-ONDO-06,ileoluji/okeigbo/odigbo
+house_of_reps,ondo,ondo-irele-okitipupa,Irele/Okitipupa Federal Constituency,irele,,HOR-ONDO-07,okitipupa/irele
+house_of_reps,ondo,ondo-irele-okitipupa,Irele/Okitipupa Federal Constituency,okitipupa,,HOR-ONDO-07,okitipupa/irele
+house_of_reps,ondo,ondo-east-ondo-west,Ondo East/Ondo West Federal Constituency,ondo-east,,HOR-ONDO-08,ondo east/ondo west
+house_of_reps,ondo,ondo-east-ondo-west,Ondo East/Ondo West Federal Constituency,ondo-west,,HOR-ONDO-08,ondo east/ondo west
+house_of_reps,ondo,ondo-ose-owo,Ose/Owo Federal Constituency,ose,,HOR-ONDO-09,owo/ose
+house_of_reps,ondo,ondo-ose-owo,Ose/Owo Federal Constituency,owo,,HOR-ONDO-09,owo/ose
+house_of_reps,osun,osun-atakunmosa-east-atakunmosa-west-ilesha-east-ilesha-west,Atakunmosa East/Atakunmosa West/Ilesha East/Ilesha West Federal Constituency,atakunmosa-east,,HOR-OSUN-01,atakunmosa east/ atakunmosa west/ilesha east/ilesha west
+house_of_reps,osun,osun-atakunmosa-east-atakunmosa-west-ilesha-east-ilesha-west,Atakunmosa East/Atakunmosa West/Ilesha East/Ilesha West Federal Constituency,atakunmosa-west,,HOR-OSUN-01,atakunmosa east/ atakunmosa west/ilesha east/ilesha west
+house_of_reps,osun,osun-atakunmosa-east-atakunmosa-west-ilesha-east-ilesha-west,Atakunmosa East/Atakunmosa West/Ilesha East/Ilesha West Federal Constituency,ilesha-east,,HOR-OSUN-01,atakunmosa east/ atakunmosa west/ilesha east/ilesha west
+house_of_reps,osun,osun-atakunmosa-east-atakunmosa-west-ilesha-east-ilesha-west,Atakunmosa East/Atakunmosa West/Ilesha East/Ilesha West Federal Constituency,ilesha-west,,HOR-OSUN-01,atakunmosa east/ atakunmosa west/ilesha east/ilesha west
+house_of_reps,osun,osun-ayedade-irewole-isokan,Ayedade/Irewole/Isokan Federal Constituency,ayedade,,HOR-OSUN-02,ayedaade/irewole/isokan
+house_of_reps,osun,osun-ayedade-irewole-isokan,Ayedade/Irewole/Isokan Federal Constituency,irewole,,HOR-OSUN-02,ayedaade/irewole/isokan
+house_of_reps,osun,osun-ayedade-irewole-isokan,Ayedade/Irewole/Isokan Federal Constituency,isokan,,HOR-OSUN-02,ayedaade/irewole/isokan
+house_of_reps,osun,osun-ayedire-iwo-ola-oluwa,Ayedire/Iwo/Ola Oluwa Federal Constituency,ayedire,,HOR-OSUN-03,ayedire/iwo/ola-oluwa
+house_of_reps,osun,osun-ayedire-iwo-ola-oluwa,Ayedire/Iwo/Ola Oluwa Federal Constituency,iwo,,HOR-OSUN-03,ayedire/iwo/ola-oluwa
+house_of_reps,osun,osun-ayedire-iwo-ola-oluwa,Ayedire/Iwo/Ola Oluwa Federal Constituency,ola-oluwa,,HOR-OSUN-03,ayedire/iwo/ola-oluwa
+house_of_reps,osun,osun-boluwaduro-ifedayo-ila,Boluwaduro/Ifedayo/Ila Federal Constituency,boluwaduro,,HOR-OSUN-04,boluwaduro/ifedayo/ila
+house_of_reps,osun,osun-boluwaduro-ifedayo-ila,Boluwaduro/Ifedayo/Ila Federal Constituency,ifedayo,,HOR-OSUN-04,boluwaduro/ifedayo/ila
+house_of_reps,osun,osun-boluwaduro-ifedayo-ila,Boluwaduro/Ifedayo/Ila Federal Constituency,ila,,HOR-OSUN-04,boluwaduro/ifedayo/ila
+house_of_reps,osun,osun-boripe-ifelodun-odo-otin,Boripe/Ifelodun/Odo Otin Federal Constituency,boripe,,HOR-OSUN-05,odo-otin/ifelodun/boripe
+house_of_reps,osun,osun-boripe-ifelodun-odo-otin,Boripe/Ifelodun/Odo Otin Federal Constituency,ifelodun,,HOR-OSUN-05,odo-otin/ifelodun/boripe
+house_of_reps,osun,osun-boripe-ifelodun-odo-otin,Boripe/Ifelodun/Odo Otin Federal Constituency,odo-otin,,HOR-OSUN-05,odo-otin/ifelodun/boripe
+house_of_reps,osun,osun-ede-north-ede-south-egbedore-ejigbo,Ede North/Ede South/Egbedore/Ejigbo Federal Constituency,ede-north,,HOR-OSUN-06,ede north/ede south/ egbedore/ejigbo
+house_of_reps,osun,osun-ede-north-ede-south-egbedore-ejigbo,Ede North/Ede South/Egbedore/Ejigbo Federal Constituency,ede-south,,HOR-OSUN-06,ede north/ede south/ egbedore/ejigbo
+house_of_reps,osun,osun-ede-north-ede-south-egbedore-ejigbo,Ede North/Ede South/Egbedore/Ejigbo Federal Constituency,egbedore,,HOR-OSUN-06,ede north/ede south/ egbedore/ejigbo
+house_of_reps,osun,osun-ede-north-ede-south-egbedore-ejigbo,Ede North/Ede South/Egbedore/Ejigbo Federal Constituency,ejigbo,,HOR-OSUN-06,ede north/ede south/ egbedore/ejigbo
+house_of_reps,osun,osun-ife-central-ife-east-ife-north-ife-south,Ife Central/Ife East/Ife North/Ife South Federal Constituency,ife-central,,HOR-OSUN-07,ife central/ife north/ife south/ife east
+house_of_reps,osun,osun-ife-central-ife-east-ife-north-ife-south,Ife Central/Ife East/Ife North/Ife South Federal Constituency,ife-east,,HOR-OSUN-07,ife central/ife north/ife south/ife east
+house_of_reps,osun,osun-ife-central-ife-east-ife-north-ife-south,Ife Central/Ife East/Ife North/Ife South Federal Constituency,ife-north,,HOR-OSUN-07,ife central/ife north/ife south/ife east
+house_of_reps,osun,osun-ife-central-ife-east-ife-north-ife-south,Ife Central/Ife East/Ife North/Ife South Federal Constituency,ife-south,,HOR-OSUN-07,ife central/ife north/ife south/ife east
+house_of_reps,osun,osun-irepodun-olorunda-orolu-osogbo,Irepodun/Olorunda/Orolu/Osogbo Federal Constituency,irepodun,,HOR-OSUN-08,irepodun/olorunda/osogbo/orolu
+house_of_reps,osun,osun-irepodun-olorunda-orolu-osogbo,Irepodun/Olorunda/Orolu/Osogbo Federal Constituency,olorunda,,HOR-OSUN-08,irepodun/olorunda/osogbo/orolu
+house_of_reps,osun,osun-irepodun-olorunda-orolu-osogbo,Irepodun/Olorunda/Orolu/Osogbo Federal Constituency,orolu,,HOR-OSUN-08,irepodun/olorunda/osogbo/orolu
+house_of_reps,osun,osun-irepodun-olorunda-orolu-osogbo,Irepodun/Olorunda/Orolu/Osogbo Federal Constituency,osogbo,,HOR-OSUN-08,irepodun/olorunda/osogbo/orolu
+house_of_reps,osun,osun-obokun-oriade,Obokun/Oriade Federal Constituency,obokun,,HOR-OSUN-09,obokun/oriade
+house_of_reps,osun,osun-obokun-oriade,Obokun/Oriade Federal Constituency,oriade,,HOR-OSUN-09,obokun/oriade
+house_of_reps,oyo,oyo-afijio-atiba-oyo-east-oyo-west,Afijio/Atiba/Oyo East/Oyo West Federal Constituency,afijio,,HOR-OYO-01,afijio/oyo east/oyo west/ atiba
+house_of_reps,oyo,oyo-afijio-atiba-oyo-east-oyo-west,Afijio/Atiba/Oyo East/Oyo West Federal Constituency,atiba,,HOR-OYO-01,afijio/oyo east/oyo west/ atiba
+house_of_reps,oyo,oyo-afijio-atiba-oyo-east-oyo-west,Afijio/Atiba/Oyo East/Oyo West Federal Constituency,oyo-east,,HOR-OYO-01,afijio/oyo east/oyo west/ atiba
+house_of_reps,oyo,oyo-afijio-atiba-oyo-east-oyo-west,Afijio/Atiba/Oyo East/Oyo West Federal Constituency,oyo-west,,HOR-OYO-01,afijio/oyo east/oyo west/ atiba
+house_of_reps,oyo,oyo-akinyele-lagelu,Akinyele/Lagelu Federal Constituency,akinyele,,HOR-OYO-02,akinyele/lagelu
+house_of_reps,oyo,oyo-akinyele-lagelu,Akinyele/Lagelu Federal Constituency,lagelu,,HOR-OYO-02,akinyele/lagelu
+house_of_reps,oyo,oyo-atisbo-saki-east-saki-west,Atisbo/Saki East/Saki West Federal Constituency,atisbo,,HOR-OYO-03,saki east/saki west/atisbo
+house_of_reps,oyo,oyo-atisbo-saki-east-saki-west,Atisbo/Saki East/Saki West Federal Constituency,saki-east,,HOR-OYO-03,saki east/saki west/atisbo
+house_of_reps,oyo,oyo-atisbo-saki-east-saki-west,Atisbo/Saki East/Saki West Federal Constituency,saki-west,,HOR-OYO-03,saki east/saki west/atisbo
+house_of_reps,oyo,oyo-egbeda-ona-ara,Egbeda/Ona Ara Federal Constituency,egbeda,,HOR-OYO-04,egbeda/ona-ara
+house_of_reps,oyo,oyo-egbeda-ona-ara,Egbeda/Ona Ara Federal Constituency,ona-ara,,HOR-OYO-04,egbeda/ona-ara
+house_of_reps,oyo,oyo-ibadan-north,Ibadan North Federal Constituency,ibadan-north,,HOR-OYO-05,ibadan north
+house_of_reps,oyo,oyo-ibadan-north-east-ibadan-south-east,Ibadan North East/Ibadan South East Federal Constituency,ibadan-north-east,,HOR-OYO-06,ibadan north east/ibadan south east
+house_of_reps,oyo,oyo-ibadan-north-east-ibadan-south-east,Ibadan North East/Ibadan South East Federal Constituency,ibadan-south-east,,HOR-OYO-06,ibadan north east/ibadan south east
+house_of_reps,oyo,oyo-ibadan-north-west-ibadan-south-west,Ibadan North West/Ibadan South West Federal Constituency,ibadan-north-west,,HOR-OYO-07,ibadan south west/ibadan north west
+house_of_reps,oyo,oyo-ibadan-north-west-ibadan-south-west,Ibadan North West/Ibadan South West Federal Constituency,ibadan-south-west,,HOR-OYO-07,ibadan south west/ibadan north west
+house_of_reps,oyo,oyo-ibarapa-central-ibarapa-north,Ibarapa Central/Ibarapa North Federal Constituency,ibarapa-central,,HOR-OYO-08,ibarapa central/ibarapa north
+house_of_reps,oyo,oyo-ibarapa-central-ibarapa-north,Ibarapa Central/Ibarapa North Federal Constituency,ibarapa-north,,HOR-OYO-08,ibarapa central/ibarapa north
+house_of_reps,oyo,oyo-ibarapa-east-ido,Ibarapa East/Ido Federal Constituency,ibarapa-east,,HOR-OYO-09,ibarapa east/ido
+house_of_reps,oyo,oyo-ibarapa-east-ido,Ibarapa East/Ido Federal Constituency,ido,,HOR-OYO-09,ibarapa east/ido
+house_of_reps,oyo,oyo-irepo-olorunsogo-orelope,Irepo/Olorunsogo/Orelope Federal Constituency,irepo,,HOR-OYO-10,irepo/orelope/olorunsogo
+house_of_reps,oyo,oyo-irepo-olorunsogo-orelope,Irepo/Olorunsogo/Orelope Federal Constituency,olorunsogo,,HOR-OYO-10,irepo/orelope/olorunsogo
+house_of_reps,oyo,oyo-irepo-olorunsogo-orelope,Irepo/Olorunsogo/Orelope Federal Constituency,orelope,,HOR-OYO-10,irepo/orelope/olorunsogo
+house_of_reps,oyo,oyo-iseyin-itesiwaju-iwajowa-kajola,Iseyin/Itesiwaju/Iwajowa/Kajola Federal Constituency,iseyin,,HOR-OYO-11,iseyin/itesiwaju/kajola/ iwajowa
+house_of_reps,oyo,oyo-iseyin-itesiwaju-iwajowa-kajola,Iseyin/Itesiwaju/Iwajowa/Kajola Federal Constituency,itesiwaju,,HOR-OYO-11,iseyin/itesiwaju/kajola/ iwajowa
+house_of_reps,oyo,oyo-iseyin-itesiwaju-iwajowa-kajola,Iseyin/Itesiwaju/Iwajowa/Kajola Federal Constituency,iwajowa,,HOR-OYO-11,iseyin/itesiwaju/kajola/ iwajowa
+house_of_reps,oyo,oyo-iseyin-itesiwaju-iwajowa-kajola,Iseyin/Itesiwaju/Iwajowa/Kajola Federal Constituency,kajola,,HOR-OYO-11,iseyin/itesiwaju/kajola/ iwajowa
+house_of_reps,oyo,oyo-ogbomosho-north-ogbomosho-south-ori-ire,Ogbomosho North/Ogbomosho South/Ori Ire Federal Constituency,ogbomosho-north,,HOR-OYO-12,ogbomoso north/ ogbomoso south/orire
+house_of_reps,oyo,oyo-ogbomosho-north-ogbomosho-south-ori-ire,Ogbomosho North/Ogbomosho South/Ori Ire Federal Constituency,ogbomosho-south,,HOR-OYO-12,ogbomoso north/ ogbomoso south/orire
+house_of_reps,oyo,oyo-ogbomosho-north-ogbomosho-south-ori-ire,Ogbomosho North/Ogbomosho South/Ori Ire Federal Constituency,ori-ire,,HOR-OYO-12,ogbomoso north/ ogbomoso south/orire
+house_of_reps,oyo,oyo-ogo-oluwa-surulere,Ogo Oluwa/Surulere Federal Constituency,ogo-oluwa,,HOR-OYO-13,ogo-oluwa/surulere
+house_of_reps,oyo,oyo-ogo-oluwa-surulere,Ogo Oluwa/Surulere Federal Constituency,surulere,,HOR-OYO-13,ogo-oluwa/surulere
+house_of_reps,oyo,oyo-oluyole,Oluyole Federal Constituency,oluyole,,HOR-OYO-14,oluyole
+house_of_reps,plateau,plateau-barkin-ladi-riyom,Barkin Ladi/Riyom Federal Constituency,barkin-ladi,,HOR-PLATEAU-01,barkin ladi/riyom
+house_of_reps,plateau,plateau-barkin-ladi-riyom,Barkin Ladi/Riyom Federal Constituency,riyom,,HOR-PLATEAU-01,barkin ladi/riyom
+house_of_reps,plateau,plateau-bassa-jos-north,Bassa/Jos North Federal Constituency,bassa,,HOR-PLATEAU-02,jos north/bassa
+house_of_reps,plateau,plateau-bassa-jos-north,Bassa/Jos North Federal Constituency,jos-north,,HOR-PLATEAU-02,jos north/bassa
+house_of_reps,plateau,plateau-bokkos-mangu,Bokkos/Mangu Federal Constituency,bokkos,,HOR-PLATEAU-03,bokkos/mangu
+house_of_reps,plateau,plateau-bokkos-mangu,Bokkos/Mangu Federal Constituency,mangu,,HOR-PLATEAU-03,bokkos/mangu
+house_of_reps,plateau,plateau-jos-east-jos-south,Jos East/Jos South Federal Constituency,jos-east,,HOR-PLATEAU-04,jos south/jos east
+house_of_reps,plateau,plateau-jos-east-jos-south,Jos East/Jos South Federal Constituency,jos-south,,HOR-PLATEAU-04,jos south/jos east
+house_of_reps,plateau,plateau-kanam-kanke-pankshin,Kanam/Kanke/Pankshin Federal Constituency,kanam,,HOR-PLATEAU-05,kanke/pankshin/kanam
+house_of_reps,plateau,plateau-kanam-kanke-pankshin,Kanam/Kanke/Pankshin Federal Constituency,kanke,,HOR-PLATEAU-05,kanke/pankshin/kanam
+house_of_reps,plateau,plateau-kanam-kanke-pankshin,Kanam/Kanke/Pankshin Federal Constituency,pankshin,,HOR-PLATEAU-05,kanke/pankshin/kanam
+house_of_reps,plateau,plateau-langtang-north-langtang-south,Langtang North/Langtang South Federal Constituency,langtang-north,,HOR-PLATEAU-06,langtang north/langtang south
+house_of_reps,plateau,plateau-langtang-north-langtang-south,Langtang North/Langtang South Federal Constituency,langtang-south,,HOR-PLATEAU-06,langtang north/langtang south
+house_of_reps,plateau,plateau-mikang-qua-an-pan-shendam,Mikang/Qua'An Pan/Shendam Federal Constituency,mikang,,HOR-PLATEAU-07,mikang/qua anpan/shedam
+house_of_reps,plateau,plateau-mikang-qua-an-pan-shendam,Mikang/Qua'An Pan/Shendam Federal Constituency,qua-an-pan,,HOR-PLATEAU-07,mikang/qua anpan/shedam
+house_of_reps,plateau,plateau-mikang-qua-an-pan-shendam,Mikang/Qua'An Pan/Shendam Federal Constituency,shendam,,HOR-PLATEAU-07,mikang/qua anpan/shedam
+house_of_reps,plateau,plateau-wase,Wase Federal Constituency,wase,,HOR-PLATEAU-08,wase
+house_of_reps,rivers,rivers-abua-odual-ahoada-east,Abua/Odual/Ahoada East Federal Constituency,abua-odual,,HOR-RIVERS-01,abua-odual/ahaoda east
+house_of_reps,rivers,rivers-abua-odual-ahoada-east,Abua/Odual/Ahoada East Federal Constituency,ahoada-east,,HOR-RIVERS-01,abua-odual/ahaoda east
+house_of_reps,rivers,rivers-ahoada-west-ogba-egbema-ndoni,Ahoada West/Ogba/Egbema/Ndoni Federal Constituency,ahoada-west,,HOR-RIVERS-02,ahoada west/ogba egbema
+house_of_reps,rivers,rivers-ahoada-west-ogba-egbema-ndoni,Ahoada West/Ogba/Egbema/Ndoni Federal Constituency,ogba-egbema-ndoni,,HOR-RIVERS-02,ahoada west/ogba egbema
+house_of_reps,rivers,rivers-akuku-toru-asari-toru,Akuku Toru/Asari-Toru Federal Constituency,akuku-toru,,HOR-RIVERS-03,akuku-toru/asari-toru
+house_of_reps,rivers,rivers-akuku-toru-asari-toru,Akuku Toru/Asari-Toru Federal Constituency,asari-toru,,HOR-RIVERS-03,akuku-toru/asari-toru
+house_of_reps,rivers,rivers-andoni-opobo-nkoro,Andoni/Opobo/Nkoro Federal Constituency,andoni,,HOR-RIVERS-04,opobo/nkoro/andoni
+house_of_reps,rivers,rivers-andoni-opobo-nkoro,Andoni/Opobo/Nkoro Federal Constituency,opobo-nkoro,,HOR-RIVERS-04,opobo/nkoro/andoni
+house_of_reps,rivers,rivers-bonny-degema,Bonny/Degema Federal Constituency,bonny,,HOR-RIVERS-05,degema/bonny
+house_of_reps,rivers,rivers-bonny-degema,Bonny/Degema Federal Constituency,degema,,HOR-RIVERS-05,degema/bonny
+house_of_reps,rivers,rivers-eleme-oyigbo-tai,Eleme/Oyigbo/Tai Federal Constituency,eleme,,HOR-RIVERS-06,eleme/tai/oyigbo
+house_of_reps,rivers,rivers-eleme-oyigbo-tai,Eleme/Oyigbo/Tai Federal Constituency,oyigbo,,HOR-RIVERS-06,eleme/tai/oyigbo
+house_of_reps,rivers,rivers-eleme-oyigbo-tai,Eleme/Oyigbo/Tai Federal Constituency,tai,,HOR-RIVERS-06,eleme/tai/oyigbo
+house_of_reps,rivers,rivers-emuoha-ikwerre,Emuoha/Ikwerre Federal Constituency,emuoha,,HOR-RIVERS-07,ikwerre/umohua
+house_of_reps,rivers,rivers-emuoha-ikwerre,Emuoha/Ikwerre Federal Constituency,ikwerre,,HOR-RIVERS-07,ikwerre/umohua
+house_of_reps,rivers,rivers-etche-omumma,Etche/Omumma Federal Constituency,etche,,HOR-RIVERS-08,etche/omuma
+house_of_reps,rivers,rivers-etche-omumma,Etche/Omumma Federal Constituency,omumma,,HOR-RIVERS-08,etche/omuma
+house_of_reps,rivers,rivers-gokana-khana,Gokana/Khana Federal Constituency,gokana,,HOR-RIVERS-09,khana/gokana
+house_of_reps,rivers,rivers-gokana-khana,Gokana/Khana Federal Constituency,khana,,HOR-RIVERS-09,khana/gokana
+house_of_reps,rivers,rivers-obio-akpor,Obio/Akpor Federal Constituency,obio-akpor,,HOR-RIVERS-10,obio akpor
+house_of_reps,rivers,rivers-ogu-bolo-okrika,Ogu Bolo/Okrika Federal Constituency,ogu-bolo,,HOR-RIVERS-11,okrika/ogu-bolo
+house_of_reps,rivers,rivers-ogu-bolo-okrika,Ogu Bolo/Okrika Federal Constituency,okrika,,HOR-RIVERS-11,okrika/ogu-bolo
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,abuloma-amadi-ama,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,elekahia,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,ochiri-rumukalagbor,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,ogbunabali,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,oroabali,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,orogbum,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,oromineke-ezimgbu,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,oroworukwo,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,port-harcourt-township-vi,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-i,Port Harcourt I Federal Constituency,port-harcourt,port-harcourt-vii,HOR-RIVERS-12,port harcourt i
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,diobu,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,mgbundukwu-one,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,mgbundukwu-two,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,nkpolu-oroworukwo,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,nkpolu-oroworukwo-two,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,port-harcourt-township,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,rumuobiekwe-ward,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,rumuwoji-one,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,rumuwoji-three,HOR-RIVERS-13,port harcourt ii
+house_of_reps,rivers,rivers-port-harcourt-ii,Port Harcourt II Federal Constituency,port-harcourt,rumuwoji-two,HOR-RIVERS-13,port harcourt ii
+house_of_reps,sokoto,sokoto-binji-silame,Binji/Silame Federal Constituency,binji,,HOR-SOKOTO-01,binji/silame
+house_of_reps,sokoto,sokoto-binji-silame,Binji/Silame Federal Constituency,silame,,HOR-SOKOTO-01,binji/silame
+house_of_reps,sokoto,sokoto-bodinga-dange-shuni-tureta,Bodinga/Dange Shuni/Tureta Federal Constituency,bodinga,,HOR-SOKOTO-02,dange-shuni/bodinga/tureta
+house_of_reps,sokoto,sokoto-bodinga-dange-shuni-tureta,Bodinga/Dange Shuni/Tureta Federal Constituency,dange-shuni,,HOR-SOKOTO-02,dange-shuni/bodinga/tureta
+house_of_reps,sokoto,sokoto-bodinga-dange-shuni-tureta,Bodinga/Dange Shuni/Tureta Federal Constituency,tureta,,HOR-SOKOTO-02,dange-shuni/bodinga/tureta
+house_of_reps,sokoto,sokoto-gada-goronyo,Gada/Goronyo Federal Constituency,gada,,HOR-SOKOTO-03,goronyo/gada
+house_of_reps,sokoto,sokoto-gada-goronyo,Gada/Goronyo Federal Constituency,goronyo,,HOR-SOKOTO-03,goronyo/gada
+house_of_reps,sokoto,sokoto-gudu-tangaza,Gudu/Tangaza Federal Constituency,gudu,,HOR-SOKOTO-04,tangaza/gudu
+house_of_reps,sokoto,sokoto-gudu-tangaza,Gudu/Tangaza Federal Constituency,tangaza,,HOR-SOKOTO-04,tangaza/gudu
+house_of_reps,sokoto,sokoto-gwadabawa-illela,Gwadabawa/Illela Federal Constituency,gwadabawa,,HOR-SOKOTO-05,illela/gwadabawa
+house_of_reps,sokoto,sokoto-gwadabawa-illela,Gwadabawa/Illela Federal Constituency,illela,,HOR-SOKOTO-05,illela/gwadabawa
+house_of_reps,sokoto,sokoto-isa-sabon-birni,Isa/Sabon Birni Federal Constituency,isa,,HOR-SOKOTO-06,isa/sabon birni
+house_of_reps,sokoto,sokoto-isa-sabon-birni,Isa/Sabon Birni Federal Constituency,sabon-birni,,HOR-SOKOTO-06,isa/sabon birni
+house_of_reps,sokoto,sokoto-kebbe-tambuwal,Kebbe/Tambuwal Federal Constituency,kebbe,,HOR-SOKOTO-07,kebbe/tambuwal
+house_of_reps,sokoto,sokoto-kebbe-tambuwal,Kebbe/Tambuwal Federal Constituency,tambuwal,,HOR-SOKOTO-07,kebbe/tambuwal
+house_of_reps,sokoto,sokoto-kware-wamakko,Kware/Wamakko Federal Constituency,kware,,HOR-SOKOTO-08,kware/wamakko
+house_of_reps,sokoto,sokoto-kware-wamakko,Kware/Wamakko Federal Constituency,wamakko,,HOR-SOKOTO-08,kware/wamakko
+house_of_reps,sokoto,sokoto-rabah-wurno,Rabah/Wurno Federal Constituency,rabah,,HOR-SOKOTO-09,wurno/rabah
+house_of_reps,sokoto,sokoto-rabah-wurno,Rabah/Wurno Federal Constituency,wurno,,HOR-SOKOTO-09,wurno/rabah
+house_of_reps,sokoto,sokoto-shagari-yabo,Shagari/Yabo Federal Constituency,shagari,,HOR-SOKOTO-10,yabo/shagari
+house_of_reps,sokoto,sokoto-shagari-yabo,Shagari/Yabo Federal Constituency,yabo,,HOR-SOKOTO-10,yabo/shagari
+house_of_reps,sokoto,sokoto-north-sokoto-south,Sokoto North/Sokoto South Federal Constituency,sokoto-north,,HOR-SOKOTO-11,sokoto north/sokoto south
+house_of_reps,sokoto,sokoto-north-sokoto-south,Sokoto North/Sokoto South Federal Constituency,sokoto-south,,HOR-SOKOTO-11,sokoto north/sokoto south
+house_of_reps,taraba,taraba-ardo-kola-karim-lamido-lau,Ardo-Kola/Karim Lamido/Lau Federal Constituency,ardo-kola,,HOR-TARABA-01,karim lamido/lau/ardo-kola
+house_of_reps,taraba,taraba-ardo-kola-karim-lamido-lau,Ardo-Kola/Karim Lamido/Lau Federal Constituency,karim-lamido,,HOR-TARABA-01,karim lamido/lau/ardo-kola
+house_of_reps,taraba,taraba-ardo-kola-karim-lamido-lau,Ardo-Kola/Karim Lamido/Lau Federal Constituency,lau,,HOR-TARABA-01,karim lamido/lau/ardo-kola
+house_of_reps,taraba,taraba-bali-gassol,Bali/Gassol Federal Constituency,bali,,HOR-TARABA-02,bali/gassol
+house_of_reps,taraba,taraba-bali-gassol,Bali/Gassol Federal Constituency,gassol,,HOR-TARABA-02,bali/gassol
+house_of_reps,taraba,taraba-donga-takum-ussa,Donga/Takum/Ussa Federal Constituency,donga,,HOR-TARABA-03,takum/donga/ussa
+house_of_reps,taraba,taraba-donga-takum-ussa,Donga/Takum/Ussa Federal Constituency,takum,,HOR-TARABA-03,takum/donga/ussa
+house_of_reps,taraba,taraba-donga-takum-ussa,Donga/Takum/Ussa Federal Constituency,ussa,,HOR-TARABA-03,takum/donga/ussa
+house_of_reps,taraba,taraba-gashaka-kurmi-sardauna,Gashaka/Kurmi/Sardauna Federal Constituency,gashaka,,HOR-TARABA-04,sardauna/kurmi/gashaka
+house_of_reps,taraba,taraba-gashaka-kurmi-sardauna,Gashaka/Kurmi/Sardauna Federal Constituency,kurmi,,HOR-TARABA-04,sardauna/kurmi/gashaka
+house_of_reps,taraba,taraba-gashaka-kurmi-sardauna,Gashaka/Kurmi/Sardauna Federal Constituency,sardauna,,HOR-TARABA-04,sardauna/kurmi/gashaka
+house_of_reps,taraba,taraba-ibi-wukari,Ibi/Wukari Federal Constituency,ibi,,HOR-TARABA-05,ibi/wukari
+house_of_reps,taraba,taraba-ibi-wukari,Ibi/Wukari Federal Constituency,wukari,,HOR-TARABA-05,ibi/wukari
+house_of_reps,taraba,taraba-jalingo-yorro-zing,Jalingo/Yorro/Zing Federal Constituency,jalingo,,HOR-TARABA-06,jalingo/yorro/zing
+house_of_reps,taraba,taraba-jalingo-yorro-zing,Jalingo/Yorro/Zing Federal Constituency,yorro,,HOR-TARABA-06,jalingo/yorro/zing
+house_of_reps,taraba,taraba-jalingo-yorro-zing,Jalingo/Yorro/Zing Federal Constituency,zing,,HOR-TARABA-06,jalingo/yorro/zing
+house_of_reps,yobe,yobe-bade-jakusko,Bade/Jakusko Federal Constituency,bade,,HOR-YOBE-01,bade/jakusko
+house_of_reps,yobe,yobe-bade-jakusko,Bade/Jakusko Federal Constituency,jakusko,,HOR-YOBE-01,bade/jakusko
+house_of_reps,yobe,yobe-bursari-geidam-yunusari,Bursari/Geidam/Yunusari Federal Constituency,bursari,,HOR-YOBE-02,bursari/geidam/yunusari
+house_of_reps,yobe,yobe-bursari-geidam-yunusari,Bursari/Geidam/Yunusari Federal Constituency,geidam,,HOR-YOBE-02,bursari/geidam/yunusari
+house_of_reps,yobe,yobe-bursari-geidam-yunusari,Bursari/Geidam/Yunusari Federal Constituency,yunusari,,HOR-YOBE-02,bursari/geidam/yunusari
+house_of_reps,yobe,yobe-damaturu-gujba-gulani-tarmuwa,Damaturu/Gujba/Gulani/Tarmuwa Federal Constituency,damaturu,,HOR-YOBE-03,damaturu/gujba/gulani/ tarmuwa
+house_of_reps,yobe,yobe-damaturu-gujba-gulani-tarmuwa,Damaturu/Gujba/Gulani/Tarmuwa Federal Constituency,gujba,,HOR-YOBE-03,damaturu/gujba/gulani/ tarmuwa
+house_of_reps,yobe,yobe-damaturu-gujba-gulani-tarmuwa,Damaturu/Gujba/Gulani/Tarmuwa Federal Constituency,gulani,,HOR-YOBE-03,damaturu/gujba/gulani/ tarmuwa
+house_of_reps,yobe,yobe-damaturu-gujba-gulani-tarmuwa,Damaturu/Gujba/Gulani/Tarmuwa Federal Constituency,tarmuwa,,HOR-YOBE-03,damaturu/gujba/gulani/ tarmuwa
+house_of_reps,yobe,yobe-fika-fune,Fika/Fune Federal Constituency,fika,,HOR-YOBE-04,fika/fune
+house_of_reps,yobe,yobe-fika-fune,Fika/Fune Federal Constituency,fune,,HOR-YOBE-04,fika/fune
+house_of_reps,yobe,yobe-karasuwa-machina-nguru-yusufari,Karasuwa/Machina/Nguru/Yusufari Federal Constituency,karasuwa,,HOR-YOBE-05,machina/nguru/yusufari/ karasuwa
+house_of_reps,yobe,yobe-karasuwa-machina-nguru-yusufari,Karasuwa/Machina/Nguru/Yusufari Federal Constituency,machina,,HOR-YOBE-05,machina/nguru/yusufari/ karasuwa
+house_of_reps,yobe,yobe-karasuwa-machina-nguru-yusufari,Karasuwa/Machina/Nguru/Yusufari Federal Constituency,nguru,,HOR-YOBE-05,machina/nguru/yusufari/ karasuwa
+house_of_reps,yobe,yobe-karasuwa-machina-nguru-yusufari,Karasuwa/Machina/Nguru/Yusufari Federal Constituency,yusufari,,HOR-YOBE-05,machina/nguru/yusufari/ karasuwa
+house_of_reps,yobe,yobe-nangere-potiskum,Nangere/Potiskum Federal Constituency,nangere,,HOR-YOBE-06,nangere/potiskm
+house_of_reps,yobe,yobe-nangere-potiskum,Nangere/Potiskum Federal Constituency,potiskum,,HOR-YOBE-06,nangere/potiskm
+house_of_reps,zamfara,zamfara-anka-talata-mafara,Anka/Talata Mafara Federal Constituency,anka,,HOR-ZAMFARA-01,anka/talata mafara
+house_of_reps,zamfara,zamfara-anka-talata-mafara,Anka/Talata Mafara Federal Constituency,talata-mafara,,HOR-ZAMFARA-01,anka/talata mafara
+house_of_reps,zamfara,zamfara-bakura-maradun,Bakura/Maradun Federal Constituency,bakura,,HOR-ZAMFARA-02,bakura/maradun
+house_of_reps,zamfara,zamfara-bakura-maradun,Bakura/Maradun Federal Constituency,maradun,,HOR-ZAMFARA-02,bakura/maradun
+house_of_reps,zamfara,zamfara-birnin-magaji-kiyaw-kaura-namoda,Birnin Magaji-Kiyaw/Kaura Namoda Federal Constituency,birnin-magaji-kiyaw,,HOR-ZAMFARA-03,kaura-namoda/birnin magaji
+house_of_reps,zamfara,zamfara-birnin-magaji-kiyaw-kaura-namoda,Birnin Magaji-Kiyaw/Kaura Namoda Federal Constituency,kaura-namoda,,HOR-ZAMFARA-03,kaura-namoda/birnin magaji
+house_of_reps,zamfara,zamfara-bukkuyum-gummi,Bukkuyum/Gummi Federal Constituency,bukkuyum,,HOR-ZAMFARA-04,gummi/bukkuyum
+house_of_reps,zamfara,zamfara-bukkuyum-gummi,Bukkuyum/Gummi Federal Constituency,gummi,,HOR-ZAMFARA-04,gummi/bukkuyum
+house_of_reps,zamfara,zamfara-bungudu-maru,Bungudu/Maru Federal Constituency,bungudu,,HOR-ZAMFARA-05,bungudu/maru
+house_of_reps,zamfara,zamfara-bungudu-maru,Bungudu/Maru Federal Constituency,maru,,HOR-ZAMFARA-05,bungudu/maru
+house_of_reps,zamfara,zamfara-gusau-tsafe,Gusau/Tsafe Federal Constituency,gusau,,HOR-ZAMFARA-06,gusau/tsafe
+house_of_reps,zamfara,zamfara-gusau-tsafe,Gusau/Tsafe Federal Constituency,tsafe,,HOR-ZAMFARA-06,gusau/tsafe
+house_of_reps,zamfara,zamfara-shinkafi-zurmi,Shinkafi/Zurmi Federal Constituency,shinkafi,,HOR-ZAMFARA-07,shinkafi/zurmi
+house_of_reps,zamfara,zamfara-shinkafi-zurmi,Shinkafi/Zurmi Federal Constituency,zurmi,,HOR-ZAMFARA-07,shinkafi/zurmi

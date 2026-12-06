@@ -493,6 +493,9 @@ export interface GeoFeatureProperties {
   match?: "name" | "located-units" | "fuzzy" | "elimination" | null;
   state?: string;
   stateISO?: string;
+  /** Present on district base maps where a constituency splits an LGA. */
+  lga_slug?: string;
+  district_slug?: string;
 }
 
 export type PuLocationTier = "verified" | "corrected" | "place" | "ward" | "lga";
@@ -518,4 +521,32 @@ export interface SinglePuPayload {
   demo_notice: string | null;
   location: SinglePuLocationMeta | null;
   sources: SourceSummary[];
+}
+
+export interface PuSummaryPartyPct {
+  party: string;
+  votes: number;
+  pct: number;
+}
+
+export interface PuSummaryUnit {
+  code: string;
+  ward_slug: string | null;
+  has_result: boolean;
+  status: DataStatus | string;
+  call_status: string | null;
+  leader_party: string | null;
+  party_pcts: PuSummaryPartyPct[];
+  valid_votes: number;
+  is_generated_demo: boolean;
+  source_name: string | null;
+}
+
+export interface PuSummaryPayload {
+  race_id: number;
+  race_slug: string;
+  state_slug: string;
+  lga_slug: string;
+  count: number;
+  units: PuSummaryUnit[];
 }

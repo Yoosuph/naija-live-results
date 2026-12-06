@@ -59,6 +59,70 @@ class DemoConstituencySpec:
     mapping_note: str = DEMO_MAPPING_NOTE
 
 
+FEDERAL_DELIMITATION_CSV = APP_DATA_DIR / "delimitation-federal.csv"
+FEDERAL_SOURCE_URL = "https://github.com/Emeka-Onwuepe/Polling_Units_in_Nigeria"
+FEDERAL_MAPPING_NOTE = (
+    "Real senatorial district and federal constituency for every polling unit, from "
+    "Emeka-Onwuepe/Polling_Units_in_Nigeria (scraped from INEC IReV). No licence stated; "
+    "used with Yusuf's approval, pending confirmation."
+)
+FEDERAL_OFFICES = ("senate", "house_of_reps")
+
+
+def load_federal_delimitation_specs(
+    csv_path: Path | None = None,
+) -> list[DemoConstituencySpec]:
+    """Real Senate and House of Reps constituencies from the committed delimitation CSV.
+
+    Same CSV format as import_delimitation_csv. Returns [] when the file is missing so
+    the demo groupings stay in place.
+    """
+    path = csv_path or FEDERAL_DELIMITATION_CSV
+    if not path.is_file():
+        return []
+    grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            office = row["office"].strip()
+            if office not in FEDERAL_OFFICES:
+                continue
+            key = (office, row["state_slug"].strip(), row["constituency_slug"].strip())
+            entry = grouped.setdefault(
+                key,
+                {"name": row["constituency_name"].strip(), "code": row.get("code", ""), "m": []},
+            )
+            entry["m"].append(
+                (row["lga_slug"].strip(), (row.get("ward_slug") or "").strip() or None)
+            )
+    return [
+        DemoConstituencySpec(
+            office=office,
+            state_slug=state_slug,
+            slug=slug,
+            name=entry["name"],
+            code=(entry["code"] or "").strip() or slug.upper(),
+            members=tuple(entry["m"]),
+            is_demo_mapping=False,
+            mapping_note=FEDERAL_MAPPING_NOTE,
+        )
+        for (office, state_slug, slug), entry in grouped.items()
+    ]
+
+
+def build_constituency_specs(
+    admin_units: dict[str, dict[str, Any]],
+    inec_wards: dict[str, dict[str, list[dict[str, Any]]]] | None = None,
+    federal_csv: Path | None = None,
+) -> list[DemoConstituencySpec]:
+    """Real Senate/House constituencies where available, demo groupings for the rest."""
+    demo = generate_demo_constituencies(admin_units, inec_wards)
+    real = load_federal_delimitation_specs(federal_csv)
+    real_scopes = {(s.office, s.state_slug) for s in real}
+    kept = [s for s in demo if (s.office, s.state_slug) not in real_scopes]
+    order = {"senate": 0, "house_of_reps": 1, "state_assembly": 2, "area_council": 3}
+    return sorted(kept + real, key=lambda s: (order.get(s.office, 9), s.state_slug, s.code, s.slug))
+
+
 def load_constituency_counts(counts_path: Path | None = None) -> dict[str, Any]:
     path = counts_path or (APP_DATA_DIR / "constituency_counts.json")
     with path.open("r", encoding="utf-8") as fh:

@@ -274,6 +274,20 @@ export default function AboutPage() {
             )
           </li>
           <li>
+            <strong>Senatorial districts and federal constituencies</strong> for all 176,846
+            polling units via{" "}
+            <a
+              href="https://github.com/Emeka-Onwuepe/Polling_Units_in_Nigeria"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#4774CC] hover:underline"
+            >
+              Emeka-Onwuepe/Polling_Units_in_Nigeria
+            </a>{" "}
+            (scraped from INEC IReV; no licence stated; used with Yusuf&apos;s approval, pending
+            confirmation). State Assembly constituencies remain demo groupings.
+          </li>
+          <li>
             <strong>Nigeria education facilities</strong>, GRID3/NMIS via HDX (
             <a
               href="https://creativecommons.org/licenses/by/4.0/"

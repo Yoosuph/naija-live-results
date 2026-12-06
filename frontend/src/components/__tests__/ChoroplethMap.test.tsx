@@ -3,7 +3,7 @@ import path from "node:path";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parsePuDirectoryJson } from "@/lib/pu-directory";
-import type { UnitResult } from "@/lib/types";
+import type { PuSummaryUnit, UnitResult } from "@/lib/types";
 import { ChoroplethMap } from "../ChoroplethMap";
 
 const GEO_DIR = path.resolve(__dirname, "../../../public/geo");
@@ -424,12 +424,109 @@ describe("ChoroplethMap", () => {
     const tooltip = await screen.findByTestId("map-tooltip");
     expect(tooltip).toHaveTextContent("19/04/01/002");
     expect(tooltip).toHaveTextContent("Location: INEC locator (verified)");
-    expect(tooltip).toHaveTextContent("Click dot to view unit demo result");
+    expect(tooltip).toHaveTextContent("Click dot to view this unit's result");
 
     // Hovering a ward estimate dot shows ward-only precision text
     fireEvent.pointerEnter(wardDot, { pointerType: "mouse", clientX: 160, clientY: 160 });
     const wardTip = await screen.findByTestId("map-tooltip");
     expect(wardTip).toHaveTextContent("Location: estimated, somewhere in this ward");
+  });
+
+  it("dot tooltips follow the polling unit summary: result, no result, loading", async () => {
+    const pus = parsePuDirectoryJson({
+      fields: ["code", "name", "ward_code", "lat", "lon", "tier", "src"],
+      rows: [
+        ["19/04/01/001", "Has Result PU", "01", 11.46, 8.31, "verified", "inec"],
+        ["19/04/01/002", "Quiet PU", "01", 11.47, 8.32, "verified", "inec"],
+        ["19/04/01/003", "Pending PU", "01", 11.465, 8.315, "verified", "inec"],
+      ],
+    });
+    const summary = new Map<string, PuSummaryUnit>([
+      [
+        "19/04/01/001",
+        {
+          code: "19/04/01/001",
+          ward_slug: "anadariya",
+          has_result: true,
+          status: "unofficial",
+          call_status: "leading",
+          leader_party: "APC",
+          party_pcts: [
+            { party: "APC", votes: 120, pct: 48.0 },
+            { party: "NNPP", votes: 90, pct: 36.0 },
+            { party: "PDP", votes: 40, pct: 16.0 },
+          ],
+          valid_votes: 250,
+          is_generated_demo: true,
+          source_name: "Demo result generated for this unit",
+        },
+      ],
+      [
+        "19/04/01/002",
+        {
+          code: "19/04/01/002",
+          ward_slug: "anadariya",
+          has_result: false,
+          status: "no_results",
+          call_status: "no_results",
+          leader_party: null,
+          party_pcts: [],
+          valid_votes: 0,
+          is_generated_demo: false,
+          source_name: "No results collated yet",
+        },
+      ],
+    ]);
+    const renderMap = (loading: boolean) =>
+      render(
+        <ChoroplethMap
+          title="Results by ward"
+          geojsonUrl="/geo/wards/kano/bebeji.geojson"
+          units={[makeUnit("anadariya", "Anadariya")]}
+          unitKindLabel="Ward"
+          pollingUnits={pus}
+          puSummary={summary}
+          puSummaryLoading={loading}
+          defaultShowPollingUnits={true}
+          onSelectUnit={vi.fn()}
+        />
+      );
+
+    const { container, unmount } = renderMap(false);
+    await waitFor(() => {
+      expect(container.querySelectorAll("circle[data-pu-code]")).toHaveLength(3);
+    });
+    const dot = (code: string) =>
+      container.querySelector(`circle[data-pu-code="${code}"]`) as SVGCircleElement;
+
+    fireEvent.pointerEnter(dot("19/04/01/001"), { pointerType: "mouse", clientX: 150, clientY: 150 });
+    let tip = await screen.findByTestId("map-tooltip");
+    expect(screen.getByTestId("pu-tooltip-result")).toBeInTheDocument();
+    expect(screen.getByTestId("pu-tooltip-pct-APC")).toHaveTextContent("48.0%");
+    expect(tip).toHaveTextContent("250 valid votes");
+    expect(tip).toHaveTextContent("Demo result generated for this unit");
+    expect(tip).not.toHaveTextContent("No results collated yet");
+
+    fireEvent.pointerEnter(dot("19/04/01/002"), { pointerType: "mouse", clientX: 160, clientY: 160 });
+    tip = await screen.findByTestId("map-tooltip");
+    expect(tip).toHaveTextContent("No results collated yet");
+
+    // Not in the summary and not loading: never claims "no results"
+    fireEvent.pointerEnter(dot("19/04/01/003"), { pointerType: "mouse", clientX: 170, clientY: 170 });
+    tip = await screen.findByTestId("map-tooltip");
+    expect(tip).not.toHaveTextContent("No results collated yet");
+    unmount();
+
+    const second = renderMap(true);
+    await waitFor(() => {
+      expect(second.container.querySelectorAll("circle[data-pu-code]")).toHaveLength(3);
+    });
+    fireEvent.pointerEnter(
+      second.container.querySelector('circle[data-pu-code="19/04/01/003"]') as SVGCircleElement,
+      { pointerType: "mouse", clientX: 170, clientY: 170 }
+    );
+    tip = await screen.findByTestId("map-tooltip");
+    expect(tip).toHaveTextContent("Loading result…");
   });
 
   it("renders corrected ring and LGA-only dot style", async () => {

@@ -64,6 +64,7 @@ from app.results.engine import compute_reporting_pct
 from app.results.service import (
     apply_datapoints_for_unit,
     build_chamber_payload,
+    build_polling_unit_summary,
     build_polling_units_page,
     build_results_payload,
     build_state_history_payload,
@@ -454,8 +455,7 @@ def list_races(
         }
 
     cache_key = (
-        f"races:{election or ''}:{office or ''}:{state or ''}:"
-        f"{district or ''}:{limit}:{offset}"
+        f"races:{election or ''}:{office or ''}:{state or ''}:{district or ''}:{limit}:{offset}"
     )
     return _public_etag_response(
         request,
@@ -629,6 +629,32 @@ def get_polling_units_paginated(
         request,
         cache_key=cache_key,
         endpoint="/api/results/polling-units",
+        loader=_load,
+    )
+
+
+@app.get("/api/results/polling-units/summary")
+def get_polling_unit_summary(
+    request: Request,
+    race: str | None = Query(default=None, max_length=64),
+    race_id: str | None = Query(default=None, max_length=64),
+    state: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    lga: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Compact result for every unit in an LGA, matching the PU page and panel exactly."""
+    race_key = race or race_id
+
+    def _load() -> dict[str, Any]:
+        race_obj = resolve_race(session, race_key)
+        if race_obj is None:
+            raise HTTPException(status_code=404, detail="Race not found")
+        return build_polling_unit_summary(session, race=race_obj, state_slug=state, lga_slug=lga)
+
+    return _public_etag_response(
+        request,
+        cache_key=f"pu-summary:q:{race_key or ''}:{state}:{lga}",
+        endpoint="/api/results/polling-units/summary",
         loader=_load,
     )
 

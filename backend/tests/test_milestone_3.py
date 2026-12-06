@@ -321,7 +321,9 @@ def test_milestone_3_seeded_apis_chamber_constituency_and_history(
                 assert r_const.status_code == 200
                 const_payload = r_const.json()
                 assert const_payload["constituency"]["slug"] == first_dist["slug"]
-                assert const_payload["constituency"]["is_demo_mapping"] is True
+                # Real federal constituencies (Emeka-Onwuepe PU dataset), not demo groupings
+                assert const_payload["constituency"]["is_demo_mapping"] is False
+                assert "Emeka-Onwuepe" in const_payload["constituency"]["mapping_note"]
                 assert len(const_payload["units"]) >= 1
 
                 # 9. Off-cycle Edo 2024 uses 2020 baseline for swing vs previous

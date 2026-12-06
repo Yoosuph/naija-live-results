@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveResults } from "@/hooks/useLiveResults";
+import { usePuSummary } from "@/lib/pu-summary";
 import { getContrastTextColor, resolvePartyColors } from "@/lib/colors";
 import { formatNumber, formatPct } from "@/lib/format";
 import {
@@ -96,6 +97,14 @@ export function LgaClient({
     lgaSlug,
     initialResults,
   });
+
+  const { summary: puSummary, loading: puSummaryLoading } = usePuSummary(
+    results?.race.id ?? null,
+    stateSlug,
+    lgaSlug,
+    puDirectory.length > 0,
+    lastUpdatedWat
+  );
 
   const allSeededPus = useMemo(
     () => (results?.units ?? []).flatMap((w) => w.polling_units ?? []),
@@ -249,6 +258,8 @@ export function LgaClient({
           partiesMap={partiesMap}
           pollingUnits={puDirectory}
           seededPollingUnits={allSeededPus}
+          puSummary={puSummary}
+          puSummaryLoading={puSummaryLoading}
           showPollingUnitsToggle={true}
           defaultShowPollingUnits={puDirectory.length > 0 && puDirectory.length < 400}
           hideTableOn404={true}

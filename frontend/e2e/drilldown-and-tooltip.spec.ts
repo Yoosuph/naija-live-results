@@ -169,7 +169,20 @@ test.describe("Choropleth drill-down, tooltip placement, and mobile tap flow", (
       .locator('circle[data-pu-code]')
       .first();
     await expect(wardPageDot).toBeVisible({ timeout: 20_000 });
+
+    // The dot tooltip must show exactly what the side panel shows for the same unit
+    await wardPageDot.hover();
+    const tooltipResult = page.getByTestId("pu-tooltip-result");
+    await expect(tooltipResult).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("map-tooltip")).not.toContainText("No results collated yet");
+    const firstPct = tooltipResult.locator('[data-testid^="pu-tooltip-pct-"]').first();
+    const leadParty = (await firstPct.getAttribute("data-testid"))!.replace("pu-tooltip-pct-", "");
+    const leadPctText = (await firstPct.innerText()).trim();
+
     await wardPageDot.click();
+    await expect(page.getByTestId(`panel-pct-${leadParty}`)).toContainText(`(${leadPctText})`, {
+      timeout: 20_000,
+    });
 
     const sidePanel = page.getByTestId("selected-pu-panel");
     await expect(sidePanel).toBeVisible();

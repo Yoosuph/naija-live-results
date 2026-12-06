@@ -6,8 +6,10 @@ import { geoMercator, geoPath } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import { NO_RESULTS_FILL, getUnitFillColor, resolvePartyColors } from "@/lib/colors";
 import {
+  buildFeatureDistrictGroupMap,
   buildLgaDistrictGroupMap,
   computeConstituencyBoundaryPaths,
+  resolveFeatureDistricts,
 } from "@/lib/district-geo";
 import { callStatusLabel, formatNumber, formatPct } from "@/lib/format";
 import { rewindGeoJsonForD3 } from "@/lib/geo";
@@ -53,7 +55,19 @@ export function DistrictChoroplethMap({
   partiesMap,
   onSelectDistrict,
 }: DistrictChoroplethMapProps) {
-  const geojsonUrl = `/geo/states/${encodeURIComponent(stateSlug)}.geojson`;
+  // Where a constituency splits an LGA, use the district base map rebuilt from ward polygons
+  const hasSplitLga = useMemo(
+    () => Object.values(lgaConstituencies).some((refs) => refs.length > 1),
+    [lgaConstituencies]
+  );
+  const geojsonUrl =
+    hasSplitLga && office === "house_of_reps"
+      ? `/geo/districts/${encodeURIComponent(office)}/${encodeURIComponent(stateSlug)}.geojson`
+      : `/geo/states/${encodeURIComponent(stateSlug)}.geojson`;
+  const isDemoMapping = useMemo(
+    () => constituencies.some((c) => c.is_demo_mapping),
+    [constituencies]
+  );
   const [geoData, setGeoData] = useState<FeatureCollection<Geometry, GeoFeatureProperties> | null>(
     () => geoCache.get(geojsonUrl) ?? null
   );
@@ -130,8 +144,11 @@ export function DistrictChoroplethMap({
   }, [geojsonUrl]);
 
   const lgaToGroup = useMemo(
-    () => buildLgaDistrictGroupMap(lgaConstituencies),
-    [lgaConstituencies]
+    () =>
+      geoData
+        ? buildFeatureDistrictGroupMap(geoData.features, lgaConstituencies)
+        : buildLgaDistrictGroupMap(lgaConstituencies),
+    [geoData, lgaConstituencies]
   );
 
   const { lgaPaths, boundaryPaths } = useMemo(() => {
@@ -166,7 +183,7 @@ export function DistrictChoroplethMap({
     const mapped = geoData.features.map((feat, idx) => {
       const props = feat.properties;
       const lgaSlug = props.slug ?? `lga-${idx}`;
-      const refs = lgaConstituencies[lgaSlug] ?? [];
+      const { refs } = resolveFeatureDistricts(props, lgaConstituencies);
       const primary = refs[0] ?? null;
       return {
         lgaSlug,
@@ -330,7 +347,9 @@ export function DistrictChoroplethMap({
         <div>
           <h3 className="text-[19.6px] font-bold text-[#333333]">{title}</h3>
           <p className="text-[11.5px] text-[#787878] mt-0.5">
-            Demo LGA-to-constituency groupings with dissolved constituency boundaries
+            {isDemoMapping
+              ? "Demo LGA-to-constituency groupings with dissolved constituency boundaries"
+              : "Constituency boundaries from INEC polling unit assignments; LGAs split between constituencies are drawn from ward boundaries"}
           </p>
         </div>
 
@@ -672,7 +691,9 @@ export function DistrictChoroplethMap({
                     {activeLgaItem.allDistricts.length > 1 ? (
                       <div className="space-y-1.5 text-[11.5px]">
                         <p className="text-[10.5px] text-[#787878]">
-                          LGA divided at ward level (demo mapping):
+                          {isDemoMapping
+                            ? "LGA divided at ward level (demo mapping):"
+                            : "LGA divided at ward level:"}
                         </p>
                         {activeLgaItem.allDistricts.map((dist) => (
                           <div

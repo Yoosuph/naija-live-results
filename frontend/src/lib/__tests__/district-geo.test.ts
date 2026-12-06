@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { geoMercator } from "d3-geo";
 import type { Feature, Geometry } from "geojson";
 import {
+  buildFeatureDistrictGroupMap,
   buildLgaDistrictGroupMap,
   computeConstituencyBoundaryPaths,
+  resolveFeatureDistricts,
 } from "../district-geo";
 import type { GeoFeatureProperties, LgaConstituencyRef } from "../types";
 
@@ -12,7 +14,7 @@ function makeSquareLga(
   x0: number,
   y0: number,
   x1: number,
-  y1: number
+  y1: number,
 ): Feature<Geometry, GeoFeatureProperties> {
   return {
     type: "Feature",
@@ -82,14 +84,11 @@ describe("district-geo boundary dissolution", () => {
         [10, 10],
         [390, 290],
       ],
-      { type: "FeatureCollection", features }
+      { type: "FeatureCollection", features },
     );
 
-    const { outerBoundaryPath, byDistrictPath } = computeConstituencyBoundaryPaths(
-      features,
-      groupMap,
-      proj
-    );
+    const { outerBoundaryPath, byDistrictPath } =
+      computeConstituencyBoundaryPaths(features, groupMap, proj);
 
     // Total edges: 12 raw segments - 2 shared pairs:
     // x=8 (same group dist-1 -> cancelled, 0 segments)
@@ -102,5 +101,64 @@ describe("district-geo boundary dissolution", () => {
     expect((byDistrictPath["dist-1"]?.match(/M/g) ?? []).length).toBe(6);
     // dist-2 outline has 4 outer edges
     expect((byDistrictPath["dist-2"]?.match(/M/g) ?? []).length).toBe(4);
+  });
+});
+
+describe("split LGA district base maps", () => {
+  const ref = (slug: string) => ({
+    slug,
+    name: slug,
+    race_id: 1,
+    leader_party: "APC",
+    leader_color: "#000",
+    leader_tint: "#eee",
+    leader_pct: 50,
+    margin_pct: 5,
+  });
+  const lgaConstituencies = {
+    "lagos-island": [ref("lagos-island-i"), ref("lagos-island-ii")],
+    ikeja: [ref("ikeja")],
+  } as unknown as Record<string, LgaConstituencyRef[]>;
+
+  it("resolves a ward-built piece to its own constituency only", () => {
+    const piece = resolveFeatureDistricts(
+      {
+        name: "Lagos Island (Lagos Island II)",
+        slug: "lagos-island--lagos-island-ii",
+        lga_slug: "lagos-island",
+        district_slug: "lagos-island-ii",
+      },
+      lgaConstituencies,
+    );
+    expect(piece.lgaSlug).toBe("lagos-island");
+    expect(piece.refs.map((r) => r.slug)).toEqual(["lagos-island-ii"]);
+    const whole = resolveFeatureDistricts(
+      { name: "Ikeja", slug: "ikeja" },
+      lgaConstituencies,
+    );
+    expect(whole.refs.map((r) => r.slug)).toEqual(["ikeja"]);
+  });
+
+  it("groups pieces by constituency for dissolved boundaries", () => {
+    const features = [
+      {
+        type: "Feature",
+        properties: {
+          name: "a",
+          slug: "lagos-island--lagos-island-i",
+          lga_slug: "lagos-island",
+          district_slug: "lagos-island-i",
+        },
+        geometry: { type: "Point", coordinates: [0, 0] },
+      },
+      {
+        type: "Feature",
+        properties: { name: "Ikeja", slug: "ikeja" },
+        geometry: { type: "Point", coordinates: [0, 0] },
+      },
+    ] as unknown as Parameters<typeof buildFeatureDistrictGroupMap>[0];
+    const groups = buildFeatureDistrictGroupMap(features, lgaConstituencies);
+    expect(groups.get("lagos-island--lagos-island-i")).toBe("lagos-island-i");
+    expect(groups.get("ikeja")).toBe("ikeja");
   });
 });

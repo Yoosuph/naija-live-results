@@ -33,7 +33,6 @@ from app.models import (
     Ward,
 )
 from app.parties import get_party_meta
-from app.redis_client import get_sync_redis
 from app.results.engine import (
     DistrictOutcome,
     Observation,
@@ -1368,6 +1367,294 @@ def _allocate_votes_deterministic(
     return out
 
 
+NO_RESULT_SOURCE = "No results collated yet"
+
+
+def _load_parent_rows(
+    session: Session,
+    race: Race,
+    state_slug: str,
+    lga_slug: str,
+    ward_slug: str | None,
+) -> dict[str, ResultRow | None]:
+    """Ward, LGA, state and national rows that a unit's demo result is drawn from."""
+
+    def _one(level: str, **filters: str | None) -> ResultRow | None:
+        stmt = select(ResultRow).where(ResultRow.race_id == race.id, ResultRow.level == level)
+        for field, value in filters.items():
+            stmt = stmt.where(getattr(ResultRow, field) == value)
+        return session.exec(stmt).first()
+
+    return {
+        "ward": (
+            _one("ward", state_slug=state_slug, lga_slug=lga_slug, ward_slug=ward_slug)
+            if ward_slug
+            else None
+        ),
+        "lga": _one("lga", state_slug=state_slug, lga_slug=lga_slug),
+        "state": _one("state", state_slug=state_slug),
+        "national": _one("national"),
+    }
+
+
+def resolve_unit_result(
+    race: Race,
+    cand_by_id: dict[str, Candidate],
+    *,
+    state_slug: str,
+    lga_slug: str,
+    ward_slug: str | None,
+    code: str,
+    name: str,
+    pu_row: ResultRow | None,
+    pu_reg: int,
+    parents: dict[str, ResultRow | None],
+) -> tuple[dict[str, Any], bool]:
+    """Single source of truth for a polling unit's result.
+
+    Used by the PU page, the side panel and the LGA dot summary so they always agree.
+    Returns (serialised unit, is_generated_demo).
+
+    A unit truly has no result when its seeded row has nothing reported, or when it has
+    no seeded row and its ward (or its LGA, if the ward is unknown) has nothing reported.
+    Otherwise unseeded units get a deterministic demo tally, never marked verified.
+    """
+    if pu_row is not None:
+        payload = _serialize_unit_row(
+            pu_row,
+            cand_by_id,
+            declared_by_inec=race.declared_by_inec,
+            slug=code,
+            inec_code=code,
+        )
+        payload["has_result"] = pu_row.units_reported > 0
+        return payload, False
+
+    gate = parents.get("ward") if ward_slug else parents.get("lga")
+    if gate is None or gate.units_reported <= 0:
+        empty = ResultRow(
+            race_id=race.id or 0,
+            level="pu",
+            state_slug=state_slug,
+            lga_slug=lga_slug,
+            ward_slug=ward_slug,
+            pu_code=code,
+            unit_name=name,
+            registered_voters=max(0, pu_reg),
+            units_reported=0,
+            units_expected=1,
+            votes_json={},
+            status="no_results",
+            source_id="none",
+            source_name=NO_RESULT_SOURCE,
+            confidence=0.0,
+            updated_at=race.last_updated,
+        )
+        payload = _serialize_unit_row(empty, cand_by_id, slug=code, inec_code=code)
+        payload["has_result"] = False
+        return payload, False
+
+    parent_row: ResultRow | None = None
+    for level in ("ward", "lga", "state", "national"):
+        cand_row = parents.get(level)
+        if cand_row is not None and cand_row.valid_votes > 0:
+            parent_row = cand_row
+            break
+
+    seed_digest = hashlib.sha256(f"{race.id}:{race.slug}:{code}".encode()).digest()
+    rng = random.Random(int.from_bytes(seed_digest[:8], "big"))
+    reg = pu_reg if pu_reg > 0 else rng.randint(400, 950)
+    cand_ids = [cid for cid in cand_by_id]
+
+    if parent_row is not None and parent_row.registered_voters > 0:
+        parent_turnout = min(0.65, max(0.18, parent_row.valid_votes / parent_row.registered_voters))
+        pu_turnout = min(0.75, max(0.15, parent_turnout * rng.uniform(0.78, 1.22)))
+        parent_votes = {str(k): int(v) for k, v in (parent_row.votes_json or {}).items()}
+        weights = [
+            max(0.01, (parent_votes.get(cid, 0) / max(1, parent_row.valid_votes)))
+            * rng.uniform(0.72, 1.28)
+            for cid in cand_ids
+        ]
+    else:
+        pu_turnout = rng.uniform(0.24, 0.40)
+        weights = [rng.uniform(0.5, 1.5) for _ in cand_ids]
+
+    valid_v = max(15, int(round(reg * pu_turnout)))
+    rejected_v = max(1, int(round(valid_v * rng.uniform(0.015, 0.04))))
+    accredited_v = valid_v + rejected_v + rng.randint(2, 14)
+    votes_map = _allocate_votes_deterministic(valid_v, weights, cand_ids)
+
+    synthetic_row = ResultRow(
+        race_id=race.id or 0,
+        level="pu",
+        state_slug=state_slug,
+        lga_slug=lga_slug,
+        ward_slug=ward_slug,
+        pu_code=code,
+        unit_name=name,
+        registered_voters=reg,
+        accredited_voters=accredited_v,
+        valid_votes=valid_v,
+        rejected_votes=rejected_v,
+        units_reported=1,
+        units_expected=1,
+        votes_json=votes_map,
+        status="unofficial",
+        source_id="demo-generated",
+        source_name=LAZY_DEMO_NOTICE,
+        source_url=None,
+        confidence=0.5,
+        updated_at=race.last_updated,
+    )
+    payload = _serialize_unit_row(
+        synthetic_row, cand_by_id, declared_by_inec=False, slug=code, inec_code=code
+    )
+    payload["status"] = "unofficial"  # generated demo results are never verified
+    payload["has_result"] = True
+    return payload, True
+
+
+def _load_lga_directory(pus_dir: Path, state_slug: str, lga_slug: str) -> list[dict[str, str]]:
+    path = pus_dir / state_slug / f"{lga_slug}.json"
+    if not path.is_file():
+        return []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    fields: list[str] = payload.get("fields", ["code", "name", "ward_code"])
+    ci = fields.index("code") if "code" in fields else 0
+    ni = fields.index("name") if "name" in fields else 1
+    wi = fields.index("ward_code") if "ward_code" in fields else 2
+    out = []
+    for row in payload.get("rows", []):
+        if isinstance(row, list) and len(row) > max(ci, ni, wi):
+            out.append({"code": str(row[ci]), "name": str(row[ni]), "ward_code": str(row[wi])})
+    return out
+
+
+def build_polling_unit_summary(
+    session: Session,
+    *,
+    race: Race,
+    state_slug: str,
+    lga_slug: str,
+    pus_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Compact result for every INEC unit in an LGA, computed exactly like the PU page."""
+    candidates = list(
+        session.exec(
+            select(Candidate).where(Candidate.race_id == race.id).order_by(Candidate.sort_order)
+        ).all()
+    )
+    cand_by_id = {str(c.id): c for c in candidates if c.id is not None}
+    directory = _load_lga_directory(pus_dir or _DEFAULT_PUS_DIR, state_slug, lga_slug)
+
+    wards = list(
+        session.exec(select(Ward).where(Ward.state_slug == state_slug, Ward.lga_slug == lga_slug))
+    )
+    ward_slugs = {w.slug for w in wards}
+    ward_by_suffix = {
+        w.inec_code.rsplit("/", 1)[-1]: w.slug for w in wards if w.inec_code and "/" in w.inec_code
+    }
+    pu_objs = {
+        p.code: p
+        for p in session.exec(
+            select(PollingUnit).where(
+                PollingUnit.state_slug == state_slug, PollingUnit.lga_slug == lga_slug
+            )
+        )
+    }
+    level_rows = list(
+        session.exec(
+            select(ResultRow).where(
+                ResultRow.race_id == race.id,
+                ResultRow.state_slug == state_slug,
+                ResultRow.lga_slug == lga_slug,
+                col(ResultRow.level).in_(["pu", "ward", "lga"]),
+            )
+        )
+    )
+    pu_rows = {r.pu_code: r for r in level_rows if r.level == "pu" and r.pu_code}
+    ward_rows = {r.ward_slug: r for r in level_rows if r.level == "ward" and r.ward_slug}
+    lga_row = next((r for r in level_rows if r.level == "lga"), None)
+    state_row = session.exec(
+        select(ResultRow).where(
+            ResultRow.race_id == race.id,
+            ResultRow.level == "state",
+            ResultRow.state_slug == state_slug,
+        )
+    ).first()
+    national_row = session.exec(
+        select(ResultRow).where(ResultRow.race_id == race.id, ResultRow.level == "national")
+    ).first()
+
+    units: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    entries = directory or [
+        {"code": c, "name": p.name, "ward_code": ""} for c, p in pu_objs.items()
+    ]
+    for entry in entries:
+        code = entry["code"]
+        if code in seen:
+            continue
+        seen.add(code)
+        pu_row = pu_rows.get(code)
+        pu_obj = pu_objs.get(code)
+        ward_slug = (pu_row.ward_slug if pu_row else None) or (
+            pu_obj.ward_slug if pu_obj else None
+        )
+        if ward_slug not in ward_slugs:
+            ward_slug = ward_by_suffix.get(entry.get("ward_code", "")) or ward_slug
+        parents = {
+            "ward": ward_rows.get(ward_slug) if ward_slug else None,
+            "lga": lga_row,
+            "state": state_row,
+            "national": national_row,
+        }
+        name = pu_row.unit_name if pu_row else (pu_obj.name if pu_obj else entry["name"])
+        payload, generated = resolve_unit_result(
+            race,
+            cand_by_id,
+            state_slug=state_slug,
+            lga_slug=lga_slug,
+            ward_slug=ward_slug,
+            code=code,
+            name=name,
+            pu_row=pu_row,
+            pu_reg=pu_obj.registered_voters if pu_obj else 0,
+            parents=parents,
+        )
+        valid = int(payload.get("valid_votes") or 0)
+        by_party = payload.get("votes_by_party") or {}
+        top = sorted(by_party.items(), key=lambda kv: -kv[1])[:3] if valid > 0 else []
+        units.append(
+            {
+                "code": code,
+                "ward_slug": ward_slug,
+                "has_result": bool(payload.get("has_result")),
+                "status": payload.get("status"),
+                "call_status": payload.get("call_status"),
+                "leader_party": payload.get("leader_party") if valid > 0 else None,
+                "party_pcts": [
+                    {"party": p, "votes": int(v), "pct": round(v / valid * 100.0, 2)}
+                    for p, v in top
+                ],
+                "valid_votes": valid,
+                "is_generated_demo": generated,
+                "source_name": payload.get("source_name"),
+            }
+        )
+    return {
+        "race_id": race.id,
+        "race_slug": race.slug,
+        "state_slug": state_slug,
+        "lga_slug": lga_slug,
+        "count": len(units),
+        "units": units,
+    }
+
+
 def get_or_generate_polling_unit_result(
     session: Session,
     *,
@@ -1489,163 +1776,20 @@ def get_or_generate_polling_unit_result(
         }
     )
 
-    is_generated_demo = False
-    demo_notice: str | None = None
-
-    if pu_row is not None:
-        unit_payload = _serialize_unit_row(
-            pu_row,
-            cand_by_id,
-            declared_by_inec=race.declared_by_inec,
-            slug=resolved_code,
-            inec_code=resolved_code,
-        )
-    else:
-        is_generated_demo = True
-        demo_notice = LAZY_DEMO_NOTICE
-        redis_client = get_sync_redis()
-        redis_key = (
-            f"nlr:pu-demo:r{race.id}:{state_slug}:{lga_slug}:"
-            f"{target_ward_slug or '_'}:{resolved_code}"
-        )
-        cached_unit: dict[str, Any] | None = None
-        if redis_client is not None:
-            try:
-                raw_cached = redis_client.get(redis_key)
-                if raw_cached:
-                    parsed_cached = json.loads(raw_cached)
-                    if (
-                        isinstance(parsed_cached, dict)
-                        and parsed_cached.get("is_generated_demo") is True
-                    ):
-                        # Guardrail: generated results can never be presented as verified
-                        parsed_cached["status"] = "unofficial"
-                        parsed_cached["demo_notice"] = LAZY_DEMO_NOTICE
-                        cached_unit = parsed_cached
-            except Exception:
-                cached_unit = None
-
-        if cached_unit is not None:
-            unit_payload = cached_unit
-        else:
-            # Find parent profile (ward -> lga -> state -> national)
-            parent_row: ResultRow | None = None
-            if target_ward_slug:
-                parent_row = session.exec(
-                    select(ResultRow).where(
-                        ResultRow.race_id == race.id,
-                        ResultRow.level == "ward",
-                        ResultRow.state_slug == state_slug,
-                        ResultRow.lga_slug == lga_slug,
-                        ResultRow.ward_slug == target_ward_slug,
-                    )
-                ).first()
-            if parent_row is None or parent_row.valid_votes <= 0:
-                parent_row = session.exec(
-                    select(ResultRow).where(
-                        ResultRow.race_id == race.id,
-                        ResultRow.level == "lga",
-                        ResultRow.state_slug == state_slug,
-                        ResultRow.lga_slug == lga_slug,
-                    )
-                ).first()
-            if parent_row is None or parent_row.valid_votes <= 0:
-                parent_row = session.exec(
-                    select(ResultRow).where(
-                        ResultRow.race_id == race.id,
-                        ResultRow.level == "state",
-                        ResultRow.state_slug == state_slug,
-                    )
-                ).first()
-            if parent_row is None or parent_row.valid_votes <= 0:
-                parent_row = session.exec(
-                    select(ResultRow).where(
-                        ResultRow.race_id == race.id,
-                        ResultRow.level == "national",
-                    )
-                ).first()
-
-            seed_digest = hashlib.sha256(
-                f"{race.id}:{race.slug}:{resolved_code}".encode()
-            ).digest()
-            rng = random.Random(int.from_bytes(seed_digest[:8], "big"))
-
-            pu_reg = (
-                pu_obj.registered_voters
-                if pu_obj and pu_obj.registered_voters > 0
-                else rng.randint(400, 950)
-            )
-            cand_ids = [str(c.id) for c in candidates if c.id is not None]
-
-            if (
-                parent_row is not None
-                and parent_row.valid_votes > 0
-                and parent_row.registered_voters > 0
-            ):
-                parent_turnout = min(
-                    0.65, max(0.18, parent_row.valid_votes / parent_row.registered_voters)
-                )
-                pu_turnout = min(0.75, max(0.15, parent_turnout * rng.uniform(0.78, 1.22)))
-                parent_votes = {
-                    str(k): int(v) for k, v in (parent_row.votes_json or {}).items()
-                }
-                weights = [
-                    max(0.01, (parent_votes.get(cid, 0) / max(1, parent_row.valid_votes)))
-                    * rng.uniform(0.72, 1.28)
-                    for cid in cand_ids
-                ]
-            else:
-                pu_turnout = rng.uniform(0.24, 0.40)
-                weights = [rng.uniform(0.5, 1.5) for _ in cand_ids]
-
-            valid_v = max(15, int(round(pu_reg * pu_turnout)))
-            rejected_v = max(1, int(round(valid_v * rng.uniform(0.015, 0.04))))
-            accredited_v = valid_v + rejected_v + rng.randint(2, 14)
-            votes_map = _allocate_votes_deterministic(valid_v, weights, cand_ids)
-
-            synthetic_row = ResultRow(
-                race_id=race.id or 0,
-                level="pu",
-                state_slug=state_slug,
-                lga_slug=lga_slug,
-                ward_slug=target_ward_slug,
-                pu_code=resolved_code,
-                unit_name=resolved_name,
-                registered_voters=pu_reg,
-                accredited_voters=accredited_v,
-                valid_votes=valid_v,
-                rejected_votes=rejected_v,
-                units_reported=1,
-                units_expected=1,
-                votes_json=votes_map,
-                status="unofficial",
-                source_id="demo-generated",
-                source_name=LAZY_DEMO_NOTICE,
-                source_url=None,
-                confidence=0.5,
-                updated_at=race.last_updated,
-            )
-            unit_payload = _serialize_unit_row(
-                synthetic_row,
-                cand_by_id,
-                declared_by_inec=False,
-                slug=resolved_code,
-                inec_code=resolved_code,
-            )
-            # Generated demo results are never verified
-            unit_payload["status"] = "unofficial"
-            unit_payload["is_generated_demo"] = True
-            unit_payload["demo_notice"] = LAZY_DEMO_NOTICE
-
-            if redis_client is not None:
-                try:
-                    redis_client.set(
-                        redis_key,
-                        json.dumps(unit_payload, separators=(",", ":"), default=str),
-                        ex=3600,
-                    )
-                except Exception:
-                    pass
+    parents = _load_parent_rows(session, race, state_slug, lga_slug, target_ward_slug)
+    unit_payload, is_generated_demo = resolve_unit_result(
+        race,
+        cand_by_id,
+        state_slug=state_slug,
+        lga_slug=lga_slug,
+        ward_slug=target_ward_slug,
+        code=resolved_code,
+        name=resolved_name,
+        pu_row=pu_row,
+        pu_reg=pu_obj.registered_voters if pu_obj else 0,
+        parents=parents,
+    )
+    demo_notice = LAZY_DEMO_NOTICE if is_generated_demo else None
 
     unit_payload["is_generated_demo"] = is_generated_demo
     unit_payload["demo_notice"] = demo_notice

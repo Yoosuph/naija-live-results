@@ -224,6 +224,23 @@ export function ConstituencyClient({
             {constituency.mapping_note}
           </p>
         )}
+        {constituency && !constituency.is_demo_mapping && (
+          <p
+            data-testid="constituency-source-note"
+            className="text-[12px] text-[#666666] max-w-[660px] mx-auto"
+          >
+            Boundaries: real INEC assignments for every polling unit, via{" "}
+            <a
+              href="https://github.com/Emeka-Onwuepe/Polling_Units_in_Nigeria"
+              className="text-[#4774CC] hover:underline"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Emeka-Onwuepe/Polling_Units_in_Nigeria
+            </a>
+            . Results are demo data.
+          </p>
+        )}
       </header>
 
       {/* Candidate results table */}
