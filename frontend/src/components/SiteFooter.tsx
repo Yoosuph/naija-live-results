@@ -148,7 +148,16 @@ export function SiteFooter() {
             >
               CC BY 4.0
             </a>
-            .
+            . Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University,{" "}
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-white underline"
+            >
+              CC BY-SA 4.0
+            </a>
+            . Polling units: INEC register; locations from INEC PU locator, approximate.
           </p>
 
           <hr className="border-white/30 my-5" />

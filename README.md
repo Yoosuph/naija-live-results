@@ -179,7 +179,9 @@ registry.register(MySourceAdapter())
 
 ## Data Licences & Party Colours
 
-- **Administrative Boundaries:** State (ADM1, 37 units) and LGA (ADM2, 774 units) GeoJSON files in `frontend/public/geo/` are sourced from **geoBoundaries gbOpen NGA** (derived from **GRID3**), licensed under **Creative Commons Attribution 4.0 (CC BY 4.0)**.
+- **Administrative Boundaries (States & LGAs):** State (ADM1, 37 units) and LGA (ADM2, 774 units) GeoJSON files in `frontend/public/geo/` are sourced from **geoBoundaries gbOpen NGA** (derived from **GRID3**), licensed under **Creative Commons Attribution 4.0 (CC BY 4.0)**.
+- **Ward Boundaries:** Per-LGA ward polygons in `frontend/public/geo/wards/` are derived from **GRID3 NGA Operational Wards v4.0** (CIESIN, Columbia University, 2026), simplified and matched to INEC registration area names, and licensed under **Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)**.
+- **Polling Units & Ward Registry:** Official INEC ward and polling unit names and codes (`backend/app/data/inec-wards.json`, `frontend/public/geo/pus/`) are sourced from the INEC register (`nigeria-inec-geo`, public INEC administrative data; scripts MIT). Polling unit coordinates are sourced from the INEC PU locator (`mykeels/inec-polling-units`, MIT), filtered against GRID3 ward and LGA boundaries, and remain approximate; polling units without a checked location are omitted from map dots and reported honestly in coverage totals.
 - **Party Colours:** Party colours defined in `backend/app/parties.py` (exposed at `GET /api/parties`) are development placeholders chosen to remain colour-blind friendly and visually distinct from brand primary red (`#E0221E`). Confirm official party colour guidelines prior to production release.
 
 ---

@@ -101,9 +101,24 @@ export default function AboutPage() {
           >
             Creative Commons Attribution 4.0 (CC BY 4.0)
           </a>
-          . Ward geometries are not included in this release; wards and polling units are displayed
-          in expandable tabular views.
+          .
         </p>
+        <ul className="list-disc pl-5 text-[14px] text-[#333333] space-y-1.5 leading-[1.55]">
+          <li>
+            Ward boundaries: GRID3 NGA Operational Wards v4.0, CIESIN Columbia University,{" "}
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#4774CC] hover:underline"
+            >
+              CC BY-SA 4.0
+            </a>
+          </li>
+          <li>
+            Polling units: INEC register; locations from INEC PU locator, approximate
+          </li>
+        </ul>
         <p className="text-[14px] text-[#333333] leading-[1.55]">
           Editorial enquiries ({brand.domain}):{" "}
           <a href={`mailto:${brand.contactEmail}`} className="text-[#4774CC] hover:underline">
