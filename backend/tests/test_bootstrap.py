@@ -1,9 +1,8 @@
-from sqlmodel import Session, select
-
 from app import bootstrap
 from app.auth import verify_password
 from app.db import get_engine
 from app.models import AdminUser
+from sqlmodel import Session, select
 
 
 def test_bootstrap_admin_skipped_without_env(monkeypatch):
