@@ -10,11 +10,13 @@ from pathlib import Path
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
+from app.auth import create_admin_user
 from app.brand import get_brand
-from app.config import APP_DATA_DIR
+from app.config import APP_DATA_DIR, get_settings
 from app.db import get_engine, init_db
 from app.models import (
     LGA,
+    AdminUser,
     AuditLog,
     Candidate,
     DataPoint,
@@ -1123,6 +1125,7 @@ def seed_database(
         AuditLog(
             action="seed",
             actor="seed-cli",
+            actor_role="system",
             details=(
                 f"Seeded {len(states)} states, {len(lgas)} LGAs, {len(wards)} wards, "
                 f"{len(pus)} polling units, {len(result_rows)} result rows"
@@ -1131,6 +1134,21 @@ def seed_database(
         )
     )
     session.commit()
+
+    # Create a development convenience admin user ONLY when APP_ENV=development; never printed.
+    settings = get_settings()
+    if settings.is_development:
+        existing_admin = session.exec(
+            select(AdminUser).where(AdminUser.username == settings.DEV_ADMIN_USERNAME)
+        ).first()
+        if existing_admin is None:
+            create_admin_user(
+                session,
+                username=settings.DEV_ADMIN_USERNAME,
+                password=settings.DEV_ADMIN_PASSWORD,
+                role="admin",
+                update_if_exists=False,
+            )
 
     elapsed = round(time.perf_counter() - t0, 2)
     return {

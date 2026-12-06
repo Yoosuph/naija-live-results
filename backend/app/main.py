@@ -3,59 +3,158 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import secrets
 from collections import defaultdict
+from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
 from sqlmodel import Session, select
 from sse_starlette.sse import EventSourceResponse
 
+from app.auth import (
+    AccountLockedError,
+    InvalidCredentialsError,
+    authenticate_user,
+    create_access_token,
+    create_admin_user,
+    ensure_utc,
+    require_role,
+    validate_startup_security,
+)
 from app.brand import get_brand
+from app.cache import (
+    ADMIN_CACHE_CONTROL,
+    PUBLIC_CACHE_CONTROL,
+    compute_strong_etag,
+    etag_matches,
+    result_cache,
+)
 from app.config import APP_DATA_DIR, get_settings
-from app.db import get_engine, get_session, init_db
-from app.events import broadcaster
+from app.db import check_db_ready, dispose_engines, get_engine, get_session, init_db
+from app.events import SSE_HEARTBEAT_SECONDS, SSE_RETRY_MS, broadcaster
+from app.ingest.circuit_breaker import SourceCircuitBreaker
+from app.ingest.registry import default_registry
 from app.ingest.runner import run_ingest_once, run_ingest_watch
-from app.models import AuditLog, Candidate, DataPoint, Election, Race, UnmappedUnit
+from app.models import (
+    AdminUser,
+    AuditLog,
+    Candidate,
+    DataPoint,
+    Election,
+    Race,
+    SourceStatus,
+    UnmappedUnit,
+)
+from app.observability import (
+    RequestIdObservabilityMiddleware,
+    configure_logging,
+    render_metrics,
+    sync_circuit_metrics_from_db,
+)
 from app.parties import list_parties_payload
+from app.redis_client import check_redis_ready, get_sync_redis, reset_redis_clients
 from app.results.engine import compute_reporting_pct
 from app.results.service import (
     apply_datapoints_for_unit,
+    build_polling_units_page,
     build_results_payload,
     format_wat,
     resolve_race,
 )
+from app.security import RateLimiter, SecurityMiddleware
 
 brand = get_brand()
 logger = logging.getLogger(f"{brand.logger_name}.main")
 
+rate_limiter = RateLimiter()
+
+
+def _no_store_response(data: Any, status_code: int = 200) -> Response:
+    body = json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8")
+    return Response(
+        content=body,
+        status_code=status_code,
+        media_type="application/json",
+        headers={"Cache-Control": ADMIN_CACHE_CONTROL},
+    )
+
+
+def _public_etag_response(
+    request: Request,
+    *,
+    cache_key: str,
+    endpoint: str,
+    loader: Callable[[], dict[str, Any]],
+) -> Response:
+    body_bytes, etag, cache_status = result_cache.get_or_compute(
+        cache_key,
+        endpoint=endpoint,
+        loader=loader,
+    )
+    if_none_match = request.headers.get("if-none-match")
+    if etag_matches(if_none_match, etag):
+        return Response(
+            status_code=status.HTTP_304_NOT_MODIFIED,
+            headers={
+                "ETag": etag,
+                "Cache-Control": PUBLIC_CACHE_CONTROL,
+                "X-Cache": cache_status,
+            },
+        )
+    return Response(
+        content=body_bytes,
+        status_code=status.HTTP_200_OK,
+        media_type="application/json",
+        headers={
+            "ETag": etag,
+            "Cache-Control": PUBLIC_CACHE_CONTROL,
+            "X-Cache": cache_status,
+        },
+    )
+
+
+def _static_etag_response(request: Request, payload: dict[str, Any]) -> Response:
+    body_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    etag = compute_strong_etag(body_bytes)
+    if etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(
+            status_code=status.HTTP_304_NOT_MODIFIED,
+            headers={"ETag": etag, "Cache-Control": PUBLIC_CACHE_CONTROL},
+        )
+    return Response(
+        content=body_bytes,
+        status_code=status.HTTP_200_OK,
+        media_type="application/json",
+        headers={"ETag": etag, "Cache-Control": PUBLIC_CACHE_CONTROL},
+    )
+
+
+def _request_id(request: Request) -> str | None:
+    return getattr(request.state, "request_id", None)
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    settings = get_settings()
+    cfg = get_settings()
+    configure_logging(cfg.LOG_LEVEL)
+    validate_startup_security(cfg)
     init_db()
-    if settings.admin_disabled_in_production:
-        logger.error(
-            "ADMIN_TOKEN is unset or set to a development default while APP_ENV=production; "
-            "admin endpoints are disabled and will return HTTP 503."
-        )
-    elif settings.is_default_admin_token:
-        logger.warning(
-            "ADMIN_TOKEN is using the development default. Set ADMIN_TOKEN in .env for non-dev use."
-        )
+    rate_limiter._redis = get_sync_redis(cfg)
+    await broadcaster.start_redis_listener()
 
     stop_event = asyncio.Event()
     ingest_task: asyncio.Task[None] | None = None
-    if settings.INGEST_ENABLED:
+    if cfg.INGEST_ENABLED:
         engine = get_engine()
         ingest_task = asyncio.create_task(
             run_ingest_watch(
                 engine,
-                interval_seconds=settings.INGEST_INTERVAL_SECONDS,
+                interval_seconds=cfg.INGEST_INTERVAL_SECONDS,
                 stop_event=stop_event,
             )
         )
@@ -68,12 +167,15 @@ async def lifespan(_app: FastAPI):
             ingest_task.cancel()
             with suppress(asyncio.CancelledError):
                 await ingest_task
+        await broadcaster.stop_redis_listener()
+        reset_redis_clients()
+        dispose_engines()
 
 
 settings = get_settings()
 app = FastAPI(
     title=f"{brand.product_name} API",
-    version="0.1.0",
+    version="0.2.0",
     description=f"{brand.tagline} — {brand.social.description}",
     contact={
         "name": brand.credits.text,
@@ -83,42 +185,57 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Middleware execution order is reverse of registration order:
+# RequestIdObservabilityMiddleware -> SecurityMiddleware -> CORSMiddleware -> FastAPI router
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "If-None-Match", "X-Request-ID"],
+    expose_headers=["ETag", "X-Request-ID", "Cache-Control", "Retry-After"],
 )
+app.add_middleware(SecurityMiddleware, rate_limiter=rate_limiter)
+app.add_middleware(RequestIdObservabilityMiddleware)
 
 
-def require_admin_token(
-    authorization: str | None = Header(default=None),
-    x_admin_token: str | None = Header(default=None),
-) -> str:
-    current_settings = get_settings()
-    if current_settings.admin_disabled_in_production:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Admin actions are disabled in production: ADMIN_TOKEN must be "
-                "configured with a non-default secret."
-            ),
-        )
+@app.get("/healthz")
+def healthz() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
 
-    expected = current_settings.ADMIN_TOKEN.strip()
-    provided: str | None = None
-    if authorization and authorization.lower().startswith("bearer "):
-        provided = authorization[7:].strip()
-    elif x_admin_token:
-        provided = x_admin_token.strip()
 
-    if not expected or not provided or not secrets.compare_digest(provided, expected):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or missing admin token",
-        )
-    return "admin"
+@app.get("/readyz")
+def readyz() -> Response:
+    db_ok = check_db_ready()
+    redis_status = check_redis_ready()
+    ready = db_ok and redis_status in ("ok", "not_configured")
+    payload = {
+        "status": "ready" if ready else "not_ready",
+        "checks": {
+            "database": "ok" if db_ok else "error",
+            "redis": redis_status,
+        },
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
+    return Response(
+        content=json.dumps(payload),
+        status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
+        media_type="application/json",
+        headers={"Cache-Control": ADMIN_CACHE_CONTROL},
+    )
+
+
+@app.get("/metrics")
+def metrics(session: Session = Depends(get_session)) -> Response:
+    sync_circuit_metrics_from_db(session)
+    return Response(
+        content=render_metrics(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+        headers={"Cache-Control": ADMIN_CACHE_CONTROL},
+    )
 
 
 @app.get("/api/health")
@@ -134,227 +251,494 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/brand")
-def get_brand_info() -> dict[str, Any]:
-    return brand.to_public_dict()
+def get_brand_info(request: Request) -> Response:
+    return _static_etag_response(request, brand.to_public_dict())
 
 
 @app.get("/api/parties")
-def get_parties() -> dict[str, Any]:
-    return list_parties_payload()
+def get_parties(request: Request) -> Response:
+    return _static_etag_response(request, list_parties_payload())
 
 
 @app.get("/api/geo/admin-units")
-def get_admin_units() -> dict[str, Any]:
+def get_admin_units(request: Request) -> Response:
     path = APP_DATA_DIR / "admin-units.json"
     with path.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
+        data = json.load(fh)
+    return _static_etag_response(request, data)
 
 
 @app.get("/api/elections")
-def list_elections(session: Session = Depends(get_session)) -> dict[str, Any]:
-    elections = list(session.exec(select(Election).order_by(Election.cycle.desc())).all())
-    races = list(session.exec(select(Race).order_by(Race.id)).all())
-    races_by_election: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for r in races:
-        races_by_election[r.election_id].append(
-            {
-                "id": r.id,
-                "slug": r.slug,
-                "office": r.office,
-                "name": r.name,
-                "scope": r.scope,
-                "state_slug": r.state_slug,
-                "status": r.status,
-                "declared_by_inec": r.declared_by_inec,
-                "units_reported": r.units_reported,
-                "units_expected": r.units_expected,
-                "reporting_pct": compute_reporting_pct(r.units_reported, r.units_expected),
-                "last_updated": r.last_updated.isoformat(),
-                "last_updated_wat": format_wat(r.last_updated),
-            }
+def list_elections(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+) -> Response:
+    def _load() -> dict[str, Any]:
+        total = int(session.exec(select(func.count()).select_from(Election)).one())
+        elections = list(
+            session.exec(
+                select(Election).order_by(Election.cycle.desc()).offset(offset).limit(limit)
+            ).all()
         )
+        election_ids = [e.id for e in elections if e.id is not None]
+        races = (
+            list(
+                session.exec(
+                    select(Race)
+                    .where(Race.election_id.in_(election_ids))  # type: ignore[attr-defined]
+                    .order_by(Race.id)
+                ).all()
+            )
+            if election_ids
+            else []
+        )
+        races_by_election: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for r in races:
+            races_by_election[r.election_id].append(
+                {
+                    "id": r.id,
+                    "slug": r.slug,
+                    "office": r.office,
+                    "name": r.name,
+                    "scope": r.scope,
+                    "state_slug": r.state_slug,
+                    "status": r.status,
+                    "declared_by_inec": r.declared_by_inec,
+                    "units_reported": r.units_reported,
+                    "units_expected": r.units_expected,
+                    "reporting_pct": compute_reporting_pct(r.units_reported, r.units_expected),
+                    "last_updated": r.last_updated.isoformat(),
+                    "last_updated_wat": format_wat(r.last_updated),
+                }
+            )
 
-    return {
-        "elections": [
-            {
-                "id": e.id,
-                "slug": e.slug,
-                "name": e.name,
-                "date": e.date,
-                "type": e.type,
-                "cycle": e.cycle,
-                "status": e.status,
-                "is_demo": e.is_demo,
-                "races": races_by_election.get(e.id or 0, []),
-            }
-            for e in elections
-        ]
-    }
+        return {
+            "elections": [
+                {
+                    "id": e.id,
+                    "slug": e.slug,
+                    "name": e.name,
+                    "date": e.date,
+                    "type": e.type,
+                    "cycle": e.cycle,
+                    "status": e.status,
+                    "is_demo": e.is_demo,
+                    "races": races_by_election.get(e.id or 0, []),
+                }
+                for e in elections
+            ],
+            "pagination": {
+                "limit": limit,
+                "offset": offset,
+                "total": total,
+                "has_more": (offset + len(elections)) < total,
+            },
+        }
+
+    return _public_etag_response(
+        request,
+        cache_key=f"elections:{limit}:{offset}",
+        endpoint="/api/elections",
+        loader=_load,
+    )
 
 
 @app.get("/api/races")
 def list_races(
-    election: str | None = Query(default=None),
-    office: str | None = Query(default=None),
+    request: Request,
+    election: str | None = Query(default=None, max_length=64),
+    office: str | None = Query(default=None, max_length=64),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    stmt = select(Race).join(Election)
-    if election:
-        if election.isdigit():
-            stmt = stmt.where(Election.id == int(election))
-        else:
-            stmt = stmt.where(Election.slug == election)
-    if office:
-        stmt = stmt.where(Race.office == office)
-    races = list(session.exec(stmt.order_by(Election.cycle.desc(), Race.id)).all())
-    elections_map = {e.id: e for e in session.exec(select(Election)).all()}
+) -> Response:
+    def _load() -> dict[str, Any]:
+        stmt = select(Race).join(Election)
+        if election:
+            if election.isdigit():
+                stmt = stmt.where(Election.id == int(election))
+            else:
+                stmt = stmt.where(Election.slug == election)
+        if office:
+            stmt = stmt.where(Race.office == office)
 
-    return {
-        "races": [
-            {
-                "id": r.id,
-                "slug": r.slug,
-                "office": r.office,
-                "name": r.name,
-                "scope": r.scope,
-                "state_slug": r.state_slug,
-                "district_name": r.district_name,
-                "election_id": r.election_id,
-                "election_slug": elections_map[r.election_id].slug
-                if r.election_id in elections_map
-                else None,
-                "election_name": elections_map[r.election_id].name
-                if r.election_id in elections_map
-                else None,
-                "cycle": elections_map[r.election_id].cycle
-                if r.election_id in elections_map
-                else None,
-                "status": r.status,
-                "declared_by_inec": r.declared_by_inec,
-                "units_reported": r.units_reported,
-                "units_expected": r.units_expected,
-                "reporting_pct": compute_reporting_pct(r.units_reported, r.units_expected),
-                "last_updated": r.last_updated.isoformat(),
-                "last_updated_wat": format_wat(r.last_updated),
-            }
-            for r in races
-        ]
-    }
+        all_matching = list(
+            session.exec(stmt.order_by(Election.cycle.desc(), Race.id)).all()
+        )
+        total = len(all_matching)
+        races = all_matching[offset : offset + limit]
+        elections_map = {e.id: e for e in session.exec(select(Election)).all()}
+
+        return {
+            "races": [
+                {
+                    "id": r.id,
+                    "slug": r.slug,
+                    "office": r.office,
+                    "name": r.name,
+                    "scope": r.scope,
+                    "state_slug": r.state_slug,
+                    "district_name": r.district_name,
+                    "election_id": r.election_id,
+                    "election_slug": elections_map[r.election_id].slug
+                    if r.election_id in elections_map
+                    else None,
+                    "election_name": elections_map[r.election_id].name
+                    if r.election_id in elections_map
+                    else None,
+                    "cycle": elections_map[r.election_id].cycle
+                    if r.election_id in elections_map
+                    else None,
+                    "status": r.status,
+                    "declared_by_inec": r.declared_by_inec,
+                    "units_reported": r.units_reported,
+                    "units_expected": r.units_expected,
+                    "reporting_pct": compute_reporting_pct(r.units_reported, r.units_expected),
+                    "last_updated": r.last_updated.isoformat(),
+                    "last_updated_wat": format_wat(r.last_updated),
+                }
+                for r in races
+            ],
+            "pagination": {
+                "limit": limit,
+                "offset": offset,
+                "total": total,
+                "has_more": (offset + len(races)) < total,
+            },
+        }
+
+    return _public_etag_response(
+        request,
+        cache_key=f"races:{election or ''}:{office or ''}:{limit}:{offset}",
+        endpoint="/api/races",
+        loader=_load,
+    )
 
 
 @app.get("/api/results")
 def get_results(
-    race: str | None = Query(default=None),
+    request: Request,
+    race: str | None = Query(default=None, max_length=64),
     level: str = Query(default="national", pattern="^(national|state|lga)$"),
-    state: str | None = Query(default=None),
-    lga: str | None = Query(default=None),
+    state: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    lga: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    race_obj = resolve_race(session, race)
-    if race_obj is None:
-        raise HTTPException(status_code=404, detail="Race not found")
+) -> Response:
     if level in ("state", "lga") and not state:
         raise HTTPException(status_code=400, detail="state query parameter is required")
     if level == "lga" and not lga:
         raise HTTPException(status_code=400, detail="lga query parameter is required")
 
-    return build_results_payload(
-        session,
-        race=race_obj,
-        level=level,
-        state_slug=state,
-        lga_slug=lga,
+    race_obj = resolve_race(session, race)
+    if race_obj is None:
+        raise HTTPException(status_code=404, detail="Race not found")
+
+    cache_key = f"results:{race_obj.id}:{level}:{state or ''}:{lga or ''}:{limit}:{offset}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/results",
+        loader=lambda: build_results_payload(
+            session,
+            race=race_obj,
+            level=level,
+            state_slug=state,
+            lga_slug=lga,
+            limit=limit,
+            offset=offset,
+        ),
+    )
+
+
+@app.get("/api/results/polling-units")
+def get_polling_units_paginated(
+    request: Request,
+    race: str | None = Query(default=None, max_length=64),
+    state: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    lga: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    ward: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+) -> Response:
+    race_obj = resolve_race(session, race)
+    if race_obj is None:
+        raise HTTPException(status_code=404, detail="Race not found")
+
+    cache_key = f"pu:{race_obj.id}:{state}:{lga}:{ward or ''}:{limit}:{offset}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/results/polling-units",
+        loader=lambda: build_polling_units_page(
+            session,
+            race=race_obj,
+            state_slug=state,
+            lga_slug=lga,
+            ward_slug=ward,
+            limit=limit,
+            offset=offset,
+        ),
     )
 
 
 @app.get("/api/stream")
-async def stream_updates(request: Request) -> EventSourceResponse:
+async def stream_updates(
+    request: Request,
+    last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
+    last_event_id_query: str | None = Query(default=None, alias="last_event_id"),
+) -> EventSourceResponse:
+    resume_id = last_event_id or last_event_id_query
     queue = broadcaster.subscribe()
 
     async def event_generator():
         try:
-            initial = {
-                "lastUpdated": broadcaster.last_updated.isoformat(),
-                "lastUpdatedWat": format_wat(broadcaster.last_updated),
-            }
-            yield {"event": "update", "data": json.dumps(initial)}
+            missed = broadcaster.get_events_after(resume_id)
+            if missed:
+                for evt in missed:
+                    evt_ts = evt.get("lastUpdated", broadcaster.last_updated.isoformat())
+                    parsed_ts = datetime.fromisoformat(evt_ts)
+                    payload = {
+                        "lastUpdated": evt_ts,
+                        "lastUpdatedWat": format_wat(parsed_ts),
+                        **{k: v for k, v in evt.items() if k not in ("id", "type", "lastUpdated")},
+                    }
+                    yield {
+                        "id": str(evt["id"]),
+                        "event": evt.get("type", "update"),
+                        "data": json.dumps(payload),
+                        "retry": SSE_RETRY_MS,
+                    }
+            else:
+                initial_id = max(1, broadcaster.current_event_id())
+                initial = {
+                    "lastUpdated": broadcaster.last_updated.isoformat(),
+                    "lastUpdatedWat": format_wat(broadcaster.last_updated),
+                }
+                yield {
+                    "id": str(initial_id),
+                    "event": "update",
+                    "data": json.dumps(initial),
+                    "retry": SSE_RETRY_MS,
+                }
+
             while True:
                 if await request.is_disconnected():
                     break
                 try:
-                    evt = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    evt = await asyncio.wait_for(queue.get(), timeout=SSE_HEARTBEAT_SECONDS)
+                    evt_ts = evt.get("lastUpdated", datetime.now(UTC).isoformat())
+                    parsed_ts = datetime.fromisoformat(evt_ts)
                     payload = {
-                        "lastUpdated": evt.get("lastUpdated", datetime.now(UTC).isoformat()),
-                        "lastUpdatedWat": format_wat(broadcaster.last_updated),
-                        **{k: v for k, v in evt.items() if k not in ("type", "lastUpdated")},
+                        "lastUpdated": evt_ts,
+                        "lastUpdatedWat": format_wat(parsed_ts),
+                        **{k: v for k, v in evt.items() if k not in ("id", "type", "lastUpdated")},
                     }
-                    yield {"event": evt.get("type", "update"), "data": json.dumps(payload)}
-                except TimeoutError:
                     yield {
-                        "event": "ping",
-                        "data": json.dumps({"lastUpdated": broadcaster.last_updated.isoformat()}),
+                        "id": str(evt.get("id", broadcaster.current_event_id())),
+                        "event": evt.get("type", "update"),
+                        "data": json.dumps(payload),
+                        "retry": SSE_RETRY_MS,
                     }
+                except TimeoutError:
+                    yield {"comment": "heartbeat"}
         finally:
             broadcaster.unsubscribe(queue)
 
-    return EventSourceResponse(event_generator())
+    return EventSourceResponse(
+        event_generator(),
+        ping=3600,  # explicit 15s heartbeat comment handled in generator above
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+class LoginBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class ReviewDecisionBody(BaseModel):
-    notes: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    notes: str | None = Field(default=None, max_length=500)
     reject_competing: bool = True
+
+
+class ReleaseQuarantineBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notes: str | None = Field(default=None, max_length=500)
+    verify: bool = False
+
+
+class CreateUserBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=8, max_length=256)
+    role: Literal["viewer", "reviewer", "admin"] = "reviewer"
+
+
+class UpdateUserBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["viewer", "reviewer", "admin"] | None = None
+    is_active: bool | None = None
+    unlock: bool = False
+
+
+@app.post("/api/auth/login")
+def login(
+    body: LoginBody,
+    session: Session = Depends(get_session),
+) -> Response:
+    try:
+        user = authenticate_user(
+            session,
+            username=body.username,
+            password=body.password,
+        )
+    except AccountLockedError as exc:
+        return Response(
+            content=json.dumps({"detail": str(exc)}),
+            status_code=status.HTTP_423_LOCKED,
+            media_type="application/json",
+            headers={
+                "Cache-Control": ADMIN_CACHE_CONTROL,
+                "Retry-After": str(exc.retry_after_seconds),
+            },
+        )
+    except InvalidCredentialsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+
+    token, expires_in = create_access_token(user)
+    return _no_store_response(
+        {
+            "access_token": token,
+            "token_type": "bearer",
+            "expires_in": expires_in,
+            "user": {
+                "id": user.id,
+                "username": user.username,
+                "role": user.role,
+            },
+        }
+    )
+
+
+@app.get("/api/auth/me")
+def get_me(user: AdminUser = Depends(require_role("viewer"))) -> Response:
+    return _no_store_response(
+        {
+            "id": user.id,
+            "username": user.username,
+            "role": user.role,
+            "is_active": user.is_active,
+        }
+    )
+
+
+def _serialize_datapoint(
+    dp: DataPoint,
+    cands: dict[int | None, Candidate],
+    races: dict[int | None, Race],
+) -> dict[str, Any]:
+    cand = cands.get(dp.candidate_id)
+    race = races.get(dp.race_id)
+    return {
+        "id": dp.id,
+        "race_id": dp.race_id,
+        "race_name": race.name if race else None,
+        "level": dp.level,
+        "state_slug": dp.state_slug,
+        "lga_slug": dp.lga_slug,
+        "ward_slug": dp.ward_slug,
+        "pu_code": dp.pu_code,
+        "candidate_id": dp.candidate_id,
+        "candidate_name": cand.name if cand else None,
+        "party": cand.party if cand else None,
+        "votes": dp.votes,
+        "registered_voters": dp.registered_voters,
+        "accredited_voters": dp.accredited_voters,
+        "valid_votes": dp.valid_votes,
+        "rejected_votes": dp.rejected_votes,
+        "source_id": dp.source_id,
+        "source_kind": dp.source_kind,
+        "source_name": dp.source_name,
+        "source_url": dp.source_url,
+        "fetched_at": dp.fetched_at.isoformat(),
+        "fetched_at_wat": format_wat(dp.fetched_at),
+        "confidence": dp.confidence,
+        "status": dp.status,
+        "conflict_key": dp.conflict_key,
+        "quarantine_reasons": dp.quarantine_reasons or [],
+        "verified_by": dp.verified_by,
+        "verified_at": dp.verified_at.isoformat() if dp.verified_at else None,
+        "notes": dp.notes,
+    }
 
 
 @app.get("/api/admin/review")
 def get_admin_review_queue(
-    status_filter: str = Query(default="pending", pattern="^(pending|all|conflict|unofficial)$"),
-    _admin: str = Depends(require_admin_token),
+    status_filter: str = Query(
+        default="pending", pattern="^(pending|all|conflict|unofficial|quarantined)$"
+    ),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    audit_limit: int = Query(default=50, ge=1, le=200),
+    audit_offset: int = Query(default=0, ge=0),
+    _user: AdminUser = Depends(require_role("viewer")),
     session: Session = Depends(get_session),
-) -> dict[str, Any]:
+) -> Response:
     stmt = select(DataPoint)
     if status_filter == "pending":
         stmt = stmt.where(DataPoint.status.in_(["unofficial", "conflict"]))  # type: ignore[attr-defined]
-    elif status_filter in ("conflict", "unofficial"):
+    elif status_filter in ("conflict", "unofficial", "quarantined"):
         stmt = stmt.where(DataPoint.status == status_filter)
-    dps = list(session.exec(stmt.order_by(DataPoint.fetched_at.desc()).limit(250)).all())
+
+    total_dps = int(session.exec(select(func.count()).select_from(stmt.subquery())).one())
+    dps = list(
+        session.exec(stmt.order_by(DataPoint.fetched_at.desc()).offset(offset).limit(limit)).all()
+    )
 
     cands = {c.id: c for c in session.exec(select(Candidate)).all()}
     races = {r.id: r for r in session.exec(select(Race)).all()}
 
-    serialized = []
+    serialized = [_serialize_datapoint(dp, cands, races) for dp in dps]
+
+    conflict_dps = list(
+        session.exec(
+            select(DataPoint)
+            .where(DataPoint.status == "conflict")
+            .order_by(DataPoint.fetched_at.desc())
+            .limit(200)
+        ).all()
+    )
     conflict_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for dp in dps:
-        cand = cands.get(dp.candidate_id)
-        race = races.get(dp.race_id)
-        entry = {
-            "id": dp.id,
-            "race_id": dp.race_id,
-            "race_name": race.name if race else None,
-            "level": dp.level,
-            "state_slug": dp.state_slug,
-            "lga_slug": dp.lga_slug,
-            "ward_slug": dp.ward_slug,
-            "pu_code": dp.pu_code,
-            "candidate_id": dp.candidate_id,
-            "candidate_name": cand.name if cand else None,
-            "party": cand.party if cand else None,
-            "votes": dp.votes,
-            "source_id": dp.source_id,
-            "source_kind": dp.source_kind,
-            "source_name": dp.source_name,
-            "source_url": dp.source_url,
-            "fetched_at": dp.fetched_at.isoformat(),
-            "fetched_at_wat": format_wat(dp.fetched_at),
-            "confidence": dp.confidence,
-            "status": dp.status,
-            "conflict_key": dp.conflict_key,
-            "verified_by": dp.verified_by,
-            "verified_at": dp.verified_at.isoformat() if dp.verified_at else None,
-            "notes": dp.notes,
-        }
-        serialized.append(entry)
-        if dp.status == "conflict" and dp.conflict_key:
-            conflict_groups[dp.conflict_key].append(entry)
+    for dp in conflict_dps:
+        if dp.conflict_key:
+            conflict_groups[dp.conflict_key].append(_serialize_datapoint(dp, cands, races))
+
+    quarantined_dps = list(
+        session.exec(
+            select(DataPoint)
+            .where(DataPoint.status == "quarantined")
+            .order_by(DataPoint.fetched_at.desc())
+            .limit(limit)
+        ).all()
+    )
 
     unmapped = list(
         session.exec(
@@ -364,58 +748,261 @@ def get_admin_review_queue(
             .limit(50)
         ).all()
     )
+    total_audit = int(session.exec(select(func.count()).select_from(AuditLog)).one())
     audit_logs = list(
-        session.exec(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(50)).all()
+        session.exec(
+            select(AuditLog)
+            .order_by(AuditLog.created_at.desc())
+            .offset(audit_offset)
+            .limit(audit_limit)
+        ).all()
     )
 
-    return {
-        "datapoints": serialized,
-        "conflicts": [
-            {"conflict_key": key, "options": opts} for key, opts in conflict_groups.items()
-        ],
-        "unmapped_units": [
+    return _no_store_response(
+        {
+            "datapoints": serialized,
+            "pagination": {
+                "limit": limit,
+                "offset": offset,
+                "total": total_dps,
+                "has_more": (offset + len(serialized)) < total_dps,
+            },
+            "conflicts": [
+                {"conflict_key": key, "options": opts} for key, opts in conflict_groups.items()
+            ],
+            "quarantined": [_serialize_datapoint(dp, cands, races) for dp in quarantined_dps],
+            "unmapped_units": [
+                {
+                    "id": u.id,
+                    "source_id": u.source_id,
+                    "raw_state": u.raw_state,
+                    "raw_lga": u.raw_lga,
+                    "raw_ward": u.raw_ward,
+                    "raw_pu": u.raw_pu,
+                    "reason": u.reason,
+                    "created_at": u.created_at.isoformat(),
+                    "created_at_wat": format_wat(u.created_at),
+                }
+                for u in unmapped
+            ],
+            "audit_logs": [
+                {
+                    "id": a.id,
+                    "action": a.action,
+                    "datapoint_id": a.datapoint_id,
+                    "actor": a.actor,
+                    "actor_role": a.actor_role,
+                    "before_json": a.before_json,
+                    "after_json": a.after_json,
+                    "details": a.details,
+                    "request_id": a.request_id,
+                    "created_at": a.created_at.isoformat(),
+                    "created_at_wat": format_wat(a.created_at),
+                }
+                for a in audit_logs
+            ],
+            "audit_pagination": {
+                "limit": audit_limit,
+                "offset": audit_offset,
+                "total": total_audit,
+                "has_more": (audit_offset + len(audit_logs)) < total_audit,
+            },
+        }
+    )
+
+
+@app.get("/api/admin/quarantine")
+def get_quarantined_datapoints(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _user: AdminUser = Depends(require_role("viewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    base_stmt = select(DataPoint).where(DataPoint.status == "quarantined")
+    total = int(session.exec(select(func.count()).select_from(base_stmt.subquery())).one())
+    dps = list(
+        session.exec(
+            base_stmt.order_by(DataPoint.fetched_at.desc()).offset(offset).limit(limit)
+        ).all()
+    )
+    cands = {c.id: c for c in session.exec(select(Candidate)).all()}
+    races = {r.id: r for r in session.exec(select(Race)).all()}
+    items = [_serialize_datapoint(dp, cands, races) for dp in dps]
+    return _no_store_response(
+        {
+            "items": items,
+            "pagination": {
+                "limit": limit,
+                "offset": offset,
+                "total": total,
+                "has_more": (offset + len(items)) < total,
+            },
+        }
+    )
+
+
+@app.get("/api/admin/audit-logs")
+def get_audit_logs(
+    action: str | None = Query(default=None, max_length=64),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _user: AdminUser = Depends(require_role("viewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    stmt = select(AuditLog)
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    total = int(session.exec(select(func.count()).select_from(stmt.subquery())).one())
+    logs = list(
+        session.exec(stmt.order_by(AuditLog.created_at.desc()).offset(offset).limit(limit)).all()
+    )
+    items = [
+        {
+            "id": a.id,
+            "action": a.action,
+            "datapoint_id": a.datapoint_id,
+            "actor": a.actor,
+            "actor_role": a.actor_role,
+            "before_json": a.before_json,
+            "after_json": a.after_json,
+            "details": a.details,
+            "request_id": a.request_id,
+            "created_at": a.created_at.isoformat(),
+            "created_at_wat": format_wat(a.created_at),
+        }
+        for a in logs
+    ]
+    return _no_store_response(
+        {
+            "items": items,
+            "pagination": {
+                "limit": limit,
+                "offset": offset,
+                "total": total,
+                "has_more": (offset + len(items)) < total,
+            },
+        }
+    )
+
+
+@app.get("/api/admin/sources")
+def get_admin_sources(
+    _user: AdminUser = Depends(require_role("viewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    db_statuses = {row.source_id: row for row in session.exec(select(SourceStatus)).all()}
+    sources_payload = []
+    seen_ids: set[str] = set()
+
+    for adapter in default_registry.list():
+        seen_ids.add(adapter.id)
+        st = db_statuses.get(adapter.id)
+        sources_payload.append(
             {
-                "id": u.id,
-                "source_id": u.source_id,
-                "raw_state": u.raw_state,
-                "raw_lga": u.raw_lga,
-                "raw_ward": u.raw_ward,
-                "raw_pu": u.raw_pu,
-                "reason": u.reason,
-                "created_at": u.created_at.isoformat(),
-                "created_at_wat": format_wat(u.created_at),
+                "source_id": adapter.id,
+                "source_name": adapter.name,
+                "source_kind": adapter.kind,
+                "base_url": adapter.base_url,
+                "circuit_state": st.circuit_state if st else "closed",
+                "failure_count": st.failure_count if st else 0,
+                "consecutive_successes": st.consecutive_successes if st else 0,
+                "last_failure_at": st.last_failure_at.isoformat()
+                if st and st.last_failure_at
+                else None,
+                "opened_at": st.opened_at.isoformat() if st and st.opened_at else None,
+                "next_retry_at": st.next_retry_at.isoformat() if st and st.next_retry_at else None,
+                "last_success_at": st.last_success_at.isoformat()
+                if st and st.last_success_at
+                else None,
+                "last_error": st.last_error if st else None,
+                "total_successes": st.total_successes if st else 0,
+                "total_failures": st.total_failures if st else 0,
+                "total_quarantines": st.total_quarantines if st else 0,
             }
-            for u in unmapped
-        ],
-        "audit_logs": [
+        )
+
+    for sid, st in db_statuses.items():
+        if sid in seen_ids:
+            continue
+        sources_payload.append(
             {
-                "id": a.id,
-                "action": a.action,
-                "datapoint_id": a.datapoint_id,
-                "actor": a.actor,
-                "details": a.details,
-                "created_at": a.created_at.isoformat(),
-                "created_at_wat": format_wat(a.created_at),
+                "source_id": st.source_id,
+                "source_name": st.source_name,
+                "source_kind": st.source_kind,
+                "base_url": None,
+                "circuit_state": st.circuit_state,
+                "failure_count": st.failure_count,
+                "consecutive_successes": st.consecutive_successes,
+                "last_failure_at": st.last_failure_at.isoformat() if st.last_failure_at else None,
+                "opened_at": st.opened_at.isoformat() if st.opened_at else None,
+                "next_retry_at": st.next_retry_at.isoformat() if st.next_retry_at else None,
+                "last_success_at": st.last_success_at.isoformat() if st.last_success_at else None,
+                "last_error": st.last_error,
+                "total_successes": st.total_successes,
+                "total_failures": st.total_failures,
+                "total_quarantines": st.total_quarantines,
             }
-            for a in audit_logs
-        ],
-    }
+        )
+
+    return _no_store_response({"sources": sources_payload})
+
+
+@app.post("/api/admin/sources/{source_id}/reset")
+def reset_admin_source_circuit(
+    source_id: str,
+    request: Request,
+    user: AdminUser = Depends(require_role("reviewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    breaker = SourceCircuitBreaker()
+    existing = session.get(SourceStatus, source_id)
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Source status not found")
+    before = {"circuit_state": existing.circuit_state, "failure_count": existing.failure_count}
+    updated = breaker.reset_circuit(session, source_id=source_id)
+    assert updated is not None
+    session.add(
+        AuditLog(
+            action="circuit_reset",
+            actor=user.username,
+            actor_role=user.role,
+            before_json=before,
+            after_json={"circuit_state": updated.circuit_state, "failure_count": 0},
+            details=f"Reset circuit breaker for source {source_id}",
+            request_id=_request_id(request),
+            created_at=datetime.now(UTC),
+        )
+    )
+    session.commit()
+    return _no_store_response({"source_id": source_id, "circuit_state": updated.circuit_state})
 
 
 @app.post("/api/admin/datapoints/{datapoint_id}/verify")
 async def verify_datapoint(
     datapoint_id: int,
+    request: Request,
     body: ReviewDecisionBody | None = None,
-    admin_actor: str = Depends(require_admin_token),
+    user: AdminUser = Depends(require_role("reviewer")),
     session: Session = Depends(get_session),
-) -> dict[str, Any]:
+) -> Response:
     dp = session.get(DataPoint, datapoint_id)
     if dp is None:
         raise HTTPException(status_code=404, detail="DataPoint not found")
+    if dp.status == "quarantined":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Datapoint is quarantined; release from quarantine before verifying.",
+        )
 
+    before = {
+        "status": dp.status,
+        "votes": dp.votes,
+        "verified_by": dp.verified_by,
+        "notes": dp.notes,
+    }
     now = datetime.now(UTC)
     dp.status = "verified"
-    dp.verified_by = admin_actor
+    dp.verified_by = user.username
     dp.verified_at = now
     if body and body.notes:
         dp.notes = body.notes
@@ -431,21 +1018,45 @@ async def verify_datapoint(
             )
         ).all()
         for other in competing:
+            other_before = {"status": other.status, "notes": other.notes}
             other.status = "rejected"
             other.notes = f"Superseded by verified datapoint #{dp.id}"
             session.add(other)
+            session.add(
+                AuditLog(
+                    action="reject",
+                    datapoint_id=other.id,
+                    actor=user.username,
+                    actor_role=user.role,
+                    before_json=other_before,
+                    after_json={"status": "rejected", "notes": other.notes},
+                    details=f"Superseded datapoint #{other.id} by verification of #{dp.id}",
+                    request_id=_request_id(request),
+                    created_at=now,
+                )
+            )
             rejected_competing += 1
 
+    after = {
+        "status": dp.status,
+        "votes": dp.votes,
+        "verified_by": dp.verified_by,
+        "notes": dp.notes,
+    }
     session.add(
         AuditLog(
             action="verify",
             datapoint_id=dp.id,
-            actor=admin_actor,
+            actor=user.username,
+            actor_role=user.role,
+            before_json=before,
+            after_json=after,
             details=(
                 f"Verified datapoint #{dp.id} ({dp.source_id}, votes={dp.votes}) "
                 f"for {dp.state_slug}/{dp.lga_slug}/{dp.pu_code}; "
                 f"superseded={rejected_competing}"
             ),
+            request_id=_request_id(request),
             created_at=now,
         )
     )
@@ -461,31 +1072,41 @@ async def verify_datapoint(
         pu_code=dp.pu_code,
     )
     session.commit()
+    result_cache.invalidate()
     await broadcaster.publish("update", {"verified_datapoint_id": dp.id})
 
-    return {
-        "id": dp.id,
-        "status": dp.status,
-        "verified_by": dp.verified_by,
-        "verified_at": dp.verified_at.isoformat() if dp.verified_at else None,
-        "superseded_count": rejected_competing,
-    }
+    return _no_store_response(
+        {
+            "id": dp.id,
+            "status": dp.status,
+            "verified_by": dp.verified_by,
+            "verified_at": dp.verified_at.isoformat() if dp.verified_at else None,
+            "superseded_count": rejected_competing,
+        }
+    )
 
 
 @app.post("/api/admin/datapoints/{datapoint_id}/reject")
 async def reject_datapoint(
     datapoint_id: int,
+    request: Request,
     body: ReviewDecisionBody | None = None,
-    admin_actor: str = Depends(require_admin_token),
+    user: AdminUser = Depends(require_role("reviewer")),
     session: Session = Depends(get_session),
-) -> dict[str, Any]:
+) -> Response:
     dp = session.get(DataPoint, datapoint_id)
     if dp is None:
         raise HTTPException(status_code=404, detail="DataPoint not found")
 
+    before = {
+        "status": dp.status,
+        "votes": dp.votes,
+        "verified_by": dp.verified_by,
+        "notes": dp.notes,
+    }
     now = datetime.now(UTC)
     dp.status = "rejected"
-    dp.verified_by = admin_actor
+    dp.verified_by = user.username
     dp.verified_at = now
     if body and body.notes:
         dp.notes = body.notes
@@ -495,11 +1116,20 @@ async def reject_datapoint(
         AuditLog(
             action="reject",
             datapoint_id=dp.id,
-            actor=admin_actor,
+            actor=user.username,
+            actor_role=user.role,
+            before_json=before,
+            after_json={
+                "status": dp.status,
+                "votes": dp.votes,
+                "verified_by": dp.verified_by,
+                "notes": dp.notes,
+            },
             details=(
                 f"Rejected datapoint #{dp.id} ({dp.source_id}, votes={dp.votes}) "
                 f"for {dp.state_slug}/{dp.lga_slug}/{dp.pu_code}"
             ),
+            request_id=_request_id(request),
             created_at=now,
         )
     )
@@ -515,22 +1145,237 @@ async def reject_datapoint(
         pu_code=dp.pu_code,
     )
     session.commit()
+    result_cache.invalidate()
     await broadcaster.publish("update", {"rejected_datapoint_id": dp.id})
 
-    return {"id": dp.id, "status": dp.status}
+    return _no_store_response({"id": dp.id, "status": dp.status})
+
+
+@app.post("/api/admin/datapoints/{datapoint_id}/release")
+async def release_quarantined_datapoint(
+    datapoint_id: int,
+    request: Request,
+    body: ReleaseQuarantineBody | None = None,
+    user: AdminUser = Depends(require_role("reviewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    dp = session.get(DataPoint, datapoint_id)
+    if dp is None:
+        raise HTTPException(status_code=404, detail="DataPoint not found")
+    if dp.status != "quarantined":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Datapoint #{dp.id} is not quarantined (status={dp.status})",
+        )
+
+    before = {
+        "status": dp.status,
+        "quarantine_reasons": dp.quarantine_reasons,
+        "notes": dp.notes,
+    }
+    now = datetime.now(UTC)
+    new_status = "verified" if (body and body.verify) else "unofficial"
+    dp.status = new_status
+    if new_status == "verified":
+        dp.verified_by = user.username
+        dp.verified_at = now
+    if body and body.notes:
+        dp.notes = body.notes
+    session.add(dp)
+
+    session.add(
+        AuditLog(
+            action="quarantine_release",
+            datapoint_id=dp.id,
+            actor=user.username,
+            actor_role=user.role,
+            before_json=before,
+            after_json={"status": dp.status, "notes": dp.notes},
+            details=(
+                f"Released datapoint #{dp.id} from quarantine to {dp.status} "
+                f"({dp.state_slug}/{dp.lga_slug}/{dp.pu_code})"
+            ),
+            request_id=_request_id(request),
+            created_at=now,
+        )
+    )
+    session.flush()
+
+    apply_datapoints_for_unit(
+        session,
+        race_id=dp.race_id,
+        level=dp.level,
+        state_slug=dp.state_slug,
+        lga_slug=dp.lga_slug,
+        ward_slug=dp.ward_slug,
+        pu_code=dp.pu_code,
+    )
+    session.commit()
+    result_cache.invalidate()
+    await broadcaster.publish("update", {"released_datapoint_id": dp.id})
+
+    return _no_store_response({"id": dp.id, "status": dp.status})
+
+
+@app.get("/api/admin/users")
+def list_admin_users(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _user: AdminUser = Depends(require_role("admin")),
+    session: Session = Depends(get_session),
+) -> Response:
+    total = int(session.exec(select(func.count()).select_from(AdminUser)).one())
+    users = list(
+        session.exec(select(AdminUser).order_by(AdminUser.id).offset(offset).limit(limit)).all()
+    )
+    now = datetime.now(UTC)
+    items = [
+        {
+            "id": u.id,
+            "username": u.username,
+            "role": u.role,
+            "is_active": u.is_active,
+            "failed_attempts": u.failed_attempts,
+            "is_locked": bool(
+                u.locked_until and (ensure_utc(u.locked_until) or now) > now
+            ),
+            "locked_until": u.locked_until.isoformat() if u.locked_until else None,
+            "created_at": u.created_at.isoformat(),
+        }
+        for u in users
+    ]
+    return _no_store_response(
+        {
+            "users": items,
+            "pagination": {
+                "limit": limit,
+                "offset": offset,
+                "total": total,
+                "has_more": (offset + len(items)) < total,
+            },
+        }
+    )
+
+
+@app.post("/api/admin/users", status_code=status.HTTP_201_CREATED)
+def create_user_endpoint(
+    body: CreateUserBody,
+    request: Request,
+    admin_user: AdminUser = Depends(require_role("admin")),
+    session: Session = Depends(get_session),
+) -> Response:
+    try:
+        created = create_admin_user(
+            session,
+            username=body.username,
+            password=body.password,
+            role=body.role,
+            update_if_exists=False,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    session.add(
+        AuditLog(
+            action="user_create",
+            actor=admin_user.username,
+            actor_role=admin_user.role,
+            before_json=None,
+            after_json={"id": created.id, "username": created.username, "role": created.role},
+            details=f"Created admin user {created.username} with role={created.role}",
+            request_id=_request_id(request),
+            created_at=datetime.now(UTC),
+        )
+    )
+    session.commit()
+    return _no_store_response(
+        {
+            "id": created.id,
+            "username": created.username,
+            "role": created.role,
+            "is_active": created.is_active,
+        },
+        status_code=status.HTTP_201_CREATED,
+    )
+
+
+@app.patch("/api/admin/users/{user_id}")
+def update_user_endpoint(
+    user_id: int,
+    body: UpdateUserBody,
+    request: Request,
+    admin_user: AdminUser = Depends(require_role("admin")),
+    session: Session = Depends(get_session),
+) -> Response:
+    target = session.get(AdminUser, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    before = {
+        "role": target.role,
+        "is_active": target.is_active,
+        "failed_attempts": target.failed_attempts,
+        "locked_until": target.locked_until.isoformat() if target.locked_until else None,
+    }
+    if body.role is not None:
+        target.role = body.role
+    if body.is_active is not None:
+        target.is_active = body.is_active
+    if body.unlock:
+        target.failed_attempts = 0
+        target.locked_until = None
+    target.updated_at = datetime.now(UTC)
+    session.add(target)
+
+    session.add(
+        AuditLog(
+            action="user_update",
+            actor=admin_user.username,
+            actor_role=admin_user.role,
+            before_json=before,
+            after_json={
+                "role": target.role,
+                "is_active": target.is_active,
+                "failed_attempts": target.failed_attempts,
+                "locked_until": target.locked_until.isoformat() if target.locked_until else None,
+            },
+            details=f"Updated user {target.username}",
+            request_id=_request_id(request),
+            created_at=datetime.now(UTC),
+        )
+    )
+    session.commit()
+    return _no_store_response(
+        {
+            "id": target.id,
+            "username": target.username,
+            "role": target.role,
+            "is_active": target.is_active,
+            "failed_attempts": target.failed_attempts,
+        }
+    )
 
 
 @app.post("/api/ingest/run")
 async def trigger_ingest_run(
-    _admin: str = Depends(require_admin_token),
+    user: AdminUser = Depends(require_role("reviewer")),
     session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    report = await run_ingest_once(session, demo_mode=True)
-    return {
-        "adapters_run": report.adapters_run,
-        "documents_fetched": report.documents_fetched,
-        "results_parsed": report.results_parsed,
-        "datapoints_created": report.datapoints_created,
-        "unmapped_logged": report.unmapped_logged,
-        "errors": report.errors,
-    }
+) -> Response:
+    report = await run_ingest_once(
+        session,
+        demo_mode=True,
+        actor=f"api:{user.username}",
+    )
+    return _no_store_response(
+        {
+            "adapters_run": report.adapters_run,
+            "adapters_skipped_circuit_open": report.adapters_skipped_circuit_open,
+            "documents_fetched": report.documents_fetched,
+            "results_parsed": report.results_parsed,
+            "datapoints_created": report.datapoints_created,
+            "datapoints_quarantined": report.datapoints_quarantined,
+            "datapoints_deduplicated": report.datapoints_deduplicated,
+            "unmapped_logged": report.unmapped_logged,
+            "errors": report.errors,
+        }
+    )
