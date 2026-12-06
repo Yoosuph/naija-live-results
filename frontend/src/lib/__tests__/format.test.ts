@@ -6,6 +6,7 @@ import {
   formatPct,
   formatSignedPctDiff,
   formatWatDateTime,
+  formatWatShortTime,
   formatWatTime,
   getInitials,
 } from "../format";
@@ -30,6 +31,7 @@ describe("formatting & WAT time utilities", () => {
   it("formats UTC ISO timestamps in Africa/Lagos (WAT = UTC+1)", () => {
     expect(formatWatTime("2027-02-20T14:05:09Z")).toBe("15:05:09 WAT");
     expect(formatWatTime("2027-02-20T23:30:00Z")).toBe("00:30:00 WAT");
+    expect(formatWatShortTime("2027-02-20T14:05:09Z")).toBe("15:05 WAT");
     expect(formatWatDateTime("2027-02-20T23:30:00Z")).toBe("2027-02-21 00:30:00 WAT");
     expect(formatWatTime(null)).toBe("--:--:-- WAT");
   });
