@@ -48,6 +48,7 @@ from app.models import (
     Election,
     Race,
     SourceStatus,
+    State,
     UnmappedUnit,
 )
 from app.observability import (
@@ -61,8 +62,10 @@ from app.redis_client import check_redis_ready, get_sync_redis, reset_redis_clie
 from app.results.engine import compute_reporting_pct
 from app.results.service import (
     apply_datapoints_for_unit,
+    build_chamber_payload,
     build_polling_units_page,
     build_results_payload,
+    build_state_history_payload,
     format_wat,
     resolve_race,
 )
@@ -271,6 +274,7 @@ def get_admin_units(request: Request) -> Response:
 @app.get("/api/elections")
 def list_elections(
     request: Request,
+    include_districts: bool = Query(default=False),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
@@ -279,21 +283,34 @@ def list_elections(
         total = int(session.exec(select(func.count()).select_from(Election)).one())
         elections = list(
             session.exec(
-                select(Election).order_by(Election.cycle.desc()).offset(offset).limit(limit)
+                select(Election)
+                .order_by(Election.cycle.desc(), Election.date.desc(), Election.id)
+                .offset(offset)
+                .limit(limit)
             ).all()
         )
         election_ids = [e.id for e in elections if e.id is not None]
-        races = (
+
+        # Count races per (election_id, office) cleanly without pulling 1,500+ rows unless requested
+        office_counts_rows = (
             list(
                 session.exec(
-                    select(Race)
+                    select(Race.election_id, Race.office, func.count())
                     .where(Race.election_id.in_(election_ids))  # type: ignore[attr-defined]
-                    .order_by(Race.id)
+                    .group_by(Race.election_id, Race.office)
                 ).all()
             )
             if election_ids
             else []
         )
+        office_counts_by_el: dict[int, dict[str, int]] = defaultdict(dict)
+        for el_id, off, cnt in office_counts_rows:
+            office_counts_by_el[el_id][off] = int(cnt)
+
+        race_stmt = select(Race).where(Race.election_id.in_(election_ids))  # type: ignore[attr-defined]
+        if not include_districts:
+            race_stmt = race_stmt.where(Race.office.in_(("presidential", "governorship")))  # type: ignore[attr-defined]
+        races = list(session.exec(race_stmt.order_by(Race.id)).all()) if election_ids else []
         races_by_election: dict[int, list[dict[str, Any]]] = defaultdict(list)
         for r in races:
             races_by_election[r.election_id].append(
@@ -304,6 +321,8 @@ def list_elections(
                     "name": r.name,
                     "scope": r.scope,
                     "state_slug": r.state_slug,
+                    "district_slug": r.district_slug,
+                    "district_name": r.district_name,
                     "status": r.status,
                     "declared_by_inec": r.declared_by_inec,
                     "units_reported": r.units_reported,
@@ -325,6 +344,10 @@ def list_elections(
                     "cycle": e.cycle,
                     "status": e.status,
                     "is_demo": e.is_demo,
+                    "is_off_cycle": e.is_off_cycle,
+                    "state_slug": e.state_slug,
+                    "prior_election_slug": e.prior_election_slug,
+                    "office_counts": office_counts_by_el.get(e.id or 0, {}),
                     "races": races_by_election.get(e.id or 0, []),
                 }
                 for e in elections
@@ -339,7 +362,7 @@ def list_elections(
 
     return _public_etag_response(
         request,
-        cache_key=f"elections:{limit}:{offset}",
+        cache_key=f"elections:{int(include_districts)}:{limit}:{offset}",
         endpoint="/api/elections",
         loader=_load,
     )
@@ -350,6 +373,8 @@ def list_races(
     request: Request,
     election: str | None = Query(default=None, max_length=64),
     office: str | None = Query(default=None, max_length=64),
+    state: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    district: str | None = Query(default=None, max_length=128, pattern=r"^[a-z0-9-]+$"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
@@ -363,10 +388,12 @@ def list_races(
                 stmt = stmt.where(Election.slug == election)
         if office:
             stmt = stmt.where(Race.office == office)
+        if state:
+            stmt = stmt.where(Race.state_slug == state)
+        if district:
+            stmt = stmt.where(Race.district_slug == district)
 
-        all_matching = list(
-            session.exec(stmt.order_by(Election.cycle.desc(), Race.id)).all()
-        )
+        all_matching = list(session.exec(stmt.order_by(Election.cycle.desc(), Race.id)).all())
         total = len(all_matching)
         races = all_matching[offset : offset + limit]
         elections_map = {e.id: e for e in session.exec(select(Election)).all()}
@@ -380,7 +407,9 @@ def list_races(
                     "name": r.name,
                     "scope": r.scope,
                     "state_slug": r.state_slug,
+                    "district_slug": r.district_slug,
                     "district_name": r.district_name,
+                    "constituency_id": r.constituency_id,
                     "election_id": r.election_id,
                     "election_slug": elections_map[r.election_id].slug
                     if r.election_id in elections_map
@@ -409,11 +438,98 @@ def list_races(
             },
         }
 
+    cache_key = (
+        f"races:{election or ''}:{office or ''}:{state or ''}:"
+        f"{district or ''}:{limit}:{offset}"
+    )
     return _public_etag_response(
         request,
-        cache_key=f"races:{election or ''}:{office or ''}:{limit}:{offset}",
+        cache_key=cache_key,
         endpoint="/api/races",
         loader=_load,
+    )
+
+
+@app.get("/api/chamber")
+def get_chamber_overview(
+    request: Request,
+    office: str = Query(
+        pattern="^(governorship|senate|house_of_reps|state_assembly|area_council)$"
+    ),
+    election: str | None = Query(default=None, max_length=64),
+    state: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    session: Session = Depends(get_session),
+) -> Response:
+    if state:
+        st_obj = session.get(State, state)
+        if st_obj is None:
+            raise HTTPException(status_code=404, detail="State not found")
+
+    cache_key = f"chamber:{election or ''}:{office}:{state or ''}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/chamber",
+        loader=lambda: build_chamber_payload(
+            session,
+            election_slug=election,
+            office=office,
+            state_slug=state,
+        ),
+    )
+
+
+@app.get("/api/constituency-results")
+def get_constituency_results(
+    request: Request,
+    office: str = Query(pattern="^(senate|house_of_reps|state_assembly|area_council)$"),
+    state: str = Query(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$"),
+    district: str = Query(min_length=1, max_length=128, pattern=r"^[a-z0-9-]+$"),
+    election: str = Query(default="2027", max_length=64),
+    session: Session = Depends(get_session),
+) -> Response:
+    race_obj = session.exec(
+        select(Race)
+        .join(Election)
+        .where(
+            Election.slug == election,
+            Race.office == office,
+            Race.state_slug == state,
+            Race.district_slug == district,
+        )
+    ).first()
+    if race_obj is None:
+        raise HTTPException(status_code=404, detail="Constituency race not found")
+
+    cache_key = f"const-results:{race_obj.id}:{state}:{district}"
+    return _public_etag_response(
+        request,
+        cache_key=cache_key,
+        endpoint="/api/constituency-results",
+        loader=lambda: build_results_payload(
+            session,
+            race=race_obj,
+            level="constituency",
+            state_slug=state,
+        ),
+    )
+
+
+@app.get("/api/states/{state_slug}/history")
+def get_state_history(
+    request: Request,
+    state_slug: str,
+    session: Session = Depends(get_session),
+) -> Response:
+    st_obj = session.get(State, state_slug)
+    if st_obj is None:
+        raise HTTPException(status_code=404, detail="State not found")
+
+    return _public_etag_response(
+        request,
+        cache_key=f"state-history:{state_slug}",
+        endpoint="/api/states/history",
+        loader=lambda: build_state_history_payload(session, state_slug=state_slug),
     )
 
 
@@ -421,7 +537,7 @@ def list_races(
 def get_results(
     request: Request,
     race: str | None = Query(default=None, max_length=64),
-    level: str = Query(default="national", pattern="^(national|state|lga|ward)$"),
+    level: str = Query(default="national", pattern="^(national|constituency|state|lga|ward)$"),
     state: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
     lga: str | None = Query(default=None, max_length=64, pattern=r"^[a-z0-9-]+$"),
     ward: str | None = Query(default=None, max_length=128, pattern=r"^[a-z0-9-]+$"),
@@ -1242,9 +1358,7 @@ def list_admin_users(
             "role": u.role,
             "is_active": u.is_active,
             "failed_attempts": u.failed_attempts,
-            "is_locked": bool(
-                u.locked_until and (ensure_utc(u.locked_until) or now) > now
-            ),
+            "is_locked": bool(u.locked_until and (ensure_utc(u.locked_until) or now) > now),
             "locked_until": u.locked_until.isoformat() if u.locked_until else None,
             "created_at": u.created_at.isoformat(),
         }

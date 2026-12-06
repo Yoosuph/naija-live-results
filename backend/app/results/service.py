@@ -6,9 +6,17 @@ from typing import Any
 
 from sqlmodel import Session, select
 
+from app.delimitation import (
+    ASSEMBLY_COUNT_NOTE,
+    DEMO_MAPPING_NOTE,
+    FCT_NO_ASSEMBLY_NOTE,
+    load_constituency_counts,
+)
 from app.models import (
     LGA,
     Candidate,
+    Constituency,
+    ConstituencyMember,
     DataPoint,
     Election,
     PollingUnit,
@@ -19,12 +27,14 @@ from app.models import (
 )
 from app.parties import get_party_meta
 from app.results.engine import (
+    DistrictOutcome,
     Observation,
     UnitVotes,
     aggregate_units,
     compute_leader_and_margin,
     compute_presidential_25pct_rule,
     compute_reporting_pct,
+    compute_seat_tally,
     compute_turnout_pct,
     detect_conflicts,
     select_winning_observation,
@@ -496,7 +506,9 @@ def resolve_race(session: Session, race_param: str | int | None) -> Race | None:
             race = session.get(Race, int(raw))
             if race:
                 return race
-        race = session.exec(select(Race).where(Race.slug == raw)).first()
+        race = session.exec(
+            select(Race).join(Election).where(Race.slug == raw).order_by(Election.cycle.desc())
+        ).first()
         if race:
             return race
     # Default: 2027 presidential race, or first live presidential race
@@ -632,6 +644,123 @@ def _collect_sources(
     return sorted(result, key=lambda x: (-x["verified_count"], -x["total_datapoints"]))
 
 
+def _resolve_prior_party_stats(
+    session: Session,
+    *,
+    race: Race,
+    election: Election | None,
+    level: str,
+    state_slug: str | None,
+) -> tuple[str | None, dict[str, tuple[int, float]]]:
+    """Return (baseline_label, {party: (prior_votes, prior_pct)}) from the prior election."""
+    if election is None or not election.prior_election_slug:
+        return (None, {})
+    prior_el = session.exec(
+        select(Election).where(Election.slug == election.prior_election_slug)
+    ).first()
+    if prior_el is None:
+        return (None, {})
+    baseline_label = f"vs {prior_el.cycle}"
+
+    prior_stmt = select(Race).where(
+        Race.election_id == prior_el.id,
+        Race.office == race.office,
+    )
+    if race.state_slug is not None:
+        prior_stmt = prior_stmt.where(Race.state_slug == race.state_slug)
+    if race.district_slug is not None:
+        prior_stmt = prior_stmt.where(Race.district_slug == race.district_slug)
+    prior_race = session.exec(prior_stmt).first()
+    if prior_race is None:
+        return (baseline_label, {})
+
+    prior_cands = list(
+        session.exec(select(Candidate).where(Candidate.race_id == prior_race.id)).all()
+    )
+    prior_cand_by_id = {str(c.id): c for c in prior_cands if c.id is not None}
+
+    if level == "state" and state_slug:
+        prior_row = session.exec(
+            select(ResultRow).where(
+                ResultRow.race_id == prior_race.id,
+                ResultRow.level == "state",
+                ResultRow.state_slug == state_slug,
+            )
+        ).first()
+    elif level == "national":
+        prior_row = session.exec(
+            select(ResultRow).where(
+                ResultRow.race_id == prior_race.id,
+                ResultRow.level == "national",
+            )
+        ).first()
+    else:
+        prior_row = None
+
+    if prior_row is None or prior_row.valid_votes <= 0:
+        return (baseline_label, {})
+
+    out: dict[str, tuple[int, float]] = {}
+    for cid_str, votes_val in (prior_row.votes_json or {}).items():
+        pc = prior_cand_by_id.get(str(cid_str))
+        if pc is None:
+            continue
+        v_int = int(votes_val)
+        prev_v, _ = out.get(pc.party, (0, 0.0))
+        tot_v = prev_v + v_int
+        out[pc.party] = (tot_v, round((tot_v / prior_row.valid_votes) * 100.0, 2))
+    return (baseline_label, out)
+
+
+def _serialize_constituency_meta(
+    session: Session,
+    constituency_id: int | None,
+) -> dict[str, Any] | None:
+    if not constituency_id:
+        return None
+    const_obj = session.get(Constituency, constituency_id)
+    if const_obj is None:
+        return None
+    members = list(
+        session.exec(
+            select(ConstituencyMember)
+            .where(ConstituencyMember.constituency_id == const_obj.id)
+            .order_by(ConstituencyMember.lga_slug, ConstituencyMember.ward_slug)
+        ).all()
+    )
+    lga_names = {
+        lga.slug: lga.name
+        for lga in session.exec(select(LGA).where(LGA.state_slug == const_obj.state_slug)).all()
+    }
+    ward_names = {
+        (w.lga_slug, w.slug): w.name
+        for w in session.exec(select(Ward).where(Ward.state_slug == const_obj.state_slug)).all()
+    }
+    is_ward_split = any(m.ward_slug is not None for m in members)
+    split_lgas = sorted({m.lga_slug for m in members if m.ward_slug is not None})
+    return {
+        "id": const_obj.id,
+        "slug": const_obj.slug,
+        "office": const_obj.office,
+        "state_slug": const_obj.state_slug,
+        "name": const_obj.name,
+        "code": const_obj.code,
+        "is_demo_mapping": const_obj.is_demo_mapping,
+        "mapping_note": const_obj.mapping_note or DEMO_MAPPING_NOTE,
+        "is_ward_split": is_ward_split,
+        "split_lga_slug": split_lgas[0] if len(split_lgas) == 1 else None,
+        "members": [
+            {
+                "lga_slug": m.lga_slug,
+                "lga_name": lga_names.get(m.lga_slug, m.lga_slug),
+                "ward_slug": m.ward_slug,
+                "ward_name": ward_names.get((m.lga_slug, m.ward_slug)) if m.ward_slug else None,
+            }
+            for m in members
+        ],
+    }
+
+
 def build_results_payload(
     session: Session,
     *,
@@ -655,6 +784,18 @@ def build_results_payload(
         summary_row = session.exec(
             select(ResultRow).where(ResultRow.race_id == race.id, ResultRow.level == "national")
         ).first()
+    elif level == "constituency":
+        summary_row = (
+            session.exec(
+                select(ResultRow).where(
+                    ResultRow.race_id == race.id,
+                    ResultRow.level == "constituency",
+                )
+            ).first()
+            or session.exec(
+                select(ResultRow).where(ResultRow.race_id == race.id, ResultRow.level == "national")
+            ).first()
+        )
     elif level == "state":
         summary_row = session.exec(
             select(ResultRow).where(
@@ -699,12 +840,35 @@ def build_results_payload(
         declared_by_inec=race.declared_by_inec,
     )
 
+    baseline_label, prior_party_stats = _resolve_prior_party_stats(
+        session,
+        race=race,
+        election=election,
+        level=level,
+        state_slug=state_slug,
+    )
+
     candidate_cards = []
     for c in candidates:
         cid = str(c.id)
         votes = summary_votes.get(cid, 0)
         pct = round((votes / summary_valid) * 100.0, 2) if summary_valid > 0 else 0.0
         party_meta = get_party_meta(c.party)
+        if prior_party_stats:
+            prev_votes, prev_pct = prior_party_stats.get(c.party, (0, 0.0))
+        elif baseline_label is None and election is not None and not election.prior_election_slug:
+            prev_votes, prev_pct = 0, 0.0
+        else:
+            prev_votes, prev_pct = c.previous_votes, c.previous_pct
+        change_pct = (
+            round(pct - prev_pct, 2)
+            if (
+                prior_party_stats
+                or (election is not None and election.prior_election_slug)
+                or prev_pct > 0
+            )
+            else None
+        )
         candidate_cards.append(
             {
                 "id": c.id,
@@ -716,9 +880,10 @@ def build_results_payload(
                 "initials": c.initials,
                 "votes": votes,
                 "pct": pct,
-                "previous_votes": c.previous_votes,
-                "previous_pct": c.previous_pct,
-                "change_vs_previous_pct": round(pct - c.previous_pct, 2),
+                "previous_votes": prev_votes,
+                "previous_pct": prev_pct,
+                "change_vs_previous_pct": change_pct if change_pct is not None else 0.0,
+                "has_prior_baseline": change_pct is not None,
                 "is_leader": summary_leader.leader_id == cid,
             }
         )
@@ -729,8 +894,54 @@ def build_results_payload(
     state_meta: dict[str, str] | None = None
     lga_meta: dict[str, str] | None = None
     ward_meta: dict[str, str | None] | None = None
+    constituency_meta = _serialize_constituency_meta(session, race.constituency_id)
 
-    if level == "national":
+    if level == "constituency" or (level == "national" and race.constituency_id is not None):
+        target_state = state_slug or race.state_slug
+        if target_state:
+            st_obj = session.get(State, target_state)
+            if st_obj:
+                state_meta = {"slug": st_obj.slug, "name": st_obj.name, "iso": st_obj.iso}
+        is_ward_split = bool(constituency_meta and constituency_meta.get("is_ward_split"))
+        if is_ward_split:
+            w_rows = list(
+                session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id == race.id,
+                        ResultRow.level == "ward",
+                    )
+                ).all()
+            )
+            w_rows.sort(key=lambda r: r.unit_name)
+            units_payload = [
+                _serialize_unit_row(
+                    row,
+                    cand_by_id,
+                    declared_by_inec=race.declared_by_inec,
+                    slug=row.ward_slug,
+                )
+                for row in w_rows
+            ]
+        else:
+            l_rows = list(
+                session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id == race.id,
+                        ResultRow.level == "lga",
+                    )
+                ).all()
+            )
+            l_rows.sort(key=lambda r: r.unit_name)
+            units_payload = [
+                _serialize_unit_row(
+                    row,
+                    cand_by_id,
+                    declared_by_inec=race.declared_by_inec,
+                    slug=row.lga_slug,
+                )
+                for row in l_rows
+            ]
+    elif level == "national":
         states_map = {s.slug: s for s in session.exec(select(State)).all()}
         state_rows = list(
             session.exec(
@@ -946,10 +1157,15 @@ def build_results_payload(
             "name": race.name,
             "scope": race.scope,
             "state_slug": race.state_slug,
+            "district_slug": race.district_slug,
+            "district_name": race.district_name,
+            "constituency_id": race.constituency_id,
             "election_id": race.election_id,
             "election_slug": election.slug if election else None,
             "election_name": election.name if election else None,
             "cycle": election.cycle if election else None,
+            "prior_election_slug": election.prior_election_slug if election else None,
+            "baseline_label": baseline_label,
             "status": race.status,
             "declared_by_inec": race.declared_by_inec,
             "called_candidate_id": race.called_candidate_id,
@@ -964,6 +1180,7 @@ def build_results_payload(
         "state": state_meta,
         "lga": lga_meta,
         "ward": ward_meta,
+        "constituency": constituency_meta,
         "summary": summary_payload,
         "candidates": candidate_cards,
         "units": paged_units,
@@ -1010,9 +1227,7 @@ def build_polling_units_page(
     if ward_slug:
         stmt = stmt.where(ResultRow.ward_slug == ward_slug)
 
-    all_rows = list(
-        session.exec(stmt.order_by(ResultRow.ward_slug, ResultRow.pu_code)).all()
-    )
+    all_rows = list(session.exec(stmt.order_by(ResultRow.ward_slug, ResultRow.pu_code)).all())
     total = len(all_rows)
     page_rows = all_rows[offset : offset + limit]
     items = [
@@ -1036,4 +1251,686 @@ def build_polling_units_page(
             "total": total,
             "has_more": (offset + len(items)) < total,
         },
+    }
+
+
+OFFICE_DISPLAY_LABELS: dict[str, str] = {
+    "presidential": "President",
+    "governorship": "Governor",
+    "senate": "Senate",
+    "house_of_reps": "House of Representatives",
+    "state_assembly": "State House of Assembly",
+    "area_council": "FCT Area Council Chairmanship",
+}
+
+
+def _serialize_seat_tally(summary: Any) -> dict[str, Any]:
+    parties_payload = []
+    for entry in summary.parties:
+        meta = get_party_meta(entry.party)
+        parties_payload.append(
+            {
+                "party": entry.party,
+                "party_name": meta.name,
+                "party_color": meta.color,
+                "party_tint": meta.tint,
+                "text_color": meta.text_color,
+                "won": entry.won,
+                "leading": entry.leading,
+                "total": entry.total,
+            }
+        )
+    return {
+        "total_seats": summary.total_seats,
+        "majority_threshold": summary.majority_threshold,
+        "won_total": summary.won_total,
+        "leading_total": summary.leading_total,
+        "uncalled_total": summary.uncalled_total,
+        "majority_party": summary.majority_party,
+        "parties": parties_payload,
+    }
+
+
+def _evaluate_race_outcome(
+    race: Race,
+    summary_row: ResultRow | None,
+    cand_by_id: dict[str, Candidate],
+) -> tuple[DistrictOutcome, dict[str, Any]]:
+    votes = {str(k): int(v) for k, v in (summary_row.votes_json if summary_row else {}).items()}
+    valid_votes = summary_row.valid_votes if summary_row else 0
+    units_reported = summary_row.units_reported if summary_row else race.units_reported
+    units_expected = summary_row.units_expected if summary_row else race.units_expected
+    reporting_pct = compute_reporting_pct(units_reported, units_expected)
+    leader = compute_leader_and_margin(
+        votes,
+        valid_votes=valid_votes,
+        reporting_pct=reporting_pct,
+        declared_by_inec=race.declared_by_inec,
+    )
+    leader_cand = cand_by_id.get(leader.leader_id) if leader.leader_id else None
+    runner_cand = cand_by_id.get(leader.runner_up_id) if leader.runner_up_id else None
+    leader_party = leader_cand.party if leader_cand else None
+    runner_party = runner_cand.party if runner_cand else None
+    party_meta = get_party_meta(leader_party) if leader_party else None
+    outcome = DistrictOutcome(
+        seat_key=race.district_slug or race.slug,
+        leader_party=leader_party,
+        call_status=leader.call_status,
+        is_tie=leader.is_tie,
+    )
+    detail = {
+        "race_id": race.id,
+        "race_slug": race.slug,
+        "leader_candidate_id": int(leader.leader_id) if leader.leader_id else None,
+        "leader_name": leader_cand.name if leader_cand else None,
+        "leader_party": leader_party,
+        "leader_color": party_meta.color if party_meta else "#8C8C8C",
+        "leader_tint": party_meta.tint if party_meta else "#E5E5E5",
+        "leader_votes": leader.leader_votes,
+        "leader_pct": leader.leader_pct,
+        "runner_up_party": runner_party,
+        "runner_up_pct": leader.runner_up_pct,
+        "margin_votes": leader.margin_votes,
+        "margin_pct": leader.margin_pct,
+        "is_tie": leader.is_tie,
+        "call_status": leader.call_status,
+        "reporting_pct": reporting_pct,
+        "units_reported": units_reported,
+        "units_expected": units_expected,
+        "valid_votes": valid_votes,
+        "registered_voters": summary_row.registered_voters if summary_row else 0,
+        "status": summary_row.status if summary_row else "no_results",
+        "votes_by_party": {
+            cand_by_id[cid].party: int(cnt) for cid, cnt in votes.items() if cid in cand_by_id
+        },
+        "updated_at": (summary_row.updated_at if summary_row else race.last_updated).isoformat(),
+    }
+    return outcome, detail
+
+
+def build_chamber_payload(
+    session: Session,
+    *,
+    election_slug: str | None = None,
+    office: str = "house_of_reps",
+    state_slug: str | None = None,
+) -> dict[str, Any]:
+    """Build national or state chamber overview (seat tally, boards, mapping notes)."""
+    el_stmt = (
+        select(Election).where(Election.slug == election_slug)
+        if election_slug
+        else select(Election).where(Election.is_off_cycle == False).order_by(Election.cycle.desc())  # noqa: E712
+    )
+    election = (
+        session.exec(el_stmt).first()
+        or session.exec(select(Election).order_by(Election.cycle.desc())).first()
+    )
+    if election is None:
+        return {"error": "No election found"}
+
+    counts_data = load_constituency_counts()
+    counts_totals = counts_data.get("totals", {})
+    counts_states = counts_data.get("states", {})
+    states_list = list(session.exec(select(State).order_by(State.name)).all())
+    states_map = {s.slug: s for s in states_list}
+    all_elections_map = {e.id: e for e in session.exec(select(Election)).all() if e.id is not None}
+
+    notes: list[str] = []
+    if office == "state_assembly":
+        notes.append(ASSEMBLY_COUNT_NOTE)
+        if state_slug == "fct":
+            notes.append(FCT_NO_ASSEMBLY_NOTE)
+    if office in ("senate", "house_of_reps", "state_assembly", "area_council"):
+        notes.append(DEMO_MAPPING_NOTE)
+
+    # 1. State-level chamber view (district map + constituency board + state seat tally)
+    if state_slug:
+        st_obj = states_map.get(state_slug)
+        consts = list(
+            session.exec(
+                select(Constituency)
+                .where(Constituency.office == office, Constituency.state_slug == state_slug)
+                .order_by(Constituency.name)
+            ).all()
+        )
+        const_ids = [c.id for c in consts if c.id is not None]
+        members = (
+            list(
+                session.exec(
+                    select(ConstituencyMember)
+                    .where(
+                        ConstituencyMember.office == office,
+                        ConstituencyMember.state_slug == state_slug,
+                    )
+                    .order_by(ConstituencyMember.lga_slug, ConstituencyMember.ward_slug)
+                ).all()
+            )
+            if const_ids
+            else []
+        )
+        lga_names = {
+            lga.slug: lga.name
+            for lga in session.exec(select(LGA).where(LGA.state_slug == state_slug)).all()
+        }
+        ward_names = {
+            (w.lga_slug, w.slug): w.name
+            for w in session.exec(select(Ward).where(Ward.state_slug == state_slug)).all()
+        }
+
+        races = list(
+            session.exec(
+                select(Race).where(
+                    Race.election_id == election.id,
+                    Race.office == office,
+                    Race.state_slug == state_slug,
+                )
+            ).all()
+        )
+        races_by_const = {r.constituency_id: r for r in races if r.constituency_id is not None}
+        cands_list = list(
+            session.exec(
+                select(Candidate)
+                .join(Race)
+                .where(
+                    Race.election_id == election.id,
+                    Race.office == office,
+                    Race.state_slug == state_slug,
+                )
+            ).all()
+        )
+        cands_by_race: dict[int, dict[str, Candidate]] = defaultdict(dict)
+        for cand in cands_list:
+            if cand.id is not None:
+                cands_by_race[cand.race_id][str(cand.id)] = cand
+
+        summary_rows = list(
+            session.exec(
+                select(ResultRow)
+                .join(Race)
+                .where(
+                    Race.election_id == election.id,
+                    Race.office == office,
+                    Race.state_slug == state_slug,
+                    ResultRow.level.in_(("constituency", "national")),  # type: ignore[attr-defined]
+                )
+            ).all()
+        )
+        row_by_race: dict[int, ResultRow] = {}
+        for row in summary_rows:
+            if row.race_id not in row_by_race or row.level == "constituency":
+                row_by_race[row.race_id] = row
+
+        members_by_const: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for m in members:
+            members_by_const[m.constituency_id].append(
+                {
+                    "lga_slug": m.lga_slug,
+                    "lga_name": lga_names.get(m.lga_slug, m.lga_slug),
+                    "ward_slug": m.ward_slug,
+                    "ward_name": ward_names.get((m.lga_slug, m.ward_slug)) if m.ward_slug else None,
+                }
+            )
+
+        outcomes: list[DistrictOutcome] = []
+        constituencies_payload: list[dict[str, Any]] = []
+        lga_constituencies: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
+        for c in consts:
+            c_id = c.id or 0
+            r_obj = races_by_const.get(c_id)
+            c_members = members_by_const.get(c_id, [])
+            is_ward_split = any(m["ward_slug"] is not None for m in c_members)
+            if r_obj:
+                outcome, detail = _evaluate_race_outcome(
+                    r_obj,
+                    row_by_race.get(r_obj.id or 0),
+                    cands_by_race.get(r_obj.id or 0, {}),
+                )
+                outcomes.append(outcome)
+            else:
+                detail = {
+                    "race_id": None,
+                    "race_slug": None,
+                    "leader_candidate_id": None,
+                    "leader_name": None,
+                    "leader_party": None,
+                    "leader_color": "#8C8C8C",
+                    "leader_tint": "#E5E5E5",
+                    "leader_votes": 0,
+                    "leader_pct": 0.0,
+                    "runner_up_party": None,
+                    "runner_up_pct": 0.0,
+                    "margin_votes": 0,
+                    "margin_pct": 0.0,
+                    "is_tie": False,
+                    "call_status": "no_results",
+                    "reporting_pct": 0.0,
+                    "units_reported": 0,
+                    "units_expected": c.units_expected,
+                    "valid_votes": 0,
+                    "registered_voters": c.registered_voters,
+                    "status": "no_results",
+                    "votes_by_party": {},
+                    "updated_at": election.date,
+                }
+
+            lga_label_parts = []
+            seen_lgas: set[str] = set()
+            for m in c_members:
+                if m["lga_slug"] not in seen_lgas:
+                    seen_lgas.add(m["lga_slug"])
+                    lga_label_parts.append(m["lga_name"])
+            if is_ward_split:
+                ward_count = sum(1 for m in c_members if m["ward_slug"] is not None)
+                coverage_label = f"{', '.join(lga_label_parts)} ({ward_count} wards)"
+            else:
+                coverage_label = ", ".join(lga_label_parts)
+
+            entry = {
+                "id": c_id,
+                "slug": c.slug,
+                "name": c.name,
+                "code": c.code,
+                "office": c.office,
+                "state_slug": c.state_slug,
+                "is_demo_mapping": c.is_demo_mapping,
+                "mapping_note": c.mapping_note or DEMO_MAPPING_NOTE,
+                "is_ward_split": is_ward_split,
+                "coverage_label": coverage_label,
+                "members": c_members,
+                "lga_slugs": sorted(seen_lgas),
+                **detail,
+            }
+            constituencies_payload.append(entry)
+            for l_slug in seen_lgas:
+                lga_constituencies[l_slug].append(
+                    {
+                        "slug": c.slug,
+                        "name": c.name,
+                        "race_id": detail["race_id"],
+                        "leader_party": detail["leader_party"],
+                        "leader_color": detail["leader_color"],
+                        "leader_tint": detail["leader_tint"],
+                        "leader_pct": detail["leader_pct"],
+                        "margin_pct": detail["margin_pct"],
+                        "reporting_pct": detail["reporting_pct"],
+                        "call_status": detail["call_status"],
+                        "is_ward_split": is_ward_split,
+                        "votes_by_party": detail["votes_by_party"],
+                        "valid_votes": detail["valid_votes"],
+                        "registered_voters": detail["registered_voters"],
+                    }
+                )
+
+        seat_tally = compute_seat_tally(
+            outcomes,
+            total_seats=len(consts),
+            include_majority=len(consts) > 0,
+        )
+        return {
+            "election": {
+                "id": election.id,
+                "slug": election.slug,
+                "name": election.name,
+                "cycle": election.cycle,
+                "date": election.date,
+                "status": election.status,
+                "is_demo": election.is_demo,
+            },
+            "office": office,
+            "office_label": OFFICE_DISPLAY_LABELS.get(office, office),
+            "level": "state",
+            "state": {
+                "slug": state_slug,
+                "name": st_obj.name if st_obj else state_slug,
+                "iso": st_obj.iso if st_obj else "",
+            },
+            "notes": notes,
+            "seat_tally": _serialize_seat_tally(seat_tally),
+            "constituencies": constituencies_payload,
+            "lga_constituencies": dict(lga_constituencies),
+            "last_updated_wat": format_wat(datetime.now(UTC)),
+        }
+
+    # 2. National chamber view
+    if office == "governorship":
+        # Combine 28 general 2027 governorship races + 8 off-cycle governorship races
+        races = list(
+            session.exec(
+                select(Race)
+                .join(Election)
+                .where(Race.office == "governorship")
+                .where(
+                    (Race.election_id == election.id) | (Election.is_off_cycle == True)  # noqa: E712
+                )
+                .order_by(Election.cycle.desc(), Race.id)
+            ).all()
+        )
+        # Keep most recent per state_slug
+        race_by_state: dict[str, Race] = {}
+        for r in races:
+            if r.state_slug and r.state_slug not in race_by_state:
+                race_by_state[r.state_slug] = r
+        selected_races = list(race_by_state.values())
+    else:
+        selected_races = list(
+            session.exec(
+                select(Race).where(Race.election_id == election.id, Race.office == office)
+            ).all()
+        )
+
+    race_ids = [r.id for r in selected_races if r.id is not None]
+    cands_all = (
+        list(
+            session.exec(
+                select(Candidate).where(Candidate.race_id.in_(race_ids))  # type: ignore[attr-defined]
+            ).all()
+        )
+        if race_ids
+        else []
+    )
+    cands_by_race_nat: dict[int, dict[str, Candidate]] = defaultdict(dict)
+    for c in cands_all:
+        if c.id is not None:
+            cands_by_race_nat[c.race_id][str(c.id)] = c
+
+    if office == "governorship":
+        sum_rows_all = (
+            list(
+                session.exec(
+                    select(ResultRow).where(
+                        ResultRow.race_id.in_(race_ids),  # type: ignore[attr-defined]
+                        ResultRow.level == "national",
+                    )
+                ).all()
+            )
+            if race_ids
+            else []
+        )
+    else:
+        sum_rows_all = list(
+            session.exec(
+                select(ResultRow)
+                .join(Race)
+                .where(
+                    Race.election_id == election.id,
+                    Race.office == office,
+                    ResultRow.level == "national",
+                )
+            ).all()
+        )
+    sum_row_by_race = {r.race_id: r for r in sum_rows_all}
+
+    all_outcomes: list[DistrictOutcome] = []
+    outcomes_by_state: dict[str, list[tuple[DistrictOutcome, dict[str, Any], Race]]] = defaultdict(
+        list
+    )
+
+    for r in selected_races:
+        outcome, detail = _evaluate_race_outcome(
+            r,
+            sum_row_by_race.get(r.id or 0),
+            cands_by_race_nat.get(r.id or 0, {}),
+        )
+        all_outcomes.append(outcome)
+        if r.state_slug:
+            outcomes_by_state[r.state_slug].append((outcome, detail, r))
+
+    expected_total_map = {
+        "senate": int(counts_totals.get("senate", 109)),
+        "house_of_reps": int(counts_totals.get("house", 360)),
+        "state_assembly": int(counts_totals.get("assembly_statutory", 991)),
+        "governorship": 36,
+        "area_council": 6,
+    }
+    include_majority = office in ("senate", "house_of_reps", "area_council")
+    seat_tally = compute_seat_tally(
+        all_outcomes,
+        total_seats=expected_total_map.get(office, len(all_outcomes)),
+        include_majority=include_majority,
+    )
+
+    state_rows_payload: list[dict[str, Any]] = []
+    for st in states_list:
+        st_entries = outcomes_by_state.get(st.slug, [])
+        st_outcomes = [o for o, _, _ in st_entries]
+        st_tally = compute_seat_tally(
+            st_outcomes,
+            total_seats=len(st_outcomes),
+            include_majority=False,
+        )
+        total_valid = sum(d["valid_votes"] for _, d, _ in st_entries)
+        total_rep = sum(d["units_reported"] for _, d, _ in st_entries)
+        total_exp = sum(d["units_expected"] for _, d, _ in st_entries)
+        rep_pct = compute_reporting_pct(total_rep, total_exp)
+
+        votes_by_party: dict[str, int] = defaultdict(int)
+        for _, d, _ in st_entries:
+            for party, v in d["votes_by_party"].items():
+                votes_by_party[party] += v
+
+        top_party_entry = st_tally.parties[0] if st_tally.parties else None
+        dom_party = top_party_entry.party if top_party_entry else None
+        dom_meta = get_party_meta(dom_party) if dom_party else None
+        dom_votes = votes_by_party.get(dom_party, 0) if dom_party else 0
+        dom_pct = round((dom_votes / total_valid) * 100.0, 2) if total_valid > 0 else 0.0
+
+        if office == "governorship" and st.slug == "fct":
+            call_status = "no_results"
+        elif office == "governorship" and st_entries:
+            call_status = st_entries[0][1]["call_status"]
+        elif not st_entries or total_rep == 0:
+            call_status = "no_results"
+        elif rep_pct < 15.0:
+            call_status = "too_early_to_call"
+        elif st_tally.uncalled_total == 0 and st_tally.won_total == len(st_entries):
+            call_status = "called"
+        else:
+            call_status = "leading"
+
+        first_race = st_entries[0][2] if st_entries else None
+        race_election = all_elections_map.get(first_race.election_id) if first_race else None
+
+        count_key = {
+            "senate": "senate",
+            "house_of_reps": "house",
+            "state_assembly": "assembly",
+        }.get(office)
+        statutory_seats = (
+            int(counts_states.get(st.slug, {}).get(count_key, 0))
+            if count_key
+            else (1 if st.slug != "fct" else 0)
+        )
+
+        state_rows_payload.append(
+            {
+                "slug": st.slug,
+                "name": st.name,
+                "iso": st.iso,
+                "state_slug": st.slug,
+                "registered_voters": st.registered_voters,
+                "valid_votes": total_valid,
+                "units_reported": total_rep,
+                "units_expected": total_exp,
+                "reporting_pct": rep_pct,
+                "seats_total": statutory_seats if count_key else len(st_entries),
+                "seats_won": st_tally.won_total,
+                "seats_leading": st_tally.leading_total,
+                "seats_by_party": [
+                    {
+                        "party": p.party,
+                        "party_color": get_party_meta(p.party).color,
+                        "party_tint": get_party_meta(p.party).tint,
+                        "won": p.won,
+                        "leading": p.leading,
+                        "total": p.total,
+                    }
+                    for p in st_tally.parties
+                ],
+                "leader_party": dom_party,
+                "leader_name": dom_party,
+                "leader_color": dom_meta.color if dom_meta else "#8C8C8C",
+                "leader_tint": dom_meta.tint if dom_meta else "#E5E5E5",
+                "leader_pct": dom_pct,
+                "runner_up_party": st_tally.parties[1].party if len(st_tally.parties) > 1 else None,
+                "margin_pct": st_entries[0][1]["margin_pct"]
+                if office == "governorship" and st_entries
+                else 0.0,
+                "call_status": call_status,
+                "status": st_entries[0][1]["status"] if st_entries else "no_results",
+                "votes_by_party": dict(votes_by_party),
+                "is_off_cycle": bool(race_election.is_off_cycle) if race_election else False,
+                "election_slug": race_election.slug if race_election else election.slug,
+                "election_date": race_election.date if race_election else election.date,
+                "election_cycle": race_election.cycle if race_election else election.cycle,
+                "race_id": first_race.id if first_race else None,
+                "no_assembly_note": office == "state_assembly" and st.slug == "fct",
+            }
+        )
+
+    latest_dt = max(
+        (r.last_updated for r in selected_races),
+        default=datetime.now(UTC),
+    )
+
+    return {
+        "election": {
+            "id": election.id,
+            "slug": election.slug,
+            "name": election.name,
+            "cycle": election.cycle,
+            "date": election.date,
+            "status": election.status,
+            "is_demo": election.is_demo,
+        },
+        "office": office,
+        "office_label": OFFICE_DISPLAY_LABELS.get(office, office),
+        "level": "national",
+        "counts_meta": {
+            "senate": counts_totals.get("senate", 109),
+            "house": counts_totals.get("house", 360),
+            "assembly_statutory": counts_totals.get("assembly_statutory", 991),
+            "assembly_contested_2023": counts_totals.get("assembly_contested_2023", 993),
+            "assembly_court_added_unallocated": counts_totals.get(
+                "assembly_court_added_unallocated", 2
+            ),
+        },
+        "notes": notes,
+        "seat_tally": _serialize_seat_tally(seat_tally),
+        "states": state_rows_payload,
+        "last_updated": latest_dt.isoformat(),
+        "last_updated_wat": format_wat(latest_dt),
+    }
+
+
+def build_state_history_payload(
+    session: Session,
+    *,
+    state_slug: str,
+) -> dict[str, Any]:
+    """Return historical results by election year (2015-2027) for a state."""
+    st_obj = session.get(State, state_slug)
+    if st_obj is None:
+        return {"state": None, "presidential": [], "governorship": []}
+
+    elections_by_id = {e.id: e for e in session.exec(select(Election)).all() if e.id is not None}
+    elections_by_slug = {e.slug: e for e in elections_by_id.values()}
+
+    def _collect_office_history(target_office: str) -> list[dict[str, Any]]:
+        stmt = (
+            select(Race, ResultRow)
+            .join(ResultRow, ResultRow.race_id == Race.id)
+            .join(Election, Election.id == Race.election_id)
+            .where(
+                Race.office == target_office,
+                ResultRow.level == "state",
+                ResultRow.state_slug == state_slug,
+            )
+            .order_by(Election.cycle.desc(), Election.date.desc())
+        )
+        pairs = list(session.exec(stmt).all())
+        if not pairs:
+            return []
+
+        race_ids = [r.id for r, _ in pairs if r.id is not None]
+        cands_all = (
+            list(
+                session.exec(
+                    select(Candidate).where(Candidate.race_id.in_(race_ids))  # type: ignore[attr-defined]
+                ).all()
+            )
+            if race_ids
+            else []
+        )
+        cands_by_race: dict[int, dict[str, Candidate]] = defaultdict(dict)
+        for c in cands_all:
+            if c.id is not None:
+                cands_by_race[c.race_id][str(c.id)] = c
+
+        # Index party shares by election_slug so we can compute exact swing vs prior_election_slug
+        shares_by_el_slug: dict[str, dict[str, float]] = {}
+        for r, row in pairs:
+            el = elections_by_id.get(r.election_id)
+            if not el or row.valid_votes <= 0:
+                continue
+            cmap = cands_by_race.get(r.id or 0, {})
+            p_shares: dict[str, float] = {}
+            for cid_str, v_val in (row.votes_json or {}).items():
+                cand = cmap.get(str(cid_str))
+                if cand:
+                    p_shares[cand.party] = round((int(v_val) / row.valid_votes) * 100.0, 2)
+            shares_by_el_slug[el.slug] = p_shares
+
+        items: list[dict[str, Any]] = []
+        for r, row in pairs:
+            el = elections_by_id.get(r.election_id)
+            if el is None:
+                continue
+            cmap = cands_by_race.get(r.id or 0, {})
+            _, detail = _evaluate_race_outcome(r, row, cmap)
+            winner_party = detail["leader_party"]
+            prior_el = (
+                elections_by_slug.get(el.prior_election_slug) if el.prior_election_slug else None
+            )
+            swing_pct: float | None = None
+            if winner_party and prior_el and prior_el.slug in shares_by_el_slug:
+                prior_share = shares_by_el_slug[prior_el.slug].get(winner_party)
+                if prior_share is not None and detail["valid_votes"] > 0:
+                    swing_pct = round(detail["leader_pct"] - prior_share, 2)
+
+            items.append(
+                {
+                    "election_id": el.id,
+                    "election_slug": el.slug,
+                    "election_name": el.name,
+                    "cycle": el.cycle,
+                    "date": el.date,
+                    "is_off_cycle": el.is_off_cycle,
+                    "is_demo": el.is_demo,
+                    "status": el.status,
+                    "race_id": r.id,
+                    "office": target_office,
+                    "winner_party": winner_party,
+                    "winner_name": detail["leader_name"],
+                    "winner_color": detail["leader_color"],
+                    "winner_tint": detail["leader_tint"],
+                    "winner_pct": detail["leader_pct"],
+                    "winner_votes": detail["leader_votes"],
+                    "runner_up_party": detail["runner_up_party"],
+                    "runner_up_pct": detail["runner_up_pct"],
+                    "margin_pct": detail["margin_pct"],
+                    "margin_votes": detail["margin_votes"],
+                    "prior_cycle": prior_el.cycle if prior_el else None,
+                    "swing_vs_prior_pct": swing_pct,
+                    "reporting_pct": detail["reporting_pct"],
+                    "valid_votes": detail["valid_votes"],
+                    "call_status": detail["call_status"],
+                }
+            )
+        return items
+
+    return {
+        "state": {"slug": st_obj.slug, "name": st_obj.name, "iso": st_obj.iso},
+        "presidential": _collect_office_history("presidential"),
+        "governorship": _collect_office_history("governorship"),
     }

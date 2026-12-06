@@ -19,7 +19,7 @@ from sqlmodel import Session, col, select
 
 from app.auth import create_admin_user
 from app.db import get_engine, init_db
-from app.models import ResultRow, State, Ward
+from app.models import Constituency, ResultRow, State, Ward
 from app.seed import seed_database
 
 log = logging.getLogger("bootstrap")
@@ -33,16 +33,17 @@ def run_migrations() -> None:
 
 
 def ensure_demo_seed() -> dict[str, int]:
-    """Seed when empty; reseed from scratch if incomplete or legacy demo-ward-* slugs exist."""
+    """Seed when empty; reseed if incomplete, legacy wards, or missing constituencies."""
     init_db()
     with Session(get_engine()) as session:
         has_states = session.exec(select(State)).first() is not None
         has_results = session.exec(select(ResultRow)).first() is not None
+        has_constituencies = session.exec(select(Constituency)).first() is not None
         has_legacy_wards = (
             session.exec(select(Ward).where(col(Ward.slug).startswith("demo-ward-"))).first()
             is not None
         )
-        if (has_states and not has_results) or has_legacy_wards:
+        if (has_states and (not has_results or not has_constituencies)) or has_legacy_wards:
             return seed_database(session, reset=True)
         return seed_database(session, reset=False)
 

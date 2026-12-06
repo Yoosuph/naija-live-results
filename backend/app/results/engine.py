@@ -369,3 +369,102 @@ def select_winning_observation(observations: Sequence[Observation]) -> Observati
     if not active:
         return None
     return max(active, key=_observation_priority)
+
+
+@dataclass(frozen=True, slots=True)
+class DistrictOutcome:
+    """Summary outcome of one legislative or executive seat for tallying."""
+
+    seat_key: str
+    leader_party: str | None
+    call_status: str  # no_results | too_early_to_call | leading | called | declared
+    is_tie: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SeatCountEntry:
+    party: str
+    won: int
+    leading: int
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class SeatTallySummary:
+    total_seats: int
+    majority_threshold: int | None
+    won_total: int
+    leading_total: int
+    uncalled_total: int
+    majority_party: str | None
+    parties: list[SeatCountEntry]
+
+
+def compute_majority_threshold(total_seats: int) -> int | None:
+    """Return strict majority threshold (floor(N/2) + 1) when total_seats > 0."""
+    if total_seats <= 0:
+        return None
+    return (total_seats // 2) + 1
+
+
+def compute_seat_tally(
+    outcomes: Sequence[DistrictOutcome],
+    *,
+    total_seats: int | None = None,
+    include_majority: bool = True,
+) -> SeatTallySummary:
+    """Aggregate seats won (called/declared) and leading per party, plus majority line."""
+    resolved_total = total_seats if total_seats is not None else len(outcomes)
+    majority_threshold = compute_majority_threshold(resolved_total) if include_majority else None
+
+    won_counts: dict[str, int] = defaultdict(int)
+    leading_counts: dict[str, int] = defaultdict(int)
+    won_total = 0
+    leading_total = 0
+    uncalled_total = 0
+
+    for item in outcomes:
+        if not item.leader_party or item.call_status == "no_results" or item.is_tie:
+            uncalled_total += 1
+            continue
+        if item.call_status in ("called", "declared"):
+            won_counts[item.leader_party] += 1
+            won_total += 1
+        elif item.call_status == "too_early_to_call":
+            # Too early to call (<15% reporting): counted as uncalled rather than leading
+            uncalled_total += 1
+        else:
+            leading_counts[item.leader_party] += 1
+            leading_total += 1
+
+    # Account for any unseeded/unassigned seats if resolved_total > len(outcomes)
+    if resolved_total > len(outcomes):
+        uncalled_total += resolved_total - len(outcomes)
+
+    all_parties = set(won_counts.keys()) | set(leading_counts.keys())
+    entries = [
+        SeatCountEntry(
+            party=p,
+            won=won_counts[p],
+            leading=leading_counts[p],
+            total=won_counts[p] + leading_counts[p],
+        )
+        for p in all_parties
+    ]
+    entries.sort(key=lambda e: (-e.won, -e.total, e.party))
+
+    majority_party: str | None = None
+    if majority_threshold is not None and entries:
+        top = entries[0]
+        if top.won >= majority_threshold:
+            majority_party = top.party
+
+    return SeatTallySummary(
+        total_seats=resolved_total,
+        majority_threshold=majority_threshold,
+        won_total=won_total,
+        leading_total=leading_total,
+        uncalled_total=uncalled_total,
+        majority_party=majority_party,
+        parties=entries,
+    )
