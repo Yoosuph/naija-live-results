@@ -1,0 +1,28 @@
+{
+  "$schema": "./brand.schema.json",
+  "productName": "Naija Live",
+  "shortName": "Naija Live",
+  "tagline": "Nigeria election results, live",
+  "domain": "naijalive.example",
+  "domainNote": "Placeholder RFC 2606 domain — replace with the live production domain before release.",
+  "contactEmail": "editorial@naijalive.example",
+  "accentColour": "#E0221E",
+  "assets": {
+    "logo": "/icon",
+    "wordmark": "/wordmark",
+    "favicon": "/icon",
+    "ogImage": "/opengraph-image",
+    "creditsLogo": "/brand/logo.webp"
+  },
+  "social": {
+    "titleTemplate": "%s | {productName}",
+    "defaultTitle": "{productName} | {tagline} (Demo)",
+    "description": "Live Nigerian election results dashboard tracking states, LGAs, wards, polling units, and Constitution s.134(2) 25% thresholds. Demo platform.",
+    "twitterHandle": ""
+  },
+  "credits": {
+    "text": "Crafted and Designed by InnovaTech",
+    "url": "https://innovatech-ng.com"
+  },
+  "copyrightOwner": "InnovaTech"
+}
