@@ -1,0 +1,1034 @@
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import delete
+from sqlmodel import Session, select
+
+from app.config import APP_DATA_DIR
+from app.db import get_engine, init_db
+from app.models import (
+    LGA,
+    AuditLog,
+    Candidate,
+    DataPoint,
+    Election,
+    PollingUnit,
+    Race,
+    ResultRow,
+    State,
+    UnmappedUnit,
+    Ward,
+)
+from app.results.engine import UnitVotes, aggregate_units
+
+# Approximate realistic demo voter distribution across 37 units (~93.4M total)
+STATE_POP_WEIGHTS: dict[str, tuple[int, float, tuple[float, float, float, float, float]]] = {
+    # slug: (target_reg_voters_thousands, reporting_fraction, (APC, PDP, LP, NNPP, ADC))
+    "lagos": (7060, 0.92, (0.43, 0.08, 0.45, 0.02, 0.02)),
+    "kano": (5920, 0.90, (0.31, 0.09, 0.03, 0.55, 0.02)),
+    "kaduna": (4335, 0.72, (0.35, 0.41, 0.19, 0.03, 0.02)),
+    "katsina": (3516, 0.65, (0.46, 0.44, 0.02, 0.06, 0.02)),
+    "rivers": (3537, 0.55, (0.39, 0.24, 0.34, 0.01, 0.02)),
+    "oyo": (3276, 0.88, (0.52, 0.25, 0.18, 0.02, 0.03)),
+    "delta": (3221, 0.68, (0.28, 0.34, 0.35, 0.01, 0.02)),
+    "bauchi": (2749, 0.95, (0.36, 0.49, 0.04, 0.09, 0.02)),
+    "anambra": (2656, 0.94, (0.06, 0.07, 0.83, 0.01, 0.03)),
+    "niger": (2698, 0.45, (0.46, 0.36, 0.13, 0.03, 0.02)),
+    "ogun": (2688, 0.91, (0.55, 0.22, 0.19, 0.02, 0.02)),
+    "benue": (2777, 0.48, (0.40, 0.19, 0.38, 0.01, 0.02)),
+    "bornu": (2513, 0.62, (0.56, 0.34, 0.03, 0.05, 0.02)),
+    "ondo": (1991, 0.89, (0.57, 0.24, 0.15, 0.01, 0.03)),
+    "osun": (1954, 0.78, (0.45, 0.47, 0.05, 0.01, 0.02)),
+    "edo": (2501, 0.60, (0.29, 0.22, 0.46, 0.01, 0.02)),
+    "enugu": (2112, 0.93, (0.07, 0.09, 0.80, 0.01, 0.03)),
+    "imo": (2419, 0.40, (0.19, 0.12, 0.65, 0.01, 0.03)),
+    "plateau": (2789, 0.58, (0.29, 0.25, 0.43, 0.01, 0.02)),
+    "akwa-ibom": (2357, 0.74, (0.29, 0.44, 0.24, 0.01, 0.02)),
+    "sokoto": (2172, 0.50, (0.47, 0.46, 0.02, 0.03, 0.02)),
+    "jigawa": (2351, 0.86, (0.47, 0.41, 0.02, 0.08, 0.02)),
+    "kebbi": (2032, 0.52, (0.47, 0.45, 0.03, 0.03, 0.02)),
+    "abia": (2120, 0.89, (0.08, 0.11, 0.77, 0.01, 0.03)),
+    "adamawa": (2196, 0.64, (0.31, 0.51, 0.14, 0.02, 0.02)),
+    "cross-river": (1766, 0.70, (0.36, 0.26, 0.35, 0.01, 0.02)),
+    "kogi": (1932, 0.66, (0.47, 0.31, 0.17, 0.02, 0.03)),
+    "kwara": (1695, 0.90, (0.54, 0.29, 0.13, 0.02, 0.02)),
+    "taraba": (2022, 0.00, (0.32, 0.38, 0.26, 0.02, 0.02)),
+    "zamfara": (1926, 0.00, (0.49, 0.44, 0.02, 0.03, 0.02)),
+    "yobe": (1485, 0.00, (0.46, 0.45, 0.02, 0.05, 0.02)),
+    "gombe": (1575, 0.76, (0.36, 0.52, 0.06, 0.04, 0.02)),
+    "ebonyi": (1597, 0.10, (0.22, 0.13, 0.60, 0.02, 0.03)),
+    "ekiti": (1087, 0.94, (0.61, 0.28, 0.08, 0.01, 0.02)),
+    "nasarawa": (1899, 0.56, (0.33, 0.29, 0.34, 0.02, 0.02)),
+    "bayelsa": (1056, 0.12, (0.28, 0.45, 0.24, 0.01, 0.02)),
+    "fct": (1570, 0.85, (0.27, 0.19, 0.50, 0.02, 0.02)),
+}
+
+
+def _clear_all_tables(session: Session) -> None:
+    for model in (
+        AuditLog,
+        UnmappedUnit,
+        DataPoint,
+        ResultRow,
+        Candidate,
+        Race,
+        Election,
+        PollingUnit,
+        Ward,
+        LGA,
+        State,
+    ):
+        session.exec(delete(model))
+    session.commit()
+
+
+def seed_database(
+    session: Session, *, reset: bool = True, admin_units_path: Path | None = None
+) -> dict[str, int]:
+    """Seed 37 states, 774 LGAs, generated wards/PUs, 2027 demo races, and 2023 baseline."""
+    t0 = time.perf_counter()
+    if reset:
+        _clear_all_tables(session)
+    else:
+        existing_state = session.exec(select(State)).first()
+        if existing_state is not None:
+            return {"skipped": 1}
+
+    path = admin_units_path or (APP_DATA_DIR / "admin-units.json")
+    with path.open("r", encoding="utf-8") as fh:
+        admin_units: dict[str, dict] = json.load(fh)
+
+    rng = random.Random(20270220)
+    now = datetime.now(UTC)
+
+    # 1. Create administrative hierarchy: States -> LGAs -> Wards -> PollingUnits
+    states: list[State] = []
+    lgas: list[LGA] = []
+    wards: list[Ward] = []
+    pus: list[PollingUnit] = []
+
+    lga_meta_map: dict[tuple[str, str], dict] = {}
+    ward_meta_by_lga: dict[tuple[str, str], list[dict]] = {}
+
+    for state_slug, st_data in admin_units.items():
+        target_k, _, _ = STATE_POP_WEIGHTS.get(
+            state_slug,
+            (2000, 0.5, (0.35, 0.30, 0.25, 0.07, 0.03)),
+        )
+        target_reg = target_k * 1000
+        lga_list = st_data["lgas"]
+        n_lgas = len(lga_list)
+
+        # Generate slightly varied weights per LGA
+        raw_weights = [rng.uniform(0.7, 1.35) for _ in range(n_lgas)]
+        total_w = sum(raw_weights)
+
+        state_reg_sum = 0
+        state_units_sum = 0
+
+        for idx, lga_item in enumerate(lga_list):
+            lga_reg = int(round(target_reg * (raw_weights[idx] / total_w)))
+            wards_count = rng.randint(6, 12)
+            lga_obj = LGA(
+                state_slug=state_slug,
+                slug=lga_item["slug"],
+                name=lga_item["name"],
+                registered_voters=lga_reg,
+                wards_count=wards_count,
+                units_expected=0,
+            )
+            lgas.append(lga_obj)
+            lga_meta_map[(state_slug, lga_item["slug"])] = {
+                "lga_obj": lga_obj,
+                "reg": lga_reg,
+                "wards_count": wards_count,
+            }
+            state_reg_sum += lga_reg
+
+        states.append(
+            State(
+                slug=state_slug,
+                name=st_data["name"],
+                iso=st_data["iso"],
+                registered_voters=state_reg_sum,
+                lgas_count=n_lgas,
+                units_expected=state_units_sum,
+            )
+        )
+
+    session.add_all(states)
+    session.flush()
+    session.add_all(lgas)
+    session.flush()
+
+    # Build wards for all LGAs
+    for lga_obj in lgas:
+        w_count = lga_obj.wards_count
+        w_weights = [rng.uniform(0.75, 1.25) for _ in range(w_count)]
+        w_sum = sum(w_weights)
+        lga_units = 0
+        w_entries: list[dict] = []
+        for wi in range(1, w_count + 1):
+            w_reg = int(round(lga_obj.registered_voters * (w_weights[wi - 1] / w_sum)))
+            pu_count = rng.randint(3, 8)
+            w_slug = f"demo-ward-{wi:02d}"
+            w_name = f"Demo Ward {wi:02d}"
+            ward_obj = Ward(
+                lga_id=lga_obj.id or 0,
+                state_slug=lga_obj.state_slug,
+                lga_slug=lga_obj.slug,
+                slug=w_slug,
+                name=w_name,
+                registered_voters=w_reg,
+                units_expected=pu_count,
+            )
+            wards.append(ward_obj)
+            lga_units += pu_count
+            w_entries.append({"ward_obj": ward_obj, "pu_count": pu_count, "reg": w_reg})
+        lga_obj.units_expected = lga_units
+        ward_meta_by_lga[(lga_obj.state_slug, lga_obj.slug)] = w_entries
+
+    session.add_all(wards)
+    session.flush()
+
+    state_units_totals: dict[str, int] = {s.slug: 0 for s in states}
+    pus_by_ward_id: dict[int, list[PollingUnit]] = {}
+    for w_obj in wards:
+        pu_count = w_obj.units_expected
+        base_reg = max(120, w_obj.registered_voters // max(1, pu_count))
+        remainder = w_obj.registered_voters - (base_reg * pu_count)
+        ward_pus: list[PollingUnit] = []
+        for pi in range(1, pu_count + 1):
+            pu_reg = base_reg + (remainder if pi == pu_count else 0)
+            pu_code = f"PU {pi:03d}"
+            pu_obj = PollingUnit(
+                ward_id=w_obj.id or 0,
+                state_slug=w_obj.state_slug,
+                lga_slug=w_obj.lga_slug,
+                ward_slug=w_obj.slug,
+                code=pu_code,
+                name=f"{w_obj.name} - {pu_code}",
+                registered_voters=pu_reg,
+            )
+            pus.append(pu_obj)
+            ward_pus.append(pu_obj)
+        pus_by_ward_id[w_obj.id or 0] = ward_pus
+        state_units_totals[w_obj.state_slug] += pu_count
+
+    for s in states:
+        s.units_expected = state_units_totals[s.slug]
+        session.add(s)
+
+    session.add_all(pus)
+    session.flush()
+
+    # 2. Elections & Races
+    election_2027 = Election(
+        slug="2027",
+        name="2027 General Election (Demo)",
+        date="2027-02-20",
+        type="presidential",
+        cycle=2027,
+        status="live",
+        is_demo=True,
+    )
+    election_2023 = Election(
+        slug="2023-baseline",
+        name="2023 Baseline Election (Demo)",
+        date="2023-02-25",
+        type="presidential",
+        cycle=2023,
+        status="completed",
+        is_demo=True,
+    )
+    session.add_all([election_2027, election_2023])
+    session.flush()
+
+    total_expected_units = sum(s.units_expected for s in states)
+    pres_2027 = Race(
+        election_id=election_2027.id or 0,
+        slug="presidential",
+        office="presidential",
+        name="Presidential Election (Demo)",
+        scope="national",
+        status="live",
+        declared_by_inec=False,
+        units_expected=total_expected_units,
+        units_reported=0,
+        last_updated=now,
+    )
+    pres_2023 = Race(
+        election_id=election_2023.id or 0,
+        slug="presidential",
+        office="presidential",
+        name="2023 Presidential Baseline (Demo)",
+        scope="national",
+        status="declared",
+        declared_by_inec=True,
+        units_expected=total_expected_units,
+        units_reported=total_expected_units,
+        last_updated=now,
+    )
+
+    gov_states = ["lagos", "kano", "rivers"]
+    gov_races: dict[str, Race] = {}
+    for g_state in gov_states:
+        st_name = admin_units[g_state]["name"]
+        gov_races[g_state] = Race(
+            election_id=election_2027.id or 0,
+            slug=f"{g_state}-governorship",
+            office="governorship",
+            name=f"{st_name} Governorship (Demo)",
+            scope="state",
+            state_slug=g_state,
+            status="live",
+            units_expected=state_units_totals[g_state],
+            units_reported=0,
+            last_updated=now,
+        )
+
+    senate_fct = Race(
+        election_id=election_2027.id or 0,
+        slug="fct-senate",
+        office="senate",
+        name="FCT Senatorial District (Demo)",
+        scope="senatorial_district",
+        state_slug="fct",
+        district_name="FCT Senatorial District (Demo)",
+        status="live",
+        units_expected=state_units_totals["fct"],
+        units_reported=0,
+        last_updated=now,
+    )
+
+    session.add_all([pres_2027, pres_2023, *gov_races.values(), senate_fct])
+    session.flush()
+
+    # 3. Candidates (obviously fictional demo names)
+    pres_candidates = [
+        Candidate(
+            race_id=pres_2027.id or 0,
+            name="Demo Candidate A (APC)",
+            party="APC",
+            initials="DA",
+            previous_votes=8_794_726,
+            previous_pct=36.61,
+            sort_order=1,
+        ),
+        Candidate(
+            race_id=pres_2027.id or 0,
+            name="Demo Candidate B (PDP)",
+            party="PDP",
+            initials="DB",
+            previous_votes=6_984_520,
+            previous_pct=29.07,
+            sort_order=2,
+        ),
+        Candidate(
+            race_id=pres_2027.id or 0,
+            name="Demo Candidate C (LP)",
+            party="LP",
+            initials="DC",
+            previous_votes=6_101_533,
+            previous_pct=25.40,
+            sort_order=3,
+        ),
+        Candidate(
+            race_id=pres_2027.id or 0,
+            name="Demo Candidate D (NNPP)",
+            party="NNPP",
+            initials="DD",
+            previous_votes=1_496_687,
+            previous_pct=6.23,
+            sort_order=4,
+        ),
+        Candidate(
+            race_id=pres_2027.id or 0,
+            name="Demo Candidate E (ADC)",
+            party="ADC",
+            initials="DE",
+            previous_votes=645_000,
+            previous_pct=2.69,
+            sort_order=5,
+        ),
+    ]
+    pres_2023_cands = [
+        Candidate(
+            race_id=pres_2023.id or 0,
+            name="Demo Baseline A (APC)",
+            party="APC",
+            initials="BA",
+            previous_votes=0,
+            previous_pct=0.0,
+            sort_order=1,
+        ),
+        Candidate(
+            race_id=pres_2023.id or 0,
+            name="Demo Baseline B (PDP)",
+            party="PDP",
+            initials="BB",
+            previous_votes=0,
+            previous_pct=0.0,
+            sort_order=2,
+        ),
+        Candidate(
+            race_id=pres_2023.id or 0,
+            name="Demo Baseline C (LP)",
+            party="LP",
+            initials="BC",
+            previous_votes=0,
+            previous_pct=0.0,
+            sort_order=3,
+        ),
+        Candidate(
+            race_id=pres_2023.id or 0,
+            name="Demo Baseline D (NNPP)",
+            party="NNPP",
+            initials="BD",
+            previous_votes=0,
+            previous_pct=0.0,
+            sort_order=4,
+        ),
+    ]
+
+    gov_candidates_map: dict[str, list[Candidate]] = {}
+    for g_state, g_race in gov_races.items():
+        st_name = admin_units[g_state]["name"]
+        cands = [
+            Candidate(
+                race_id=g_race.id or 0,
+                name=f"Demo {st_name} Candidate 1 (APC)",
+                party="APC",
+                initials="G1",
+                previous_pct=41.0,
+                sort_order=1,
+            ),
+            Candidate(
+                race_id=g_race.id or 0,
+                name=f"Demo {st_name} Candidate 2 (PDP)",
+                party="PDP",
+                initials="G2",
+                previous_pct=31.0,
+                sort_order=2,
+            ),
+            Candidate(
+                race_id=g_race.id or 0,
+                name=f"Demo {st_name} Candidate 3 (LP)",
+                party="LP",
+                initials="G3",
+                previous_pct=21.0,
+                sort_order=3,
+            ),
+            Candidate(
+                race_id=g_race.id or 0,
+                name=f"Demo {st_name} Candidate 4 (NNPP)",
+                party="NNPP",
+                initials="G4",
+                previous_pct=7.0,
+                sort_order=4,
+            ),
+        ]
+        gov_candidates_map[g_state] = cands
+
+    senate_cands = [
+        Candidate(
+            race_id=senate_fct.id or 0,
+            name="Demo FCT Senate Candidate 1 (LP)",
+            party="LP",
+            initials="S1",
+            previous_pct=44.0,
+            sort_order=1,
+        ),
+        Candidate(
+            race_id=senate_fct.id or 0,
+            name="Demo FCT Senate Candidate 2 (APC)",
+            party="APC",
+            initials="S2",
+            previous_pct=31.0,
+            sort_order=2,
+        ),
+        Candidate(
+            race_id=senate_fct.id or 0,
+            name="Demo FCT Senate Candidate 3 (PDP)",
+            party="PDP",
+            initials="S3",
+            previous_pct=25.0,
+            sort_order=3,
+        ),
+    ]
+
+    all_cands = [
+        *pres_candidates,
+        *pres_2023_cands,
+        *[c for clist in gov_candidates_map.values() for c in clist],
+        *senate_cands,
+    ]
+    session.add_all(all_cands)
+    session.flush()
+
+    pres_cand_ids = [str(c.id) for c in pres_candidates]
+
+    # 4. Generate ResultRows bottom-up (PU -> Ward -> LGA -> State -> National)
+    result_rows: list[ResultRow] = []
+    sample_datapoints: list[DataPoint] = []
+    state_unit_votes_list: list[UnitVotes] = []
+
+    lgas_by_state: dict[str, list[LGA]] = {s.slug: [] for s in states}
+    for lga_obj in lgas:
+        lgas_by_state[lga_obj.state_slug].append(lga_obj)
+
+    wards_by_lga_id: dict[int, list[Ward]] = {}
+    for w_obj in wards:
+        wards_by_lga_id.setdefault(w_obj.lga_id, []).append(w_obj)
+
+    total_pres_reported = 0
+
+    for st_obj in states:
+        _, rep_frac, party_shares = STATE_POP_WEIGHTS.get(
+            st_obj.slug,
+            (2000, 0.5, (0.35, 0.30, 0.25, 0.07, 0.03)),
+        )
+        is_verified_state = rep_frac >= 0.85
+        state_status = (
+            "no_results" if rep_frac == 0.0 else ("verified" if is_verified_state else "unofficial")
+        )
+        state_source_id = "inec-irev" if is_verified_state else "partner-json-feed"
+        state_source_name = (
+            "INEC IReV Portal (Demo)" if is_verified_state else "Civic Partner JSON Feed (Demo)"
+        )
+        state_source_url = (
+            "https://www.inecelectionresults.ng"
+            if is_verified_state
+            else "https://example-partner.org/api/v1/results.json"
+        )
+
+        lga_unit_votes: list[UnitVotes] = []
+        for lga_obj in lgas_by_state[st_obj.slug]:
+            ward_unit_votes: list[UnitVotes] = []
+            for w_obj in wards_by_lga_id.get(lga_obj.id or 0, []):
+                pu_unit_votes: list[UnitVotes] = []
+                w_pus = pus_by_ward_id.get(w_obj.id or 0, [])
+                for pu_idx, pu_obj in enumerate(w_pus):
+                    # Decide if this PU has reported
+                    reported = 1 if (rep_frac > 0 and rng.random() <= rep_frac) else 0
+                    votes_dict: dict[str, int] = {cid: 0 for cid in pres_cand_ids}
+                    valid_v = 0
+                    rejected_v = 0
+                    accredited_v = 0
+                    pu_status = "no_results"
+
+                    if reported:
+                        turnout_frac = rng.uniform(0.24, 0.42)
+                        total_cast = max(20, int(round(pu_obj.registered_voters * turnout_frac)))
+                        rejected_v = max(1, int(round(total_cast * rng.uniform(0.015, 0.04))))
+                        valid_v = max(15, total_cast - rejected_v)
+                        accredited_v = total_cast + rng.randint(2, 15)
+
+                        # Jitter shares slightly per PU
+                        jittered = [max(0.01, sh * rng.uniform(0.82, 1.18)) for sh in party_shares]
+                        j_sum = sum(jittered)
+                        allocated = 0
+                        for ci, cid in enumerate(pres_cand_ids):
+                            if ci == len(pres_cand_ids) - 1:
+                                v = max(0, valid_v - allocated)
+                            else:
+                                v = int(round(valid_v * (jittered[ci] / j_sum)))
+                                allocated += v
+                            votes_dict[cid] = v
+                        pu_status = state_status
+
+                    pu_uv = UnitVotes(
+                        unit_key=pu_obj.code,
+                        unit_name=pu_obj.name,
+                        registered_voters=pu_obj.registered_voters,
+                        accredited_voters=accredited_v,
+                        valid_votes=valid_v,
+                        rejected_votes=rejected_v,
+                        units_reported=reported,
+                        units_expected=1,
+                        votes=votes_dict,
+                    )
+                    pu_unit_votes.append(pu_uv)
+                    result_rows.append(
+                        ResultRow(
+                            race_id=pres_2027.id or 0,
+                            level="pu",
+                            state_slug=st_obj.slug,
+                            lga_slug=lga_obj.slug,
+                            ward_slug=w_obj.slug,
+                            pu_code=pu_obj.code,
+                            unit_name=pu_obj.name,
+                            registered_voters=pu_obj.registered_voters,
+                            accredited_voters=accredited_v,
+                            valid_votes=valid_v,
+                            rejected_votes=rejected_v,
+                            units_reported=reported,
+                            units_expected=1,
+                            votes_json=votes_dict,
+                            status=pu_status,
+                            source_id=state_source_id if reported else None,
+                            source_name=state_source_name if reported else None,
+                            source_url=state_source_url if reported else None,
+                            confidence=0.99 if is_verified_state else 0.86,
+                            updated_at=now,
+                        )
+                    )
+
+                    # Seed sample DataPoints on first PU of first ward in each LGA for review queue
+                    if reported and w_obj.slug == "demo-ward-01" and pu_idx == 0:
+                        for c in pres_candidates:
+                            cid_str = str(c.id)
+                            dp_status = "verified" if is_verified_state else "unofficial"
+                            sample_datapoints.append(
+                                DataPoint(
+                                    race_id=pres_2027.id or 0,
+                                    level="pu",
+                                    state_slug=st_obj.slug,
+                                    lga_slug=lga_obj.slug,
+                                    ward_slug=w_obj.slug,
+                                    pu_code=pu_obj.code,
+                                    candidate_id=c.id or 0,
+                                    votes=votes_dict[cid_str],
+                                    registered_voters=pu_obj.registered_voters,
+                                    accredited_voters=accredited_v,
+                                    valid_votes=valid_v,
+                                    rejected_votes=rejected_v,
+                                    source_id=state_source_id,
+                                    source_kind="official" if is_verified_state else "partner",
+                                    source_name=state_source_name,
+                                    source_url=state_source_url,
+                                    fetched_at=now - timedelta(minutes=rng.randint(1, 35)),
+                                    confidence=0.99 if is_verified_state else 0.86,
+                                    status=dp_status,
+                                    verified_by="seed-inec-check" if is_verified_state else None,
+                                    verified_at=now if is_verified_state else None,
+                                    conflict_key=(
+                                        f"{pres_2027.id}:pu:{st_obj.slug}:{lga_obj.slug}:"
+                                        f"{w_obj.slug}:{pu_obj.code}:{c.id}"
+                                    ),
+                                )
+                            )
+
+                ward_agg = aggregate_units(pu_unit_votes, unit_key=w_obj.slug, unit_name=w_obj.name)
+                ward_unit_votes.append(ward_agg)
+                w_status = "no_results" if ward_agg.units_reported == 0 else state_status
+                result_rows.append(
+                    ResultRow(
+                        race_id=pres_2027.id or 0,
+                        level="ward",
+                        state_slug=st_obj.slug,
+                        lga_slug=lga_obj.slug,
+                        ward_slug=w_obj.slug,
+                        unit_name=w_obj.name,
+                        registered_voters=ward_agg.registered_voters,
+                        accredited_voters=ward_agg.accredited_voters,
+                        valid_votes=ward_agg.valid_votes,
+                        rejected_votes=ward_agg.rejected_votes,
+                        units_reported=ward_agg.units_reported,
+                        units_expected=ward_agg.units_expected,
+                        votes_json=ward_agg.votes,
+                        status=w_status,
+                        source_id=state_source_id if ward_agg.units_reported else None,
+                        source_name=state_source_name if ward_agg.units_reported else None,
+                        source_url=state_source_url if ward_agg.units_reported else None,
+                        confidence=0.99 if is_verified_state else 0.86,
+                        updated_at=now,
+                    )
+                )
+
+            lga_agg = aggregate_units(
+                ward_unit_votes, unit_key=lga_obj.slug, unit_name=lga_obj.name
+            )
+            lga_unit_votes.append(lga_agg)
+            lga_status = "no_results" if lga_agg.units_reported == 0 else state_status
+            result_rows.append(
+                ResultRow(
+                    race_id=pres_2027.id or 0,
+                    level="lga",
+                    state_slug=st_obj.slug,
+                    lga_slug=lga_obj.slug,
+                    unit_name=lga_obj.name,
+                    registered_voters=lga_agg.registered_voters,
+                    accredited_voters=lga_agg.accredited_voters,
+                    valid_votes=lga_agg.valid_votes,
+                    rejected_votes=lga_agg.rejected_votes,
+                    units_reported=lga_agg.units_reported,
+                    units_expected=lga_agg.units_expected,
+                    votes_json=lga_agg.votes,
+                    status=lga_status,
+                    source_id=state_source_id if lga_agg.units_reported else None,
+                    source_name=state_source_name if lga_agg.units_reported else None,
+                    source_url=state_source_url if lga_agg.units_reported else None,
+                    confidence=0.99 if is_verified_state else 0.86,
+                    updated_at=now,
+                )
+            )
+
+        st_agg = aggregate_units(lga_unit_votes, unit_key=st_obj.slug, unit_name=st_obj.name)
+        state_unit_votes_list.append(st_agg)
+        total_pres_reported += st_agg.units_reported
+        result_rows.append(
+            ResultRow(
+                race_id=pres_2027.id or 0,
+                level="state",
+                state_slug=st_obj.slug,
+                unit_name=st_obj.name,
+                registered_voters=st_agg.registered_voters,
+                accredited_voters=st_agg.accredited_voters,
+                valid_votes=st_agg.valid_votes,
+                rejected_votes=st_agg.rejected_votes,
+                units_reported=st_agg.units_reported,
+                units_expected=st_agg.units_expected,
+                votes_json=st_agg.votes,
+                status="no_results" if st_agg.units_reported == 0 else state_status,
+                source_id=state_source_id if st_agg.units_reported else None,
+                source_name=state_source_name if st_agg.units_reported else None,
+                source_url=state_source_url if st_agg.units_reported else None,
+                confidence=0.99 if is_verified_state else 0.86,
+                updated_at=now,
+            )
+        )
+
+    nat_agg = aggregate_units(state_unit_votes_list, unit_key="national", unit_name="Nigeria")
+    result_rows.append(
+        ResultRow(
+            race_id=pres_2027.id or 0,
+            level="national",
+            unit_name="Nigeria",
+            registered_voters=nat_agg.registered_voters,
+            accredited_voters=nat_agg.accredited_voters,
+            valid_votes=nat_agg.valid_votes,
+            rejected_votes=nat_agg.rejected_votes,
+            units_reported=nat_agg.units_reported,
+            units_expected=nat_agg.units_expected,
+            votes_json=nat_agg.votes,
+            status="unofficial",
+            source_id="multi-source",
+            source_name="Mixed Official & Unofficial Sources",
+            confidence=0.9,
+            updated_at=now,
+        )
+    )
+    pres_2027.units_reported = total_pres_reported
+    session.add(pres_2027)
+
+    # 5. Seed 2023 Baseline state & national rows (fast summary level for baseline comparison)
+    baseline_cands = pres_2023_cands
+    baseline_state_uvs: list[UnitVotes] = []
+    for st_obj in states:
+        _, _, shares = STATE_POP_WEIGHTS.get(
+            st_obj.slug,
+            (2000, 1.0, (0.35, 0.30, 0.25, 0.07, 0.03)),
+        )
+        valid_v = int(round(st_obj.registered_voters * 0.27))
+        rejected_v = int(round(valid_v * 0.03))
+        b_votes = {
+            str(baseline_cands[0].id): int(round(valid_v * shares[0])),
+            str(baseline_cands[1].id): int(round(valid_v * shares[1])),
+            str(baseline_cands[2].id): int(round(valid_v * shares[2])),
+            str(baseline_cands[3].id): int(round(valid_v * (shares[3] + shares[4]))),
+        }
+        uv = UnitVotes(
+            unit_key=st_obj.slug,
+            unit_name=st_obj.name,
+            registered_voters=st_obj.registered_voters,
+            accredited_voters=valid_v + rejected_v,
+            valid_votes=sum(b_votes.values()),
+            rejected_votes=rejected_v,
+            units_reported=st_obj.units_expected,
+            units_expected=st_obj.units_expected,
+            votes=b_votes,
+        )
+        baseline_state_uvs.append(uv)
+        result_rows.append(
+            ResultRow(
+                race_id=pres_2023.id or 0,
+                level="state",
+                state_slug=st_obj.slug,
+                unit_name=st_obj.name,
+                registered_voters=uv.registered_voters,
+                accredited_voters=uv.accredited_voters,
+                valid_votes=uv.valid_votes,
+                rejected_votes=uv.rejected_votes,
+                units_reported=uv.units_reported,
+                units_expected=uv.units_expected,
+                votes_json=uv.votes,
+                status="verified",
+                source_id="inec-irev",
+                source_name="INEC 2023 Baseline (Demo)",
+                source_url="https://www.inecelectionresults.ng",
+                confidence=1.0,
+                updated_at=now,
+            )
+        )
+    nat_2023 = aggregate_units(baseline_state_uvs, unit_key="national", unit_name="Nigeria")
+    result_rows.append(
+        ResultRow(
+            race_id=pres_2023.id or 0,
+            level="national",
+            unit_name="Nigeria",
+            registered_voters=nat_2023.registered_voters,
+            accredited_voters=nat_2023.accredited_voters,
+            valid_votes=nat_2023.valid_votes,
+            rejected_votes=nat_2023.rejected_votes,
+            units_reported=nat_2023.units_reported,
+            units_expected=nat_2023.units_expected,
+            votes_json=nat_2023.votes,
+            status="verified",
+            source_id="inec-irev",
+            source_name="INEC 2023 Baseline (Demo)",
+            source_url="https://www.inecelectionresults.ng",
+            confidence=1.0,
+            updated_at=now,
+        )
+    )
+
+    # 6. Seed Governorship demo races (Lagos, Kano, Rivers) and FCT Senate demo race
+    sub_races: list[tuple[Race, str, list[Candidate]]] = [
+        (gov_races[g], g, gov_candidates_map[g]) for g in gov_states
+    ] + [(senate_fct, "fct", senate_cands)]
+
+    for sub_race, st_slug, c_list in sub_races:
+        st_name = admin_units[st_slug]["name"]
+        lga_uvs: list[UnitVotes] = []
+        for lga_obj in lgas_by_state[st_slug]:
+            w_uvs: list[UnitVotes] = []
+            for w_obj in wards_by_lga_id.get(lga_obj.id or 0, []):
+                p_uvs: list[UnitVotes] = []
+                for pu_obj in pus_by_ward_id.get(w_obj.id or 0, []):
+                    reported = 1 if rng.random() <= 0.72 else 0
+                    v_map = {str(c.id): 0 for c in c_list}
+                    valid_v = 0
+                    rej_v = 0
+                    acc_v = 0
+                    if reported:
+                        total_c = max(
+                            18, int(round(pu_obj.registered_voters * rng.uniform(0.25, 0.38)))
+                        )
+                        rej_v = max(1, int(round(total_c * 0.025)))
+                        valid_v = total_c - rej_v
+                        acc_v = total_c + 4
+                        wts = [
+                            rng.uniform(0.8, 1.3) * (len(c_list) - i) for i in range(len(c_list))
+                        ]
+                        w_tot = sum(wts)
+                        alloc = 0
+                        for i, c in enumerate(c_list):
+                            if i == len(c_list) - 1:
+                                v_map[str(c.id)] = max(0, valid_v - alloc)
+                            else:
+                                val = int(round(valid_v * (wts[i] / w_tot)))
+                                alloc += val
+                                v_map[str(c.id)] = val
+                    p_uvs.append(
+                        UnitVotes(
+                            unit_key=pu_obj.code,
+                            unit_name=pu_obj.name,
+                            registered_voters=pu_obj.registered_voters,
+                            accredited_voters=acc_v,
+                            valid_votes=valid_v,
+                            rejected_votes=rej_v,
+                            units_reported=reported,
+                            units_expected=1,
+                            votes=v_map,
+                        )
+                    )
+                    result_rows.append(
+                        ResultRow(
+                            race_id=sub_race.id or 0,
+                            level="pu",
+                            state_slug=st_slug,
+                            lga_slug=lga_obj.slug,
+                            ward_slug=w_obj.slug,
+                            pu_code=pu_obj.code,
+                            unit_name=pu_obj.name,
+                            registered_voters=pu_obj.registered_voters,
+                            accredited_voters=acc_v,
+                            valid_votes=valid_v,
+                            rejected_votes=rej_v,
+                            units_reported=reported,
+                            units_expected=1,
+                            votes_json=v_map,
+                            status="unofficial" if reported else "no_results",
+                            source_id="media-liveblog" if reported else None,
+                            source_name="Nigerian Media Liveblog (Demo)" if reported else None,
+                            source_url="https://example-media.ng/elections/2027/live"
+                            if reported
+                            else None,
+                            confidence=0.82,
+                            updated_at=now,
+                        )
+                    )
+                w_agg = aggregate_units(p_uvs, unit_key=w_obj.slug, unit_name=w_obj.name)
+                w_uvs.append(w_agg)
+                result_rows.append(
+                    ResultRow(
+                        race_id=sub_race.id or 0,
+                        level="ward",
+                        state_slug=st_slug,
+                        lga_slug=lga_obj.slug,
+                        ward_slug=w_obj.slug,
+                        unit_name=w_obj.name,
+                        registered_voters=w_agg.registered_voters,
+                        accredited_voters=w_agg.accredited_voters,
+                        valid_votes=w_agg.valid_votes,
+                        rejected_votes=w_agg.rejected_votes,
+                        units_reported=w_agg.units_reported,
+                        units_expected=w_agg.units_expected,
+                        votes_json=w_agg.votes,
+                        status="unofficial" if w_agg.units_reported else "no_results",
+                        source_id="media-liveblog" if w_agg.units_reported else None,
+                        source_name="Nigerian Media Liveblog (Demo)"
+                        if w_agg.units_reported
+                        else None,
+                        confidence=0.82,
+                        updated_at=now,
+                    )
+                )
+            l_agg = aggregate_units(w_uvs, unit_key=lga_obj.slug, unit_name=lga_obj.name)
+            lga_uvs.append(l_agg)
+            result_rows.append(
+                ResultRow(
+                    race_id=sub_race.id or 0,
+                    level="lga",
+                    state_slug=st_slug,
+                    lga_slug=lga_obj.slug,
+                    unit_name=lga_obj.name,
+                    registered_voters=l_agg.registered_voters,
+                    accredited_voters=l_agg.accredited_voters,
+                    valid_votes=l_agg.valid_votes,
+                    rejected_votes=l_agg.rejected_votes,
+                    units_reported=l_agg.units_reported,
+                    units_expected=l_agg.units_expected,
+                    votes_json=l_agg.votes,
+                    status="unofficial" if l_agg.units_reported else "no_results",
+                    source_id="media-liveblog" if l_agg.units_reported else None,
+                    source_name="Nigerian Media Liveblog (Demo)" if l_agg.units_reported else None,
+                    confidence=0.82,
+                    updated_at=now,
+                )
+            )
+        s_agg = aggregate_units(lga_uvs, unit_key=st_slug, unit_name=st_name)
+        for lvl, u_slug in (("state", st_slug), ("national", None)):
+            result_rows.append(
+                ResultRow(
+                    race_id=sub_race.id or 0,
+                    level=lvl,
+                    state_slug=u_slug,
+                    unit_name=st_name,
+                    registered_voters=s_agg.registered_voters,
+                    accredited_voters=s_agg.accredited_voters,
+                    valid_votes=s_agg.valid_votes,
+                    rejected_votes=s_agg.rejected_votes,
+                    units_reported=s_agg.units_reported,
+                    units_expected=s_agg.units_expected,
+                    votes_json=s_agg.votes,
+                    status="unofficial",
+                    source_id="media-liveblog",
+                    source_name="Nigerian Media Liveblog (Demo)",
+                    confidence=0.82,
+                    updated_at=now,
+                )
+            )
+        sub_race.units_reported = s_agg.units_reported
+        session.add(sub_race)
+
+    # 7. Add explicit demo conflict pairs for /admin/review queue
+    conflict_targets = [
+        ("lagos", "ikeja", "demo-ward-01", "PU 002", pres_candidates[0], 145, 198),
+        ("rivers", "port-harcourt", "demo-ward-01", "PU 001", pres_candidates[2], 148, 92),
+        ("kano", "kano-municipal", "demo-ward-01", "PU 001", pres_candidates[3], 215, 160),
+    ]
+    for st_slug, lga_slug, w_slug, pu_code, cand, val_a, val_b in conflict_targets:
+        ckey = f"{pres_2027.id}:pu:{st_slug}:{lga_slug}:{w_slug}:{pu_code}:{cand.id}"
+        sample_datapoints.append(
+            DataPoint(
+                race_id=pres_2027.id or 0,
+                level="pu",
+                state_slug=st_slug,
+                lga_slug=lga_slug,
+                ward_slug=w_slug,
+                pu_code=pu_code,
+                candidate_id=cand.id or 0,
+                votes=val_a,
+                source_id="partner-json-feed",
+                source_kind="partner",
+                source_name="Civic Partner JSON Feed (Demo)",
+                source_url="https://example-partner.org/api/v1/results.json",
+                fetched_at=now - timedelta(minutes=3),
+                confidence=0.88,
+                status="conflict",
+                conflict_key=ckey,
+                notes="Demo conflict between partner feed and media liveblog",
+            )
+        )
+        sample_datapoints.append(
+            DataPoint(
+                race_id=pres_2027.id or 0,
+                level="pu",
+                state_slug=st_slug,
+                lga_slug=lga_slug,
+                ward_slug=w_slug,
+                pu_code=pu_code,
+                candidate_id=cand.id or 0,
+                votes=val_b,
+                source_id="media-liveblog",
+                source_kind="media",
+                source_name="Nigerian Media Liveblog (Demo)",
+                source_url="https://example-media.ng/elections/2027/live",
+                fetched_at=now - timedelta(minutes=2),
+                confidence=0.76,
+                status="conflict",
+                conflict_key=ckey,
+                notes="Demo conflict between partner feed and media liveblog",
+            )
+        )
+
+    session.add_all(result_rows)
+    session.add_all(sample_datapoints)
+    session.add(
+        AuditLog(
+            action="seed",
+            actor="seed-cli",
+            details=(
+                f"Seeded {len(states)} states, {len(lgas)} LGAs, {len(wards)} wards, "
+                f"{len(pus)} polling units, {len(result_rows)} result rows"
+            ),
+            created_at=now,
+        )
+    )
+    session.commit()
+
+    elapsed = round(time.perf_counter() - t0, 2)
+    return {
+        "states": len(states),
+        "lgas": len(lgas),
+        "wards": len(wards),
+        "polling_units": len(pus),
+        "result_rows": len(result_rows),
+        "datapoints": len(sample_datapoints),
+        "registered_voters": sum(s.registered_voters for s in states),
+        "elapsed_seconds": elapsed,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed Naija Live Results demo database")
+    parser.add_argument("--no-reset", action="store_true", help="Skip if already seeded")
+    args = parser.parse_args()
+
+    init_db()
+    engine = get_engine()
+    with Session(engine) as session:
+        stats = seed_database(session, reset=not args.no_reset)
+        print("Demo seed complete:", json.dumps(stats, indent=2))
+
+
+if __name__ == "__main__":
+    main()
