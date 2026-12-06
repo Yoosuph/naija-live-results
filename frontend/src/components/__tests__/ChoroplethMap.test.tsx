@@ -269,10 +269,14 @@ describe("ChoroplethMap", () => {
     expect(left).toBeLessThan(500);
   });
 
-  it("renders unmatched ward polygons in neutral grey with non-clickable tooltip", async () => {
+  it("renders multi-polygon wards coloured and clickable as one ward, with unmatched polygon neutral", async () => {
     const onSelectUnit = vi.fn();
     const matchedWard = {
-      ...makeUnit("anifowoshe-ikeja", "Anifowoshe/ikeja"),
+      ...makeUnit("anifowoshe-ikeja", "Anifowoshe / Ikeja"),
+      call_status: "leading" as const,
+    };
+    const multiPolyWard = {
+      ...makeUnit("oke-ira-aguda", "Oke-Ira / Aguda"),
       call_status: "leading" as const,
     };
 
@@ -280,15 +284,34 @@ describe("ChoroplethMap", () => {
       <ChoroplethMap
         title="Results by ward"
         geojsonUrl="/geo/wards/lagos/ikeja.geojson"
-        units={[matchedWard]}
+        units={[matchedWard, multiPolyWard]}
         unitKindLabel="Ward"
         onSelectUnit={onSelectUnit}
       />
     );
 
     await waitFor(() => {
-      expect(container.querySelectorAll("path[data-unmatched-key]")).toHaveLength(12);
+      expect(container.querySelectorAll("path[data-unmatched-key]")).toHaveLength(1);
     });
+
+    const multiPaths = container.querySelectorAll('path[data-unit-slug="oke-ira-aguda"]');
+    expect(multiPaths).toHaveLength(3);
+    multiPaths.forEach((p) => {
+      expect(p.getAttribute("fill")).toBe("#D6E3F0");
+    });
+
+    // Hovering one polygon shows INEC ward name and highlights all 3 polygons
+    fireEvent.pointerEnter(multiPaths[1] as SVGPathElement, {
+      pointerType: "mouse",
+      clientX: 140,
+      clientY: 140,
+    });
+    const multiTooltip = await screen.findByTestId("map-tooltip");
+    expect(multiTooltip).toHaveTextContent("Oke-Ira / Aguda");
+
+    // Clicking any polygon of the multi-polygon ward selects the ward slug
+    fireEvent.click(multiPaths[2] as SVGPathElement);
+    expect(onSelectUnit).toHaveBeenCalledWith("oke-ira-aguda");
 
     const matchedPath = container.querySelector(
       'path[data-unit-slug="anifowoshe-ikeja"]'
@@ -311,7 +334,7 @@ describe("ChoroplethMap", () => {
     expect(onSelectUnit).not.toHaveBeenCalled();
   });
 
-  it("renders PU dots from the directory format, scales on zoom, and shows honest coverage", async () => {
+  it("renders PU dots by tier, scales on zoom, draws estimates below verified, and shows tier legend", async () => {
     const bebejiPusRaw = JSON.parse(readGeoFile("pus/kano/bebeji.json")) as unknown;
     const puDirectory = parsePuDirectoryJson(bebejiPusRaw);
     const seededPu: UnitResult = {
@@ -333,6 +356,7 @@ describe("ChoroplethMap", () => {
         seededPollingUnits={[seededPu]}
         showPollingUnitsToggle={true}
         defaultShowPollingUnits={false}
+        mapSourceNote="Ward boundaries: GRID3"
         onSelectUnit={vi.fn()}
       />
     );
@@ -347,32 +371,101 @@ describe("ChoroplethMap", () => {
     fireEvent.click(toggleBtn);
 
     await waitFor(() => {
-      expect(container.querySelectorAll("circle[data-pu-code]")).toHaveLength(92);
+      expect(container.querySelectorAll("circle[data-pu-code]")).toHaveLength(161);
     });
 
     expect(screen.getByTestId("pu-coverage-note")).toHaveTextContent(
-      "Locations shown for 92 of 161 polling units. Others have no checked location."
+      "161 of 161 polling units shown: 96 verified, 34 place-name estimates, 31 ward-only estimates."
     );
 
-    // Zoom in -> dot radius shrinks in SVG space so screen size stays ~2.5px
+    // Compact tier legend shows only tiers present in Bebeji
+    const tierLegend = screen.getByTestId("pu-tier-legend");
+    expect(tierLegend).toHaveTextContent("INEC verified");
+    expect(tierLegend).toHaveTextContent("Place-name estimate");
+    expect(tierLegend).toHaveTextContent("Ward-only estimate");
+    expect(tierLegend).not.toHaveTextContent("INEC corrected");
+    expect(tierLegend).not.toHaveTextContent("LGA-only estimate");
+
+    // OSM attribution is included when place-name dots are shown
+    expect(screen.getByTestId("map-source-note")).toHaveTextContent("© OpenStreetMap contributors");
+
+    // Draw order: ward/place estimates drawn before verified dots
+    const allCircles = Array.from(container.querySelectorAll("circle[data-pu-code]"));
+    const firstVerifiedIdx = allCircles.findIndex(
+      (el) => el.getAttribute("data-pu-tier") === "verified"
+    );
+    const lastWardIdx = allCircles.findLastIndex(
+      (el) => el.getAttribute("data-pu-tier") === "ward"
+    );
+    expect(lastWardIdx).toBeLessThan(firstVerifiedIdx);
+
+    // Dot styling & zoom scaling
     const seededDot = container.querySelector(
       'circle[data-pu-code="19/04/01/001"]'
     ) as SVGCircleElement;
+    expect(seededDot.getAttribute("fill")).toBe("#333333");
     expect(Number.parseFloat(seededDot.getAttribute("r") ?? "0")).toBeCloseTo(2.5, 2);
+
+    const wardDot = container.querySelector(
+      'circle[data-pu-tier="ward"]'
+    ) as SVGCircleElement;
+    expect(wardDot.getAttribute("fill")).toBe("#FFFFFF");
+    expect(Number.parseFloat(wardDot.getAttribute("r") ?? "0")).toBeCloseTo(1.8, 2);
 
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(Number.parseFloat(seededDot.getAttribute("r") ?? "0")).toBeLessThan(2);
 
-    // Hovering an unseeded PU dot shows the not-in-demo message
-    const unseededDot = container.querySelector(
+    // Hovering a verified unseeded dot shows verified precision text
+    const verifiedUnseededDot = container.querySelector(
       'circle[data-pu-code="19/04/01/002"]'
     ) as SVGCircleElement;
-    fireEvent.pointerEnter(unseededDot, { pointerType: "mouse", clientX: 150, clientY: 150 });
+    fireEvent.pointerEnter(verifiedUnseededDot, { pointerType: "mouse", clientX: 150, clientY: 150 });
 
     const tooltip = await screen.findByTestId("map-tooltip");
     expect(tooltip).toHaveTextContent("19/04/01/002");
-    expect(tooltip).toHaveTextContent("Location approximate (INEC PU locator)");
-    expect(tooltip).toHaveTextContent("Results for this unit are not in the demo data");
+    expect(tooltip).toHaveTextContent("Location: INEC locator (verified)");
+    expect(tooltip).toHaveTextContent("Click dot to view unit demo result");
+
+    // Hovering a ward estimate dot shows ward-only precision text
+    fireEvent.pointerEnter(wardDot, { pointerType: "mouse", clientX: 160, clientY: 160 });
+    const wardTip = await screen.findByTestId("map-tooltip");
+    expect(wardTip).toHaveTextContent("Location: estimated, somewhere in this ward");
+  });
+
+  it("renders corrected ring and LGA-only dot style", async () => {
+    const customPus = parsePuDirectoryJson({
+      fields: ["code", "name", "ward_code", "lat", "lon", "tier", "src"],
+      rows: [
+        ["19/04/01/901", "Swapped PU", "01", 11.46, 8.31, "corrected", "inec-swap"],
+        ["19/04/01/902", "LGA Estimate PU", "01", 11.47, 8.32, "lga", "lga"],
+      ],
+    });
+
+    const { container } = render(
+      <ChoroplethMap
+        title="Results by ward"
+        geojsonUrl="/geo/wards/kano/bebeji.geojson"
+        units={[makeUnit("anadariya", "Anadariya")]}
+        unitKindLabel="Ward"
+        pollingUnits={customPus}
+        showPollingUnitsToggle={false}
+        defaultShowPollingUnits={true}
+        onSelectUnit={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("circle[data-pu-code]")).toHaveLength(2);
+    });
+
+    expect(container.querySelector('circle[data-pu-ring="19/04/01/901"]')).not.toBeNull();
+    const swappedDot = container.querySelector(
+      'circle[data-pu-code="19/04/01/901"]'
+    ) as SVGCircleElement;
+    fireEvent.pointerEnter(swappedDot, { pointerType: "mouse", clientX: 150, clientY: 150 });
+    expect(await screen.findByTestId("map-tooltip")).toHaveTextContent(
+      "Location: INEC locator, corrected (lat/lon were swapped)"
+    );
   });
 
   it("falls back to table with a short note when ward geojson returns 404", async () => {

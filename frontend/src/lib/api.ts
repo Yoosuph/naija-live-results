@@ -15,6 +15,7 @@ import type {
   PartiesPayload,
   RaceSummary,
   ResultsPayload,
+  SinglePuPayload,
   SourceCircuitEntry,
   StateHistoryPayload,
 } from "./types";
@@ -480,6 +481,53 @@ export async function fetchResultsResilient(
   options?: ApiFetchOptions
 ): Promise<ApiFetchResult<ResultsPayload>> {
   return apiFetchWithMeta<ResultsPayload>(buildResultsPath(params), {
+    fallbackToStale: true,
+    ...options,
+  });
+}
+
+export function buildSinglePollingUnitPath(params: {
+  race?: string | number | null;
+  state: string;
+  lga: string;
+  ward?: string;
+  puCode: string;
+}): string {
+  const search = new URLSearchParams();
+  if (params.race !== undefined && params.race !== null && String(params.race).trim() !== "") {
+    search.set("race", String(params.race));
+  }
+  search.set("state", params.state);
+  search.set("lga", params.lga);
+  if (params.ward) search.set("ward", params.ward);
+  search.set("pu_code", params.puCode);
+  return `/api/results/polling-unit?${search.toString()}`;
+}
+
+export async function fetchSinglePollingUnit(
+  params: {
+    race?: string | number | null;
+    state: string;
+    lga: string;
+    ward?: string;
+    puCode: string;
+  },
+  options?: ApiFetchOptions
+): Promise<SinglePuPayload> {
+  return fetchJson<SinglePuPayload>(buildSinglePollingUnitPath(params), options);
+}
+
+export async function fetchSinglePollingUnitResilient(
+  params: {
+    race?: string | number | null;
+    state: string;
+    lga: string;
+    ward?: string;
+    puCode: string;
+  },
+  options?: ApiFetchOptions
+): Promise<ApiFetchResult<SinglePuPayload>> {
+  return apiFetchWithMeta<SinglePuPayload>(buildSinglePollingUnitPath(params), {
     fallbackToStale: true,
     ...options,
   });

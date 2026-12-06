@@ -490,6 +490,32 @@ export interface GeoFeatureProperties {
   iso?: string;
   inec_code?: string | null;
   grid3_name?: string;
+  match?: "name" | "located-units" | "fuzzy" | "elimination" | null;
   state?: string;
   stateISO?: string;
+}
+
+export type PuLocationTier = "verified" | "corrected" | "place" | "ward" | "lga";
+
+export interface SinglePuLocationMeta {
+  lat: number | null;
+  lon: number | null;
+  tier: PuLocationTier | null;
+  src: string | null;
+}
+
+export interface SinglePuPayload {
+  race: RaceSummary;
+  state: { slug: string; name: string; iso: string };
+  lga: { slug: string; name: string };
+  ward: { slug: string; name: string; inec_code: string | null };
+  polling_unit: UnitResult & {
+    is_generated_demo?: boolean;
+    demo_notice?: string | null;
+  };
+  candidates: CandidateResult[];
+  is_generated_demo: boolean;
+  demo_notice: string | null;
+  location: SinglePuLocationMeta | null;
+  sources: SourceSummary[];
 }

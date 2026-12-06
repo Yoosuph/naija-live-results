@@ -5,6 +5,7 @@ import {
   fetchParties,
   fetchRaces,
   fetchResults,
+  fetchSinglePollingUnit,
   fetchStateHistory,
 } from "./api";
 import type {
@@ -12,6 +13,7 @@ import type {
   ElectionItem,
   PartiesPayload,
   ResultsPayload,
+  SinglePuPayload,
   StateHistoryPayload,
 } from "./types";
 
@@ -136,6 +138,71 @@ export async function loadScopedInitialData(options: {
     return {
       raceParam: raceQuery ?? null,
       initialResults: null,
+    };
+  }
+}
+
+export async function loadSinglePuInitialData(options: {
+  election: string;
+  office: string;
+  stateSlug: string;
+  lgaSlug: string;
+  wardSlug: string;
+  puCode: string;
+  raceQuery?: string;
+}): Promise<{
+  raceParam: string | number | null;
+  initialData: SinglePuPayload | null;
+  initialParties: PartiesPayload | null;
+}> {
+  const { election, office, stateSlug, lgaSlug, wardSlug, puCode, raceQuery } = options;
+  try {
+    let raceParam: string | number | null = raceQuery?.trim() || null;
+    if (!raceParam) {
+      const races = await fetchRaces(
+        { election, office, state: office === "presidential" ? undefined : stateSlug, limit: 20 },
+        { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      );
+      const match =
+        races.find((r) => r.state_slug === null || r.state_slug === stateSlug) ?? races[0];
+      if (match) {
+        raceParam = match.id;
+      } else if (office === "governorship") {
+        const offCycleRaces = await fetchRaces(
+          { office: "governorship", state: stateSlug, limit: 10 },
+          { revalidate: SERVER_META_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+        );
+        if (offCycleRaces[0]) raceParam = offCycleRaces[0].id;
+      }
+    }
+
+    const [initialData, initialParties] = await Promise.all([
+      fetchSinglePollingUnit(
+        {
+          race: raceParam,
+          state: stateSlug,
+          lga: lgaSlug,
+          ward: wardSlug,
+          puCode,
+        },
+        { revalidate: SERVER_RESULTS_REVALIDATE_SECONDS, timeoutMs: 5_000, retries: 1 }
+      ),
+      fetchParties({
+        revalidate: SERVER_META_REVALIDATE_SECONDS,
+        timeoutMs: 5_000,
+        retries: 1,
+      }),
+    ]);
+    return {
+      raceParam: raceParam ?? initialData.race.id,
+      initialData,
+      initialParties,
+    };
+  } catch {
+    return {
+      raceParam: raceQuery ?? null,
+      initialData: null,
+      initialParties: null,
     };
   }
 }
