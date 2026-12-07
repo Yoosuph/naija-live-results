@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import csv
 import gzip
-import io
 import ipaddress
 import json
+import os
 import sys
+import tempfile
 import threading
 from bisect import bisect_right
 from dataclasses import dataclass
@@ -106,10 +107,18 @@ class GeoLookup:
         if self._mmdb_gz_path.is_file():
             with gzip.open(self._mmdb_gz_path, "rb") as fh:
                 raw_bytes = fh.read()
-            self._country_reader = maxminddb.open_database(
-                io.BytesIO(raw_bytes),
-                mode=maxminddb.MODE_FD,
-            )
+            # Works on maxminddb 2.x and 3.x: unzip to a temp file, read it fully into
+            # memory, then remove the file.
+            with tempfile.NamedTemporaryFile(suffix=".mmdb", delete=False) as tmp:
+                tmp.write(raw_bytes)
+                tmp_path = tmp.name
+            del raw_bytes
+            try:
+                self._country_reader = maxminddb.open_database(
+                    tmp_path, mode=maxminddb.MODE_MEMORY
+                )
+            finally:
+                os.unlink(tmp_path)
 
         valid_states = _load_valid_state_names()
         v4_rows: list[tuple[int, int, str | None, str | None]] = []
