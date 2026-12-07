@@ -7,7 +7,7 @@ Product: a Nigerian live election results web platform modelled on US live resul
 - Work only inside /workspace/naija-live-results. Do NOT git push, add remotes, create GitHub repos, deploy, or touch anything outside this folder. Never print secrets.
 - Never present invented numbers as real results. All seeded data is DEMO data: a persistent, prominent banner "Demo data – not real election results" on every page.
 - Footer on every page must contain exactly the text `Crafted and Designed by InnovaTech`, with the line linking to https://innovatech-ng.com (target _blank, rel noopener). Show the small InnovaTech logo `frontend/public/brand/logo.webp` (served at `/brand/logo.webp`) beside it.
-- Results from non‑INEC sources are labelled "Unofficial" with the source name/link visible until an admin verifies them against INEC IReV.
+- Results from monitored sources publish automatically after automatic anomaly checks, labelled "Unofficial" with their source name, link, and fetch time until INEC declares; bad data is quarantined automatically and conflicts are resolved by a fixed deterministic rule (`CONFLICT_RULE`) and logged.
 
 ## Stack (already decided – monorepo)
 - `backend/` – **Python 3.13** API: FastAPI + SQLModel (SQLAlchemy 2) + Pydantic v2, Alembic migrations, SQLite by default via `DATABASE_URL` (Postgres-ready). Ingestion agents/adapters also in Python (httpx async client, APScheduler or asyncio loop). Tooling: `uv` or `python -m venv .venv` + `requirements.txt`/`pyproject.toml`; pytest; ruff (lint + format); mypy optional. Entry: `uvicorn app.main:app --port 8000`. CLI: `python -m app.seed`, `python -m app.ingest --once|--watch`.
@@ -44,7 +44,7 @@ Product: a Nigerian live election results web platform modelled on US live resul
    - Search box for state/LGA (client fuzzy search over admin-units) → navigates.
 2. `/[election]/[office]/state/[stateSlug]`: breadcrumbs (Nigeria › State), back button, state summary, state LGA choropleth (all LGAs), tooltip + click → LGA page, LGA results table sortable, sources panel listing contributing sources with Unofficial/Verified badges.
 3. `/[election]/[office]/state/[stateSlug]/lga/[lgaSlug]`: breadcrumbs (Nigeria › State › LGA), LGA summary, wards table (expand row → polling units table), each row shows source + status badge. Note: ward geometries not included (GRID3 ward boundaries could be added later), so wards/PUs are tables.
-4. `/admin/review` (simple shared-secret login via env `ADMIN_TOKEN`, default only in dev with warning): queue of ingested unofficial data points and conflicts (same unit+candidate, different values from different sources) side by side; actions Verify (mark matches IReV), Reject, Pick value; audit log.
+4. `/admin` (JWT login): privacy-friendly first-party visit analytics dashboard (live visitors, sources, UTM, DB-IP geolocation, pages, devices, API & ingestion health); `/admin/data-health` (`/admin/review` redirects here): quarantined items with release/reject, auto-resolved conflicts list, audit log, optional verify/override/retract controls.
 5. `/about`: methodology, sources, disclaimer that only INEC declares results, IReV link https://www.inecelectionresults.ng, data licences.
 6. Mobile responsive: map then cards stacked; sticky race selector.
 
