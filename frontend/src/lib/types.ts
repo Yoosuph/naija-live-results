@@ -11,6 +11,8 @@ export type DataStatus =
   | "rejected"
   | "conflict"
   | "quarantined"
+  | "superseded"
+  | "retracted"
   | "no_results";
 
 export interface PartyMeta {
@@ -476,12 +478,138 @@ export interface AuditLogEntry {
   created_at_wat: string | null;
 }
 
+export interface AutoResolvedConflictEntry {
+  id: number;
+  action: string;
+  datapoint_id: number | null;
+  actor: string;
+  before_json?: {
+    conflict_key?: string;
+    rule?: string;
+    competing?: Array<{
+      id: number;
+      source_id: string;
+      source_kind: string;
+      votes: number;
+      confidence: number;
+      status: string;
+    }>;
+  } | null;
+  after_json?: {
+    rule?: string;
+    winner?: {
+      id: number;
+      source_id: string;
+      source_kind: string;
+      votes: number;
+      confidence: number;
+      status: string;
+    };
+    superseded?: Array<{
+      id: number;
+      source_id: string;
+      source_kind: string;
+      votes: number;
+      status: string;
+    }>;
+  } | null;
+  details: string;
+  created_at: string;
+  created_at_wat: string | null;
+}
+
 export interface AdminReviewPayload {
   datapoints: AdminDataPoint[];
+  published_datapoints?: AdminDataPoint[];
   conflicts: AdminConflictGroup[];
+  auto_resolved_conflicts?: AutoResolvedConflictEntry[];
   quarantined?: AdminDataPoint[];
   unmapped_units: UnmappedUnitEntry[];
   audit_logs: AuditLogEntry[];
+}
+
+export interface AnalyticsCountItem {
+  key: string;
+  pageviews: number;
+  visitors: number;
+}
+
+export interface AnalyticsTimeSeriesPoint {
+  label: string;
+  ts_label: string;
+  pageviews: number;
+  visitors: number;
+}
+
+export interface AnalyticsSummaryPayload {
+  range: "today" | "7d" | "30d";
+  days: string[];
+  live_visitors: number;
+  totals: {
+    pageviews: number;
+    unique_visitors: number;
+    avg_time_on_page_s: number;
+    single_page_rate_pct: number;
+  };
+  time_series: AnalyticsTimeSeriesPoint[];
+  source_groups: AnalyticsCountItem[];
+  referrer_domains: AnalyticsCountItem[];
+  utm_sources: AnalyticsCountItem[];
+  utm_mediums: AnalyticsCountItem[];
+  utm_campaigns: AnalyticsCountItem[];
+  countries: AnalyticsCountItem[];
+  ng_states: AnalyticsCountItem[];
+  cities: AnalyticsCountItem[];
+  top_pages: AnalyticsCountItem[];
+  viewed_states: AnalyticsCountItem[];
+  viewed_lgas: AnalyticsCountItem[];
+  viewed_races: AnalyticsCountItem[];
+  entry_pages: AnalyticsCountItem[];
+  exit_pages: AnalyticsCountItem[];
+  devices: AnalyticsCountItem[];
+  browsers: AnalyticsCountItem[];
+  operating_systems: AnalyticsCountItem[];
+  screen_buckets: AnalyticsCountItem[];
+  generated_at: string;
+  generated_at_wat: string | null;
+}
+
+export interface AnalyticsAgentHealth {
+  source_id: string;
+  source_name: string;
+  source_kind: string;
+  last_run_at: string | null;
+  last_run_at_wat: string | null;
+  last_success_at: string | null;
+  last_success_at_wat: string | null;
+  results_published_today: number;
+  quarantined_today: number;
+  conflicts_auto_resolved_today: number;
+  circuit_state: "closed" | "half_open" | "open";
+  last_error: string | null;
+}
+
+export interface AnalyticsHealthPayload {
+  api: {
+    requests_5m: number;
+    requests_15m: number;
+    rpm_5m: number;
+    rpm_15m: number;
+    error_rate_5xx_5m_pct: number;
+    error_rate_5xx_15m_pct: number;
+    p95_latency_ms: number;
+  };
+  ingestion: {
+    day_wat: string;
+    totals_today: {
+      results_published_today: number;
+      quarantined_today: number;
+      conflicts_auto_resolved_today: number;
+    };
+    agents: AnalyticsAgentHealth[];
+  };
+  generated_at: string;
+  generated_at_wat: string | null;
 }
 
 export interface GeoFeatureProperties {

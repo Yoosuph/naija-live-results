@@ -9,6 +9,8 @@ import type {
   AdminReviewPayload,
   AdminUnitsMap,
   AdminUserInfo,
+  AnalyticsHealthPayload,
+  AnalyticsSummaryPayload,
   ChamberPayload,
   ElectionItem,
   LoginResponse,
@@ -741,6 +743,84 @@ export async function triggerDemoIngest(token: string): Promise<{
     useCache: false,
     retries: 0,
     timeoutMs: 20_000,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function retractAdminDataPoint(
+  token: string,
+  datapointId: number,
+  body?: { notes?: string; reason?: string }
+): Promise<{ id: number; status: string }> {
+  return fetchJson(`/api/admin/datapoints/${datapointId}/retract`, {
+    method: "POST",
+    useCache: false,
+    retries: 0,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
+export async function overrideAdminResult(
+  token: string,
+  body: {
+    race?: string | number | null;
+    race_id?: number | null;
+    level?: "pu" | "ward" | "lga" | "state";
+    state_slug: string;
+    lga_slug?: string | null;
+    ward_slug?: string | null;
+    pu_code?: string | null;
+    votes: Record<string, number>;
+    reason: string;
+  }
+): Promise<{ ok: boolean; race_id: number; datapoint_ids: number[] }> {
+  return fetchJson("/api/admin/results/override", {
+    method: "POST",
+    useCache: false,
+    retries: 0,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function resetAdminSourceCircuit(
+  token: string,
+  sourceId: string
+): Promise<{ source_id: string; circuit_state: string }> {
+  return fetchJson(`/api/admin/sources/${encodeURIComponent(sourceId)}/reset`, {
+    method: "POST",
+    useCache: false,
+    retries: 0,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function fetchAnalyticsSummary(
+  token: string,
+  range: "today" | "7d" | "30d" = "today"
+): Promise<AnalyticsSummaryPayload> {
+  return fetchJson<AnalyticsSummaryPayload>(`/api/admin/analytics/summary?range=${range}`, {
+    useCache: false,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function fetchAnalyticsHealth(token: string): Promise<AnalyticsHealthPayload> {
+  return fetchJson<AnalyticsHealthPayload>("/api/admin/analytics/health", {
+    useCache: false,
     headers: {
       Authorization: `Bearer ${token}`,
     },

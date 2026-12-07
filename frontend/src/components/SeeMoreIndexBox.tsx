@@ -70,8 +70,8 @@ export function SeeMoreIndexBox() {
             </Link>
           </li>
           <li>
-            <Link href="/admin/review" className="hover:text-[#4774CC] hover:underline">
-              Admin verification &amp; conflict review
+            <Link href="/admin" className="hover:text-[#4774CC] hover:underline">
+              Admin analytics &amp; data health
             </Link>
           </li>
           <li>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Source_Sans_3 } from "next/font/google";
-import type { CSSProperties, ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import "./globals.css";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { DemoBanner } from "@/components/DemoBanner";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -69,6 +70,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-screen flex flex-col bg-white text-[#333333] text-[14px] leading-[1.4] antialiased">
         <DemoBanner />
         <ServiceWorkerRegistrar />
+        <Suspense fallback={null}>
+          <AnalyticsTracker />
+        </Suspense>
         <SiteHeader />
         <main className="flex-1 w-full bg-white py-5 sm:py-6">{children}</main>
         <SiteFooter />

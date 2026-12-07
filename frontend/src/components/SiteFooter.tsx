@@ -101,8 +101,8 @@ export function SiteFooter() {
               <Link href="/" className="text-white hover:underline block py-0.5">
                 National Live Results
               </Link>
-              <Link href="/admin/review" className="text-white hover:underline block py-0.5">
-                Editorial Admin Review
+              <Link href="/admin" className="text-white hover:underline block py-0.5">
+                Admin Analytics &amp; Data Health
               </Link>
             </div>
             <div>
@@ -153,8 +153,10 @@ export function SiteFooter() {
             >
               INEC IReV
             </a>
-            ). Unofficial feeds carry explicit source attribution until verified. Administrative
-            boundaries from geoBoundaries gbOpen NGA ADM1/ADM2 (from GRID3), licensed under{" "}
+            ). Results from monitored sources publish automatically after automatic checks,
+            labelled Unofficial with their source until INEC declares; bad data is quarantined
+            automatically and conflicts are resolved by a fixed rule. Administrative boundaries from
+            geoBoundaries gbOpen NGA ADM1/ADM2 (from GRID3), licensed under{" "}
             <a
               href="https://creativecommons.org/licenses/by/4.0/"
               target="_blank"
@@ -182,8 +184,8 @@ export function SiteFooter() {
               <Link href="/about" className="text-white hover:underline">
                 Methodology &amp; Licences
               </Link>
-              <Link href="/admin/review" className="text-white hover:underline">
-                Admin Review
+              <Link href="/admin" className="text-white hover:underline">
+                Admin
               </Link>
               <span className="text-[#999999]">
                 {brand.productName} · © {brand.copyrightOwner} · Times shown in West Africa Time

@@ -14,8 +14,9 @@ export function SourcesPanel({
         {title}
       </h3>
       <p className="text-[12px] text-[#787878] mb-3">
-        Non-INEC feeds remain marked <strong>Unofficial</strong> until verified against official
-        INEC IReV Form EC8 sheets.
+        Results from monitored sources publish automatically after automatic checks, labelled{" "}
+        <strong>Unofficial</strong> with their source until INEC declares; bad data is
+        quarantined automatically and conflicts are resolved by a fixed rule.
       </p>
 
       {sources.length === 0 ? (

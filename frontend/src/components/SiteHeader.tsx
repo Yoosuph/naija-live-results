@@ -87,14 +87,14 @@ export function SiteHeader() {
 
             <div className="flex items-center gap-3 shrink-0 text-[12px] font-medium uppercase tracking-[0.05em]">
               <Link
-                href="/admin/review"
+                href="/admin"
                 className={`whitespace-nowrap ${
                   pathname.startsWith("/admin")
                     ? "text-[#000000] font-bold underline underline-offset-4"
                     : "text-[#666666] hover:text-[#333333]"
                 }`}
               >
-                Admin<span className="hidden sm:inline"> Review</span>
+                Admin
               </Link>
               <Link
                 href="/about"

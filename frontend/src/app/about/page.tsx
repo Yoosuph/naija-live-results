@@ -94,20 +94,24 @@ export default function AboutPage() {
             EC8E).
           </li>
           <li>
-            <strong>Provenance &amp; unofficial labelling:</strong> Non-INEC feeds (media live
-            blogs, observer partner JSON feeds, or structured LLM extraction) are labelled{" "}
-            <strong>Unofficial</strong> with their source link visible until an editor verifies
-            them against INEC IReV.
+            <strong>Provenance &amp; automatic publishing:</strong> Results from monitored sources
+            (INEC IReV, media live blogs, observer partner JSON feeds, and structured LLM
+            extraction) publish automatically after automatic anomaly checks, labelled{" "}
+            <strong>Unofficial</strong> with their source link and fetch time until INEC declares.
+            Bad data (unit hierarchy mismatches, overvoting, turnout above registered voters, or
+            tally errors) is quarantined automatically.
           </li>
           <li>
-            <strong>Merge rule &amp; conflict detection:</strong> Display priority follows{" "}
-            <em>Verified INEC &gt; Verified Other &gt; Highest-confidence Unofficial</em>. When two
-            active sources disagree beyond tolerance, the unit is flagged as a{" "}
-            <strong>Conflict</strong> for side-by-side moderation in{" "}
-            <Link href="/admin/review" className="text-[#4774CC] hover:underline">
-              Admin Review
-            </Link>
-            .
+            <strong>Merge rule &amp; conflict resolution:</strong> Conflicts between sources are
+            resolved automatically by a fixed deterministic rule (official source beats
+            non-official, then higher confidence, then most recent fetch time, then lowest
+            datapoint ID) and logged in the audit trail. Authorised admins retain optional
+            controls in{" "}
+            <Link href="/admin/data-health" className="text-[#4774CC] hover:underline">
+              Admin Data Health
+            </Link>{" "}
+            to apply a Verified badge, override a unit tally, retract a datapoint, or inspect
+            quarantined items.
           </li>
           <li>
             <strong>Presidential 25% rule (Constitution s.134(2)):</strong> Tracks both national
@@ -322,6 +326,26 @@ export default function AboutPage() {
               ODbL 1.0
             </a>
             , &ldquo;© OpenStreetMap contributors&rdquo;)
+          </li>
+          <li>
+            <strong>IP geolocation by DB-IP</strong> (
+            <a
+              href="https://db-ip.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#4774CC] hover:underline"
+            >
+              https://db-ip.com
+            </a>
+            ),{" "}
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#4774CC] hover:underline"
+            >
+              CC BY 4.0
+            </a>
           </li>
         </ul>
         <p className="text-[14px] text-[#333333] leading-[1.55]">

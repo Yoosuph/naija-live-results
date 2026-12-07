@@ -84,5 +84,19 @@ export function DataStatusText({
       </span>
     );
   }
+  if (status === "superseded") {
+    return (
+      <span className="text-[11px] uppercase tracking-[0.04em] text-[#787878]">
+        Superseded
+      </span>
+    );
+  }
+  if (status === "retracted") {
+    return (
+      <span className="text-[11px] uppercase tracking-[0.04em] text-[#B5443B]">
+        Retracted
+      </span>
+    );
+  }
   return <span className="text-[12px] text-[#999999]">No results</span>;
 }

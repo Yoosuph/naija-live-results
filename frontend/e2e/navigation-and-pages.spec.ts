@@ -56,7 +56,7 @@ test.describe("Race selector, footer credits, elections index, and constituency 
 
     await expect(page).toHaveURL(/\/2027\/senate\/state\/kano\/district\//);
     await expect(page.locator("h1")).toContainText(/Kano/i);
-    await expect(page.getByText("Demo mapping:")).toBeVisible();
+    await expect(page.getByTestId("constituency-source-note")).toBeVisible();
     await expect(page.getByTestId("map-stage")).toBeVisible({ timeout: 20_000 });
   });
 });
