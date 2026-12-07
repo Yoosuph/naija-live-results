@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
+import threading
 import time
 import uuid
+from collections import deque
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
@@ -80,6 +83,66 @@ CIRCUIT_STATE_NUMERIC = {
     "half_open": 1,
     "open": 2,
 }
+
+
+class ApiHealthWindow:
+    """Thread-safe rolling 15-minute window of HTTP request status and latency."""
+
+    def __init__(self, max_age_seconds: float = 900.0, maxlen: int = 20_000) -> None:
+        self._max_age = max_age_seconds
+        self._lock = threading.Lock()
+        self._samples: deque[tuple[float, int, float]] = deque(maxlen=maxlen)
+
+    def record(self, status_code: int, latency_ms: float, *, now: float | None = None) -> None:
+        ts = now if now is not None else time.monotonic()
+        cutoff = ts - self._max_age
+        with self._lock:
+            while self._samples and self._samples[0][0] < cutoff:
+                self._samples.popleft()
+            self._samples.append((ts, status_code, latency_ms))
+
+    def snapshot(self, *, now: float | None = None) -> dict[str, Any]:
+        ts = now if now is not None else time.monotonic()
+        cutoff_15m = ts - 900.0
+        cutoff_5m = ts - 300.0
+        with self._lock:
+            while self._samples and self._samples[0][0] < cutoff_15m:
+                self._samples.popleft()
+            items = list(self._samples)
+
+        total_15m = len(items)
+        items_5m = [s for s in items if s[0] >= cutoff_5m]
+        total_5m = len(items_5m)
+        errors_5xx_15m = sum(1 for _, st, _ in items if st >= 500)
+        errors_5xx_5m = sum(1 for _, st, _ in items_5m if st >= 500)
+
+        latencies = sorted(lat for _, _, lat in items)
+        if latencies:
+            idx = max(0, min(len(latencies) - 1, math.ceil(0.95 * len(latencies)) - 1))
+            p95_ms = round(latencies[idx], 2)
+        else:
+            p95_ms = 0.0
+
+        return {
+            "requests_5m": total_5m,
+            "requests_15m": total_15m,
+            "rpm_5m": round(total_5m / 5.0, 2),
+            "rpm_15m": round(total_15m / 15.0, 2),
+            "error_rate_5xx_5m_pct": round((errors_5xx_5m / total_5m) * 100.0, 2)
+            if total_5m > 0
+            else 0.0,
+            "error_rate_5xx_15m_pct": round((errors_5xx_15m / total_15m) * 100.0, 2)
+            if total_15m > 0
+            else 0.0,
+            "p95_latency_ms": p95_ms,
+        }
+
+    def reset(self) -> None:
+        with self._lock:
+            self._samples.clear()
+
+
+api_health_window = ApiHealthWindow()
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -212,6 +275,7 @@ class RequestIdObservabilityMiddleware:
                     method=method,
                     path=route_label,
                 ).observe(latency_sec)
+                api_health_window.record(status_code, latency_ms)
 
             self._logger.info(
                 "http_request",

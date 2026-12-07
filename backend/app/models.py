@@ -224,7 +224,7 @@ class DataPoint(SQLModel, table=True):
     source_url: str
     fetched_at: datetime = Field(default_factory=utcnow, index=True)
     confidence: float = Field(default=0.8)
-    # unofficial|verified|rejected|conflict|quarantined
+    # unofficial|verified|rejected|conflict|quarantined|superseded|retracted
     status: str = Field(default="unofficial", index=True)
     verified_by: str | None = Field(default=None)
     verified_at: datetime | None = Field(default=None)
@@ -298,3 +298,60 @@ class AppMeta(SQLModel, table=True):
     key: str = Field(primary_key=True)
     value: str
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class AnalyticsEvent(SQLModel, table=True):
+    """Privacy-friendly first-party pageview/leave event (no raw IP or full UA stored)."""
+
+    __tablename__ = "analytics_event"
+    __table_args__ = (
+        Index("ix_analytics_event_ts", "ts"),
+        Index("ix_analytics_event_day", "day"),
+        Index("ix_analytics_event_day_type", "day", "event_type"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    ts: datetime = Field(default_factory=utcnow)
+    day: str = Field(max_length=10)
+    visitor_hash: str = Field(index=True, max_length=64)
+    pageview_id: str = Field(index=True, max_length=64)
+    event_type: str = Field(default="pageview", max_length=16)  # pageview|leave
+    path: str = Field(max_length=512)
+    page_kind: str = Field(default="other", max_length=32)
+    election: str | None = Field(default=None, max_length=64)
+    office: str | None = Field(default=None, max_length=64)
+    state: str | None = Field(default=None, max_length=64)
+    lga: str | None = Field(default=None, max_length=64)
+    referrer_domain: str | None = Field(default=None, max_length=255)
+    source_group: str = Field(default="direct", max_length=32)
+    utm_source: str | None = Field(default=None, max_length=128)
+    utm_medium: str | None = Field(default=None, max_length=128)
+    utm_campaign: str | None = Field(default=None, max_length=128)
+    country: str | None = Field(default=None, max_length=8)
+    ng_state: str | None = Field(default=None, max_length=64)
+    city: str | None = Field(default=None, max_length=128)
+    device: str = Field(default="desktop", max_length=16)
+    browser: str = Field(default="Other", max_length=64)
+    os: str = Field(default="Other", max_length=64)
+    screen_bucket: str = Field(default="unknown", max_length=16)
+    duration_s: float | None = Field(default=None)
+    is_entry: bool = Field(default=False)
+
+
+class AnalyticsDaily(SQLModel, table=True):
+    """Indefinitely retained daily rollups across analytics dimensions."""
+
+    __tablename__ = "analytics_daily"
+    __table_args__ = (
+        UniqueConstraint("day", "dimension", "key", name="uq_analytics_daily_day_dim_key"),
+        Index("ix_analytics_daily_day_dim", "day", "dimension"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    day: str = Field(index=True, max_length=10)
+    dimension: str = Field(index=True, max_length=32)
+    key: str = Field(max_length=255)
+    pageviews: int = Field(default=0)
+    visitors: int = Field(default=0)
+    total_duration_s: float = Field(default=0.0)
+    duration_count: int = Field(default=0)

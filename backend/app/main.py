@@ -17,6 +17,23 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 from sse_starlette.sse import EventSourceResponse
 
+from app.analytics.collector import (
+    BufferedAnalyticsEvent,
+    analytics_collector,
+    run_analytics_background_loop,
+)
+from app.analytics.geo import geo_lookup
+from app.analytics.privacy import (
+    bucket_screen_width,
+    classify_referrer,
+    compute_visitor_hash,
+    daily_salt_store,
+    is_bot_ua,
+    parse_user_agent,
+    sanitize_and_parse_path,
+    wat_day_for,
+)
+from app.analytics.service import build_analytics_health, build_analytics_summary
 from app.auth import (
     AccountLockedError,
     InvalidCredentialsError,
@@ -40,17 +57,21 @@ from app.db import check_db_ready, dispose_engines, get_engine, get_session, ini
 from app.events import SSE_HEARTBEAT_SECONDS, SSE_RETRY_MS, broadcaster
 from app.ingest.circuit_breaker import SourceCircuitBreaker
 from app.ingest.registry import default_registry
-from app.ingest.runner import run_ingest_once, run_ingest_watch
+from app.ingest.runner import compute_datapoint_content_hash, run_ingest_once, run_ingest_watch
 from app.models import (
+    LGA,
     AdminUser,
     AuditLog,
     Candidate,
     DataPoint,
     Election,
+    PollingUnit,
     Race,
+    ResultRow,
     SourceStatus,
     State,
     UnmappedUnit,
+    Ward,
 )
 from app.observability import (
     RequestIdObservabilityMiddleware,
@@ -73,7 +94,7 @@ from app.results.service import (
     normalise_pu_code,
     resolve_race,
 )
-from app.security import RateLimiter, SecurityMiddleware
+from app.security import RateLimiter, SecurityMiddleware, resolve_client_ip_from_request
 
 brand = get_brand()
 logger = logging.getLogger(f"{brand.logger_name}.main")
@@ -180,6 +201,9 @@ async def lifespan(_app: FastAPI):
                 stop_event=stop_event,
             )
         )
+    analytics_task = asyncio.create_task(
+        run_analytics_background_loop(stop_event, collector=analytics_collector)
+    )
 
     try:
         yield
@@ -189,6 +213,11 @@ async def lifespan(_app: FastAPI):
             ingest_task.cancel()
             with suppress(asyncio.CancelledError):
                 await ingest_task
+        analytics_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await analytics_task
+        if analytics_collector.pending_count() > 0:
+            analytics_collector.flush()
         await broadcaster.stop_redis_listener()
         reset_redis_clients()
         dispose_engines()
@@ -214,7 +243,13 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "If-None-Match", "X-Request-ID"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "If-None-Match",
+        "X-Request-ID",
+        "X-Analytics-Test",
+    ],
     expose_headers=["ETag", "X-Request-ID", "Cache-Control", "Retry-After"],
 )
 app.add_middleware(SecurityMiddleware, rate_limiter=rate_limiter)
@@ -806,6 +841,44 @@ class UpdateUserBody(BaseModel):
     unlock: bool = False
 
 
+class OverrideResultBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    race: str | int | None = None
+    race_id: int | None = None
+    level: Literal["pu", "ward", "lga", "state"] = "pu"
+    state_slug: str = Field(min_length=1, max_length=64)
+    lga_slug: str | None = Field(default=None, max_length=64)
+    ward_slug: str | None = Field(default=None, max_length=128)
+    pu_code: str | None = Field(default=None, max_length=64)
+    votes: dict[str, int] = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=500)
+    registered_voters: int | None = Field(default=None, ge=0)
+    accredited_voters: int | None = Field(default=None, ge=0)
+    rejected_votes: int | None = Field(default=None, ge=0)
+
+
+class RetractDecisionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notes: str | None = Field(default=None, max_length=500)
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class CollectAnalyticsBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    path: str = Field(default="/", min_length=1, max_length=512)
+    referrer: str | None = Field(default=None, max_length=512)
+    utm_source: str | None = Field(default=None, max_length=128)
+    utm_medium: str | None = Field(default=None, max_length=128)
+    utm_campaign: str | None = Field(default=None, max_length=128)
+    screen_width: int | None = Field(default=None, ge=0, le=20_000)
+    event_type: Literal["pageview", "leave"] = "pageview"
+    duration_s: float | None = Field(default=None, ge=0.0, le=86_400.0)
+    pageview_id: str = Field(min_length=1, max_length=64)
+
+
 @app.post("/api/auth/login")
 def login(
     body: LoginBody,
@@ -967,10 +1040,29 @@ def get_admin_review_queue(
             .limit(audit_limit)
         ).all()
     )
+    auto_resolved_logs = list(
+        session.exec(
+            select(AuditLog)
+            .where(AuditLog.action == "conflict_auto_resolved")
+            .order_by(AuditLog.created_at.desc())
+            .limit(50)
+        ).all()
+    )
+    published_dps = list(
+        session.exec(
+            select(DataPoint)
+            .where(DataPoint.status.in_(["unofficial", "verified"]))  # type: ignore[attr-defined]
+            .order_by(DataPoint.fetched_at.desc())
+            .limit(60)
+        ).all()
+    )
 
     return _no_store_response(
         {
             "datapoints": serialized,
+            "published_datapoints": [
+                _serialize_datapoint(dp, cands, races) for dp in published_dps
+            ],
             "pagination": {
                 "limit": limit,
                 "offset": offset,
@@ -979,6 +1071,20 @@ def get_admin_review_queue(
             },
             "conflicts": [
                 {"conflict_key": key, "options": opts} for key, opts in conflict_groups.items()
+            ],
+            "auto_resolved_conflicts": [
+                {
+                    "id": a.id,
+                    "action": a.action,
+                    "datapoint_id": a.datapoint_id,
+                    "actor": a.actor,
+                    "before_json": a.before_json,
+                    "after_json": a.after_json,
+                    "details": a.details,
+                    "created_at": a.created_at.isoformat(),
+                    "created_at_wat": format_wat(a.created_at),
+                }
+                for a in auto_resolved_logs
             ],
             "quarantined": [_serialize_datapoint(dp, cands, races) for dp in quarantined_dps],
             "unmapped_units": [
@@ -1425,6 +1531,446 @@ async def release_quarantined_datapoint(
     await broadcaster.publish("update", {"released_datapoint_id": dp.id})
 
     return _no_store_response({"id": dp.id, "status": dp.status})
+
+
+@app.post("/api/admin/datapoints/{datapoint_id}/retract")
+async def retract_datapoint(
+    datapoint_id: int,
+    request: Request,
+    body: RetractDecisionBody | None = None,
+    user: AdminUser = Depends(require_role("reviewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    dp = session.get(DataPoint, datapoint_id)
+    if dp is None:
+        raise HTTPException(status_code=404, detail="DataPoint not found")
+
+    before = {
+        "status": dp.status,
+        "votes": dp.votes,
+        "source_id": dp.source_id,
+        "verified_by": dp.verified_by,
+        "notes": dp.notes,
+    }
+    now = datetime.now(UTC)
+    retract_note = (body.notes or body.reason) if body else None
+    dp.status = "retracted"
+    dp.verified_by = user.username
+    dp.verified_at = now
+    if retract_note:
+        dp.notes = retract_note
+    session.add(dp)
+
+    session.add(
+        AuditLog(
+            action="retract",
+            datapoint_id=dp.id,
+            actor=user.username,
+            actor_role=user.role,
+            before_json=before,
+            after_json={
+                "status": dp.status,
+                "votes": dp.votes,
+                "verified_by": dp.verified_by,
+                "notes": dp.notes,
+            },
+            details=(
+                f"Retracted datapoint #{dp.id} ({dp.source_id}, votes={dp.votes}) "
+                f"for {dp.state_slug}/{dp.lga_slug}/{dp.pu_code}"
+            ),
+            request_id=_request_id(request),
+            created_at=now,
+        )
+    )
+    session.flush()
+
+    apply_datapoints_for_unit(
+        session,
+        race_id=dp.race_id,
+        level=dp.level,
+        state_slug=dp.state_slug,
+        lga_slug=dp.lga_slug,
+        ward_slug=dp.ward_slug,
+        pu_code=dp.pu_code,
+    )
+    session.commit()
+    result_cache.invalidate()
+    await broadcaster.publish("update", {"retracted_datapoint_id": dp.id})
+
+    return _no_store_response({"id": dp.id, "status": dp.status})
+
+
+@app.post("/api/admin/results/override")
+async def override_unit_result(
+    body: OverrideResultBody,
+    request: Request,
+    user: AdminUser = Depends(require_role("reviewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    race_arg = body.race_id if body.race_id is not None else body.race
+    race_obj = resolve_race(session, race_arg)
+    if race_obj is None or race_obj.id is None:
+        raise HTTPException(status_code=404, detail="Race not found")
+
+    state_slug = body.state_slug.strip().lower()
+    lga_slug = body.lga_slug.strip().lower() if body.lga_slug else None
+    ward_slug = body.ward_slug.strip().lower() if body.ward_slug else None
+    pu_code = body.pu_code.strip() if body.pu_code else None
+
+    if session.get(State, state_slug) is None:
+        raise HTTPException(status_code=404, detail=f"State '{state_slug}' not found")
+    if body.level in ("lga", "ward", "pu"):
+        if not lga_slug:
+            raise HTTPException(status_code=400, detail="lga_slug is required for this level")
+        lga_obj = session.exec(
+            select(LGA).where(LGA.state_slug == state_slug, LGA.slug == lga_slug)
+        ).first()
+        if lga_obj is None:
+            raise HTTPException(status_code=404, detail=f"LGA '{lga_slug}' not found")
+    if body.level in ("ward", "pu"):
+        if not ward_slug:
+            raise HTTPException(status_code=400, detail="ward_slug is required for this level")
+        ward_obj = session.exec(
+            select(Ward).where(
+                Ward.state_slug == state_slug,
+                Ward.lga_slug == lga_slug,
+                Ward.slug == ward_slug,
+            )
+        ).first()
+        if ward_obj is None:
+            raise HTTPException(status_code=404, detail=f"Ward '{ward_slug}' not found")
+    if body.level == "pu":
+        if not pu_code:
+            raise HTTPException(status_code=400, detail="pu_code is required for pu level")
+        pu_obj = session.exec(
+            select(PollingUnit).where(
+                PollingUnit.state_slug == state_slug,
+                PollingUnit.lga_slug == lga_slug,
+                PollingUnit.ward_slug == ward_slug,
+                PollingUnit.code == pu_code,
+            )
+        ).first()
+        if pu_obj is None:
+            raise HTTPException(status_code=404, detail=f"Polling unit '{pu_code}' not found")
+
+    candidates = list(session.exec(select(Candidate).where(Candidate.race_id == race_obj.id)).all())
+    by_id = {str(c.id): c for c in candidates if c.id is not None}
+    by_party = {c.party.upper(): c for c in candidates if c.id is not None}
+
+    resolved_votes: dict[int, int] = {}
+    for raw_key, raw_val in body.votes.items():
+        if raw_val < 0:
+            raise HTTPException(status_code=400, detail="Votes must be non-negative")
+        cand = by_id.get(str(raw_key).strip()) or by_party.get(str(raw_key).strip().upper())
+        if cand is None or cand.id is None:
+            raise HTTPException(status_code=400, detail=f"Unknown candidate or party: {raw_key}")
+        resolved_votes[cand.id] = int(raw_val)
+
+    existing_row = session.exec(
+        select(ResultRow).where(
+            ResultRow.race_id == race_obj.id,
+            ResultRow.level == body.level,
+            ResultRow.state_slug == state_slug,
+            ResultRow.lga_slug == lga_slug,
+            ResultRow.ward_slug == ward_slug,
+            ResultRow.pu_code == pu_code,
+        )
+    ).first()
+
+    now = datetime.now(UTC)
+
+    # Preserve existing ResultRow candidate tallies for candidates not in body.votes if no DP exists
+    if existing_row and existing_row.votes_json:
+        for cid_str, existing_v in existing_row.votes_json.items():
+            if not str(cid_str).isdigit():
+                continue
+            cid_int = int(cid_str)
+            if cid_int in resolved_votes or cid_int not in {c.id for c in candidates}:
+                continue
+            ckey = (
+                f"{race_obj.id}:{body.level}:{state_slug}:"
+                f"{lga_slug or ''}:{ward_slug or ''}:{pu_code or ''}:{cid_int}"
+            )
+            has_dp = session.exec(
+                select(DataPoint.id).where(
+                    DataPoint.conflict_key == ckey,
+                    DataPoint.status.in_(["unofficial", "verified", "conflict"]),  # type: ignore[attr-defined]
+                )
+            ).first()
+            if has_dp is None:
+                base_src_id = existing_row.source_id or "seed-baseline"
+                base_hash = compute_datapoint_content_hash(
+                    race_id=race_obj.id,
+                    level=body.level,
+                    state_slug=state_slug,
+                    lga_slug=lga_slug,
+                    ward_slug=ward_slug,
+                    pu_code=pu_code,
+                    candidate_id=cid_int,
+                    source_id=base_src_id,
+                    votes=int(existing_v),
+                    registered_voters=existing_row.registered_voters,
+                    accredited_voters=existing_row.accredited_voters,
+                    valid_votes=existing_row.valid_votes,
+                    rejected_votes=existing_row.rejected_votes,
+                    total_votes_cast=None,
+                )
+                session.add(
+                    DataPoint(
+                        race_id=race_obj.id,
+                        level=body.level,
+                        state_slug=state_slug,
+                        lga_slug=lga_slug,
+                        ward_slug=ward_slug,
+                        pu_code=pu_code,
+                        candidate_id=cid_int,
+                        votes=int(existing_v),
+                        registered_voters=existing_row.registered_voters,
+                        accredited_voters=existing_row.accredited_voters,
+                        valid_votes=existing_row.valid_votes,
+                        rejected_votes=existing_row.rejected_votes,
+                        source_id=base_src_id,
+                        source_kind="official" if base_src_id == "inec-irev" else "partner",
+                        source_name=existing_row.source_name or "Baseline",
+                        source_url=existing_row.source_url or "https://www.inecelectionresults.ng",
+                        fetched_at=now,
+                        confidence=existing_row.confidence,
+                        status="verified" if existing_row.status == "verified" else "unofficial",
+                        conflict_key=ckey,
+                        content_hash=f"{base_hash}:{now.timestamp()}",
+                    )
+                )
+
+    created_ids: list[int] = []
+    valid_sum = sum(resolved_votes.values())
+    for cid_int, new_votes in resolved_votes.items():
+        ckey = (
+            f"{race_obj.id}:{body.level}:{state_slug}:"
+            f"{lga_slug or ''}:{ward_slug or ''}:{pu_code or ''}:{cid_int}"
+        )
+        prior_active = list(
+            session.exec(
+                select(DataPoint).where(
+                    DataPoint.conflict_key == ckey,
+                    DataPoint.status.in_(["unofficial", "verified", "conflict"]),  # type: ignore[attr-defined]
+                )
+            ).all()
+        )
+        prior_snapshot = [
+            {"id": p.id, "source_id": p.source_id, "votes": p.votes, "status": p.status}
+            for p in prior_active
+        ]
+        for p in prior_active:
+            p.status = "superseded"
+            p.notes = (
+                f"{p.notes}; Superseded by admin override ({user.username})"
+                if p.notes
+                else f"Superseded by admin override ({user.username})"
+            )
+            session.add(p)
+
+        raw_hash = compute_datapoint_content_hash(
+            race_id=race_obj.id,
+            level=body.level,
+            state_slug=state_slug,
+            lga_slug=lga_slug,
+            ward_slug=ward_slug,
+            pu_code=pu_code,
+            candidate_id=cid_int,
+            source_id="admin-override",
+            votes=new_votes,
+            registered_voters=body.registered_voters,
+            accredited_voters=body.accredited_voters,
+            valid_votes=valid_sum,
+            rejected_votes=body.rejected_votes,
+            total_votes_cast=None,
+        )
+        dp = DataPoint(
+            race_id=race_obj.id,
+            level=body.level,
+            state_slug=state_slug,
+            lga_slug=lga_slug,
+            ward_slug=ward_slug,
+            pu_code=pu_code,
+            candidate_id=cid_int,
+            votes=new_votes,
+            registered_voters=body.registered_voters,
+            accredited_voters=body.accredited_voters,
+            valid_votes=valid_sum,
+            rejected_votes=body.rejected_votes,
+            source_id="admin-override",
+            source_kind="admin",
+            source_name=f"Admin Override ({user.username})",
+            source_url="admin://override",
+            fetched_at=now,
+            confidence=1.0,
+            status="verified",
+            verified_by=user.username,
+            verified_at=now,
+            conflict_key=ckey,
+            content_hash=f"{raw_hash}:{now.isoformat()}",
+            notes=body.reason.strip(),
+        )
+        session.add(dp)
+        session.flush()
+        if dp.id is not None:
+            created_ids.append(dp.id)
+
+        session.add(
+            AuditLog(
+                action="admin_override",
+                datapoint_id=dp.id,
+                actor=user.username,
+                actor_role=user.role,
+                before_json={
+                    "previous_datapoints": prior_snapshot,
+                    "previous_row_votes": existing_row.votes_json if existing_row else None,
+                },
+                after_json={
+                    "status": dp.status,
+                    "votes": dp.votes,
+                    "reason": body.reason.strip(),
+                    "source_id": dp.source_id,
+                },
+                details=(
+                    f"Admin override on {state_slug}/{lga_slug or '-'}/{pu_code or body.level} "
+                    f"cand={cid_int} votes={new_votes}: {body.reason.strip()}"
+                ),
+                request_id=_request_id(request),
+                created_at=now,
+            )
+        )
+
+    session.flush()
+    apply_datapoints_for_unit(
+        session,
+        race_id=race_obj.id,
+        level=body.level,
+        state_slug=state_slug,
+        lga_slug=lga_slug,
+        ward_slug=ward_slug,
+        pu_code=pu_code,
+    )
+    session.commit()
+    result_cache.invalidate()
+    await broadcaster.publish("update", {"admin_override_datapoint_ids": created_ids})
+
+    return _no_store_response(
+        {
+            "ok": True,
+            "race_id": race_obj.id,
+            "level": body.level,
+            "state_slug": state_slug,
+            "lga_slug": lga_slug,
+            "ward_slug": ward_slug,
+            "pu_code": pu_code,
+            "datapoint_ids": created_ids,
+        }
+    )
+
+
+@app.post("/api/analytics/collect", status_code=status.HTTP_204_NO_CONTENT)
+async def collect_analytics_event(request: Request) -> Response:
+    raw_body = await request.body()
+    if len(raw_body) > 2048:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Analytics payload exceeds 2048 bytes",
+        )
+    if not raw_body.strip():
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    try:
+        parsed_json = json.loads(raw_body.decode("utf-8"))
+        body = CollectAnalyticsBody.model_validate(parsed_json)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid analytics payload") from exc
+
+    ua = request.headers.get("user-agent")
+    has_test_header = bool(request.headers.get("x-analytics-test"))
+    if is_bot_ua(ua, has_test_header=has_test_header):
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    parsed_path = sanitize_and_parse_path(
+        body.path,
+        utm_source=body.utm_source,
+        utm_medium=body.utm_medium,
+        utm_campaign=body.utm_campaign,
+    )
+    if parsed_path.page_kind == "admin":
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    now = datetime.now(UTC)
+    day = wat_day_for(now)
+    client_ip = resolve_client_ip_from_request(request)
+    parsed_ua = parse_user_agent(ua)
+    salt = daily_salt_store.get_salt(day)
+    visitor_hash = compute_visitor_hash(
+        day=day,
+        ip=client_ip,
+        browser=parsed_ua.browser,
+        os=parsed_ua.os,
+        salt=salt,
+    )
+
+    host_header = request.headers.get("host", "").split(":")[0].strip()
+    extra_internal = {host_header} if host_header else None
+    ref_domain, source_group = classify_referrer(body.referrer, internal_hosts=extra_internal)
+    geo = geo_lookup.lookup(client_ip)
+
+    is_entry = (
+        analytics_collector.mark_entry_if_new(day, visitor_hash)
+        if body.event_type == "pageview"
+        else False
+    )
+
+    analytics_collector.enqueue(
+        BufferedAnalyticsEvent(
+            ts=now,
+            day=day,
+            visitor_hash=visitor_hash,
+            pageview_id=body.pageview_id[:64],
+            event_type=body.event_type,
+            path=parsed_path.clean_path,
+            page_kind=parsed_path.page_kind,
+            election=parsed_path.election,
+            office=parsed_path.office,
+            state=parsed_path.state,
+            lga=parsed_path.lga,
+            referrer_domain=ref_domain,
+            source_group=source_group,
+            utm_source=parsed_path.utm_source,
+            utm_medium=parsed_path.utm_medium,
+            utm_campaign=parsed_path.utm_campaign,
+            country=geo.country,
+            ng_state=geo.ng_state,
+            city=geo.city,
+            device=parsed_ua.device,
+            browser=parsed_ua.browser,
+            os=parsed_ua.os,
+            screen_bucket=bucket_screen_width(body.screen_width),
+            duration_s=body.duration_s if body.event_type == "leave" else None,
+            is_entry=is_entry,
+        )
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/admin/analytics/summary")
+def get_admin_analytics_summary(
+    range: Literal["today", "7d", "30d"] = Query(default="today"),
+    _user: AdminUser = Depends(require_role("reviewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    return _no_store_response(build_analytics_summary(session, range_key=range))
+
+
+@app.get("/api/admin/analytics/health")
+def get_admin_analytics_health(
+    _user: AdminUser = Depends(require_role("reviewer")),
+    session: Session = Depends(get_session),
+) -> Response:
+    return _no_store_response(build_analytics_health(session))
 
 
 @app.get("/api/admin/users")

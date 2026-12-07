@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from app.analytics.collector import analytics_collector
+from app.analytics.privacy import daily_salt_store
 from app.auth import create_access_token, create_admin_user
 from app.cache import result_cache
 from app.config import get_settings
@@ -23,6 +25,7 @@ from app.models import (
     State,
     Ward,
 )
+from app.observability import api_health_window
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel
 from sse_starlette.sse import AppStatus
@@ -64,6 +67,9 @@ def db_session(
     result_cache.invalidate()
     rate_limiter.reset()
     rate_limiter._redis = None
+    analytics_collector.reset()
+    daily_salt_store.reset()
+    api_health_window.reset()
     broadcaster._subscribers.clear()
     broadcaster._history.clear()
     broadcaster._local_seq = 0
@@ -84,6 +90,9 @@ def db_session(
     dispose_engines()
     result_cache.invalidate()
     rate_limiter.reset()
+    analytics_collector.reset()
+    daily_salt_store.reset()
+    api_health_window.reset()
     get_settings.cache_clear()
 
 
