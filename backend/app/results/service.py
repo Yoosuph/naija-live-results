@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
-from app.config import BACKEND_DIR
+from app.config import BACKEND_DIR, get_settings
 from app.delimitation import (
     ASSEMBLY_COUNT_NOTE,
     DEMO_MAPPING_NOTE,
@@ -22,6 +22,7 @@ from app.delimitation import (
 )
 from app.models import (
     LGA,
+    AuditLog,
     Candidate,
     Constituency,
     ConstituencyMember,
@@ -179,6 +180,10 @@ def apply_datapoints_for_unit(
     """Resolve DataPoints for a single unit using merge rule + conflict detection,
     update its ResultRow, and propagate rollups upward.
     """
+    settings = get_settings()
+    auto_publish = settings.AUTO_PUBLISH
+    conflict_rule = settings.CONFLICT_RULE
+
     stmt = select(DataPoint).where(
         DataPoint.race_id == race_id,
         DataPoint.level == level,
@@ -192,6 +197,7 @@ def apply_datapoints_for_unit(
     if not dps:
         return
 
+    dp_by_id = {dp.id: dp for dp in dps if dp.id is not None}
     unit_key = f"{state_slug}/{lga_slug or ''}/{ward_slug or ''}/{pu_code or ''}"
     observations_by_cand: dict[str, list[Observation]] = defaultdict(list)
     all_obs: list[Observation] = []
@@ -213,38 +219,133 @@ def apply_datapoints_for_unit(
         all_obs.append(obs)
 
     conflicts = detect_conflicts(all_obs)
-    conflict_cands = {c.candidate_id for c in conflicts}
-    # Update conflict status on conflicting unverified datapoints
-    for dp in dps:
-        if dp.status in ("unofficial", "conflict") and str(dp.candidate_id) in conflict_cands:
-            dp.status = "conflict"
-            session.add(dp)
-        elif dp.status == "conflict" and str(dp.candidate_id) not in conflict_cands:
-            dp.status = "unofficial"
-            session.add(dp)
+    if auto_publish:
+        now = datetime.now(UTC)
+        for group in conflicts:
+            winner_obs = select_winning_observation(
+                group.observations, conflict_rule=conflict_rule
+            )
+            if winner_obs is None or winner_obs.id is None:
+                continue
+            winner_dp = dp_by_id.get(winner_obs.id)
+            if winner_dp is None:
+                continue
+
+            competing_before: list[dict[str, Any]] = []
+            superseded_after: list[dict[str, Any]] = []
+            for obs in group.observations:
+                if obs.id is None:
+                    continue
+                competing_dp = dp_by_id.get(obs.id)
+                if competing_dp is None:
+                    continue
+                competing_before.append(
+                    {
+                        "id": competing_dp.id,
+                        "source_id": competing_dp.source_id,
+                        "source_kind": competing_dp.source_kind,
+                        "votes": competing_dp.votes,
+                        "confidence": competing_dp.confidence,
+                        "fetched_at": competing_dp.fetched_at.isoformat(),
+                        "status": competing_dp.status,
+                    }
+                )
+                if competing_dp.id == winner_dp.id:
+                    if competing_dp.status == "conflict":
+                        competing_dp.status = "unofficial"
+                        session.add(competing_dp)
+                elif competing_dp.status in ("unofficial", "conflict"):
+                    competing_dp.status = "superseded"
+                    note_msg = (
+                        f"Superseded by #{winner_dp.id} ({winner_dp.source_id}) "
+                        f"under rule {conflict_rule}"
+                    )
+                    competing_dp.notes = (
+                        f"{competing_dp.notes}; {note_msg}" if competing_dp.notes else note_msg
+                    )
+                    session.add(competing_dp)
+                    superseded_after.append(
+                        {
+                            "id": competing_dp.id,
+                            "source_id": competing_dp.source_id,
+                            "source_kind": competing_dp.source_kind,
+                            "votes": competing_dp.votes,
+                            "status": "superseded",
+                        }
+                    )
+
+            if superseded_after:
+                # Refresh observations_by_cand entry so winner/superseded status is current
+                observations_by_cand[group.candidate_id] = [
+                    Observation(
+                        id=d.id,
+                        unit_key=unit_key,
+                        candidate_id=str(d.candidate_id),
+                        votes=d.votes,
+                        source_id=d.source_id,
+                        source_kind=d.source_kind,
+                        source_name=d.source_name,
+                        source_url=d.source_url,
+                        confidence=d.confidence,
+                        status=d.status,
+                        fetched_at=d.fetched_at,
+                    )
+                    for d in dps
+                    if str(d.candidate_id) == group.candidate_id
+                ]
+                session.add(
+                    AuditLog(
+                        action="conflict_auto_resolved",
+                        datapoint_id=winner_dp.id,
+                        actor="system",
+                        actor_role="system",
+                        before_json={
+                            "conflict_key": winner_dp.conflict_key,
+                            "rule": conflict_rule,
+                            "competing": competing_before,
+                        },
+                        after_json={
+                            "rule": conflict_rule,
+                            "winner": {
+                                "id": winner_dp.id,
+                                "source_id": winner_dp.source_id,
+                                "source_kind": winner_dp.source_kind,
+                                "votes": winner_dp.votes,
+                                "confidence": winner_dp.confidence,
+                                "status": winner_dp.status,
+                            },
+                            "superseded": superseded_after,
+                        },
+                        details=(
+                            f"Auto-resolved conflict on {unit_key} cand={group.candidate_id} "
+                            f"using rule '{conflict_rule}': winner #{winner_dp.id} "
+                            f"({winner_dp.source_id}={winner_dp.votes}) over "
+                            + ", ".join(
+                                f"#{s['id']} ({s['source_id']}={s['votes']})"
+                                for s in superseded_after
+                            )
+                        ),
+                        created_at=now,
+                    )
+                )
+    else:
+        conflict_cands = {c.candidate_id for c in conflicts}
+        # Update conflict status on conflicting unverified datapoints
+        for dp in dps:
+            if dp.status in ("unofficial", "conflict") and str(dp.candidate_id) in conflict_cands:
+                dp.status = "conflict"
+                session.add(dp)
+            elif dp.status == "conflict" and str(dp.candidate_id) not in conflict_cands:
+                dp.status = "unofficial"
+                session.add(dp)
 
     winning_votes: dict[str, int] = {}
     winners: list[Observation] = []
     for cand_key, obs_list in observations_by_cand.items():
-        win = select_winning_observation(obs_list)
+        win = select_winning_observation(obs_list, conflict_rule=conflict_rule)
         if win is not None:
             winning_votes[cand_key] = win.votes
             winners.append(win)
-
-    if not winners:
-        return
-
-    primary = max(
-        winners,
-        key=lambda o: (
-            2
-            if o.status == "verified" and o.source_kind == "official"
-            else 1
-            if o.status == "verified"
-            else 0,
-            o.confidence,
-        ),
-    )
 
     # Fetch existing row or unit metadata for registered_voters & unit_name
     existing_row = session.exec(
@@ -257,6 +358,32 @@ def apply_datapoints_for_unit(
             ResultRow.pu_code == pu_code,
         )
     ).first()
+
+    if not winners:
+        if existing_row is not None:
+            existing_row.valid_votes = 0
+            existing_row.accredited_voters = 0
+            existing_row.rejected_votes = 0
+            existing_row.units_reported = 0
+            existing_row.votes_json = {}
+            existing_row.status = "no_results"
+            existing_row.source_id = None
+            existing_row.source_name = None
+            existing_row.source_url = None
+            existing_row.confidence = 0.0
+            existing_row.updated_at = datetime.now(UTC)
+            session.add(existing_row)
+            session.flush()
+            recompute_rollups_for_branch(
+                session,
+                race_id=race_id,
+                state_slug=state_slug,
+                lga_slug=lga_slug,
+                ward_slug=ward_slug if level == "pu" else None,
+            )
+        return
+
+    primary = select_winning_observation(winners, conflict_rule=conflict_rule) or winners[0]
 
     unit_name = (
         existing_row.unit_name if existing_row else (pu_code or ward_slug or lga_slug or state_slug)
@@ -293,7 +420,7 @@ def apply_datapoints_for_unit(
         or [existing_row.rejected_votes if existing_row else 0]
     )
 
-    if conflicts:
+    if not auto_publish and conflicts:
         row_status = "conflict"
     elif all(w.status == "verified" for w in winners):
         row_status = "verified"
@@ -620,7 +747,7 @@ def _collect_sources(
         )
         .where(
             DataPoint.race_id == race_id,
-            DataPoint.status != "quarantined",
+            col(DataPoint.status).notin_(["quarantined", "retracted", "superseded"]),
         )
         .group_by(
             DataPoint.source_id,

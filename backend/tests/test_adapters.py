@@ -4,6 +4,7 @@ import json
 
 import httpx
 import pytest
+from app.config import get_settings
 from app.ingest.adapters.demo_simulator import DemoSimulatorAdapter
 from app.ingest.adapters.inec_irev import InecIrevAdapter
 from app.ingest.adapters.llm_extraction import (
@@ -192,7 +193,7 @@ def test_ingest_logs_unmapped_and_detects_conflicts(db_session: Session) -> None
     assert unmapped == 1
     assert len(db_session.exec(select(UnmappedUnit)).all()) == 1
 
-    # 2. Two sources reporting conflicting votes on PU 002 mark conflict
+    # 2. With AUTO_PUBLISH=1 (default), conflicting votes on PU 002 auto-resolve cleanly
     item_p = NormalisedResult(
         state="Lagos",
         lga="Ikeja",
@@ -224,4 +225,55 @@ def test_ingest_logs_unmapped_and_detects_conflicts(db_session: Session) -> None
         )
     ).all()
     assert len(pu2_dps) == 2
-    assert all(dp.status == "conflict" for dp in pu2_dps)
+    by_src = {dp.source_id: dp for dp in pu2_dps}
+    assert by_src[partner.id].status == "unofficial"
+    assert by_src[media.id].status == "superseded"
+
+
+def test_ingest_conflicts_wait_when_auto_publish_disabled(
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTO_PUBLISH", "0")
+    get_settings.cache_clear()
+    try:
+        normaliser = AdminUnitNormaliser()
+        partner = PartnerJsonFeedAdapter()
+        media = MediaLiveblogAdapter()
+        item_p = NormalisedResult(
+            state="Lagos",
+            lga="Ikeja",
+            ward="Demo Ward 01",
+            pu="PU 002",
+            party_votes={"APC": 310},
+            source_id=partner.id,
+            source_url="https://example-partner.org/feed.json",
+            confidence=0.88,
+        )
+        item_m = NormalisedResult(
+            state="Lagos",
+            lga="Ikeja",
+            ward="Demo Ward 01",
+            pu="PU 002",
+            party_votes={"APC": 450},
+            source_id=media.id,
+            source_url="https://example-media.ng/live",
+            confidence=0.75,
+        )
+        ingest_normalised_results(
+            db_session, adapter=partner, items=[item_p], normaliser=normaliser
+        )
+        ingest_normalised_results(
+            db_session, adapter=media, items=[item_m], normaliser=normaliser
+        )
+        pu2_dps = db_session.exec(
+            select(DataPoint).where(
+                DataPoint.state_slug == "lagos",
+                DataPoint.lga_slug == "ikeja",
+                DataPoint.pu_code == "PU 002",
+            )
+        ).all()
+        assert len(pu2_dps) == 2
+        assert all(dp.status == "conflict" for dp in pu2_dps)
+    finally:
+        get_settings.cache_clear()

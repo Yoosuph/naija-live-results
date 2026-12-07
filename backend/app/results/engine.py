@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,6 +302,26 @@ def compute_presidential_25pct_rule(
     )
 
 
+EXCLUDED_OBSERVATION_STATUSES = frozenset(
+    {"rejected", "quarantined", "retracted", "superseded"}
+)
+VALID_CONFLICT_CRITERIA = ("official", "confidence", "recent")
+
+
+def _utc_dt(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
+def parse_conflict_rule(conflict_rule: str | None = None) -> list[str]:
+    """Parse a comma-separated conflict resolution rule into ordered criteria."""
+    raw = (conflict_rule or "official,confidence,recent").strip()
+    criteria = [part.strip().lower() for part in raw.split(",") if part.strip()]
+    parsed = [c for c in criteria if c in VALID_CONFLICT_CRITERIA]
+    return parsed or list(VALID_CONFLICT_CRITERIA)
+
+
 def detect_conflicts(
     observations: Sequence[Observation],
     abs_tolerance: int = 5,
@@ -308,17 +329,19 @@ def detect_conflicts(
 ) -> list[ConflictGroup]:
     """Detect conflicts when multiple sources report differing votes beyond tolerance.
 
-    Rejected observations are ignored. If a group already has a single verified value
-    (and no conflicting verified values), it is treated as resolved rather than active.
+    Rejected, quarantined, retracted, and superseded observations are ignored.
+    If a group has an admin override or a single verified value, it is treated as resolved.
     """
     grouped: dict[tuple[str, str], list[Observation]] = defaultdict(list)
     for obs in observations:
-        if obs.status in ("rejected", "quarantined"):
+        if obs.status in EXCLUDED_OBSERVATION_STATUSES:
             continue
         grouped[(obs.unit_key, obs.candidate_id)].append(obs)
 
     conflicts: list[ConflictGroup] = []
     for (unit_key, cand_id), items in sorted(grouped.items()):
+        if any(item.source_kind == "admin" or item.source_id == "admin-override" for item in items):
+            continue
         verified_items = [item for item in items if item.status == "verified"]
         if len(verified_items) == 1:
             # Admin verified a single authoritative record for this unit+candidate
@@ -344,7 +367,7 @@ def detect_conflicts(
                     diff_votes=diff,
                     observations=sorted(
                         check_items,
-                        key=lambda o: (o.confidence, o.fetched_at),
+                        key=lambda o: (o.confidence, _utc_dt(o.fetched_at)),
                         reverse=True,
                     ),
                 )
@@ -352,23 +375,54 @@ def detect_conflicts(
     return conflicts
 
 
-def _observation_priority(obs: Observation) -> tuple[int, float, datetime]:
-    is_inec = obs.source_kind == "official" or obs.source_id == "inec-irev"
-    if obs.status == "verified" and is_inec:
+def _observation_priority(
+    obs: Observation,
+    criteria: Sequence[str] = VALID_CONFLICT_CRITERIA,
+) -> tuple[Any, ...]:
+    is_admin = obs.source_kind == "admin" or obs.source_id == "admin-override"
+    is_official = obs.source_kind == "official" or obs.source_id == "inec-irev"
+    if is_admin:
+        tier = 4
+    elif obs.status == "verified" and is_official:
         tier = 3
     elif obs.status == "verified":
         tier = 2
     else:
         tier = 1
-    return (tier, obs.confidence, obs.fetched_at)
+
+    rule_values: list[Any] = []
+    for criterion in criteria:
+        if criterion == "official":
+            rule_values.append(1 if is_official else 0)
+        elif criterion == "confidence":
+            rule_values.append(float(obs.confidence))
+        elif criterion == "recent":
+            rule_values.append(_utc_dt(obs.fetched_at))
+
+    # Lowest datapoint id breaks exact ties
+    tie_id = -(obs.id if obs.id is not None else 10**18)
+    return (tier, *rule_values, tie_id)
 
 
-def select_winning_observation(observations: Sequence[Observation]) -> Observation | None:
-    """Apply display merge rule: verified INEC > verified other > highest-confidence unofficial."""
-    active = [obs for obs in observations if obs.status not in ("rejected", "quarantined")]
+def select_winning_observation(
+    observations: Sequence[Observation],
+    conflict_rule: str | None = None,
+) -> Observation | None:
+    """Apply merge & conflict resolution rule.
+
+    Priority:
+      1. Admin override (source_kind='admin' / source_id='admin-override')
+      2. Verified INEC > Verified other
+      3. Configurable criteria (default 'official,confidence,recent')
+      4. Lowest datapoint id
+
+    Observations with status in ('rejected', 'quarantined', 'retracted', 'superseded') never win.
+    """
+    active = [obs for obs in observations if obs.status not in EXCLUDED_OBSERVATION_STATUSES]
     if not active:
         return None
-    return max(active, key=_observation_priority)
+    criteria = parse_conflict_rule(conflict_rule)
+    return max(active, key=lambda obs: _observation_priority(obs, criteria))
 
 
 @dataclass(frozen=True, slots=True)

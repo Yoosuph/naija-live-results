@@ -84,6 +84,16 @@ class Settings(BaseSettings):
     CIRCUIT_FAILURE_THRESHOLD: int = 3
     CIRCUIT_RECOVERY_TIMEOUT_SECONDS: float = 60.0
 
+    # Auto-publish & conflict resolution
+    AUTO_PUBLISH: bool = True
+    CONFLICT_RULE: str = "official,confidence,recent"
+
+    # Privacy-friendly first-party analytics
+    ANALYTICS_RESPECT_DNT: bool = True
+    ANALYTICS_RAW_RETENTION_DAYS: int = 30
+    TRUSTED_PROXY_HOPS: int = 2
+    ANALYTICS_INTERNAL_HOSTS: str = "results-web-um9l.onrender.com"
+
     # Optional LLM extractor
     LLM_API_KEY: str | None = None
     LLM_BASE_URL: str | None = None

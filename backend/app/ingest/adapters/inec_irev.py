@@ -16,7 +16,7 @@ class InecIrevAdapter(SourceAdapter):
     """
 
     id = "inec-irev"
-    name = "INEC IReV Portal (Stub)"
+    name = "INEC IReV"
     kind = "official"
     base_url = "https://www.inecelectionresults.ng"
 
