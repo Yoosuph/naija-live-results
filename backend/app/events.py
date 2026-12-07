@@ -164,7 +164,8 @@ class EventBroadcaster:
             self._listener_stop.set()
         if self._listener_task is not None:
             self._listener_task.cancel()
-            with suppress(asyncio.CancelledError):
+            # A listener that already died (e.g. Redis timeout) must not fail shutdown.
+            with suppress(asyncio.CancelledError, Exception):
                 await self._listener_task
             self._listener_task = None
         self._redis_listener_active = False
