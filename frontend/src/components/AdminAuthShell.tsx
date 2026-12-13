@@ -10,7 +10,7 @@ export const ADMIN_SESSION_TOKEN_KEY = `${brand.storageKeyPrefix}_admin_jwt`;
 export const ADMIN_SESSION_USER_KEY = `${brand.storageKeyPrefix}_admin_user`;
 
 interface AdminAuthShellProps {
-  activeTab: "analytics" | "data-health";
+  activeTab: "analytics" | "data-health" | "agents" | "election-days";
   title: string;
   subtitle: string;
   headerActions?: (ctx: {
@@ -147,6 +147,26 @@ export function AdminAuthShell({
                 }`}
               >
                 Data health
+              </Link>
+              <Link
+                href="/admin/agents"
+                className={`py-1 ${
+                  activeTab === "agents"
+                    ? "font-bold text-[#000000] border-b-2 border-[#333333]"
+                    : "text-[#4774CC] hover:underline"
+                }`}
+              >
+                Agents
+              </Link>
+              <Link
+                href="/admin/election-days"
+                className={`py-1 ${
+                  activeTab === "election-days"
+                    ? "font-bold text-[#000000] border-b-2 border-[#333333]"
+                    : "text-[#4774CC] hover:underline"
+                }`}
+              >
+                Election days
               </Link>
             </nav>
 
