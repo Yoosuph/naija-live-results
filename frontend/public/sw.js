@@ -2,7 +2,6 @@ const CACHE_VERSION = "nlr-shell-v1";
 
 const PRECACHE_URLS = [
   "/",
-  "/2027/presidential",
   "/about",
   "/geo/nigeria-states.geojson",
   "/brand/logo.webp",

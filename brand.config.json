@@ -1,8 +1,8 @@
 {
   "$schema": "./brand.schema.json",
-  "productName": "Naija Live",
-  "shortName": "Naija Live",
-  "tagline": "Nigeria election results, live",
+  "productName": "PDP Jigawa Situation Room",
+  "shortName": "Situation Room",
+  "tagline": "Jigawa election-day reports",
   "domain": "naijalive.example",
   "domainNote": "Placeholder RFC 2606 domain — replace with the live production domain before release.",
   "contactEmail": "editorial@naijalive.example",
@@ -16,8 +16,8 @@
   },
   "social": {
     "titleTemplate": "%s | {productName}",
-    "defaultTitle": "{productName} | {tagline} (Demo)",
-    "description": "Live Nigerian election results dashboard tracking states, LGAs, wards, polling units, and Constitution s.134(2) 25% thresholds. Demo platform.",
+    "defaultTitle": "{productName}",
+    "description": "Private PDP situation room for Jigawa State.",
     "twitterHandle": ""
   },
   "credits": {

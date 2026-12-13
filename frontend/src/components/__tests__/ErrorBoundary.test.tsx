@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import AppError from "@/app/error";
+import AppError from "@/app/(site)/error";
 import { SectionErrorBoundary } from "../SectionErrorBoundary";
 
 let shouldThrow = true;

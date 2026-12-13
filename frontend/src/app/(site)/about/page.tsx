@@ -4,7 +4,7 @@ import adminUnitsJson from "@/data/admin-units.json";
 import { brand } from "@/lib/brand";
 import { formatNumber } from "@/lib/format";
 import type { AdminUnitsMap } from "@/lib/types";
-import coverageJson from "../../../public/geo/pus/coverage.json";
+import coverageJson from "../../../../public/geo/pus/coverage.json";
 
 export const metadata: Metadata = {
   title: "Methodology & Legal Notice",

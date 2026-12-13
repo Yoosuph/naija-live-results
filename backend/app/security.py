@@ -176,6 +176,7 @@ def _security_headers_for_path(path: str, settings: Settings) -> list[tuple[byte
         (b"x-content-type-options", b"nosniff"),
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
         (b"x-frame-options", b"DENY"),
+        (b"x-robots-tag", b"noindex, nofollow"),
         (b"content-security-policy", csp.encode("latin-1")),
     ]
     if settings.is_production:
