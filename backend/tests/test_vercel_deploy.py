@@ -80,3 +80,13 @@ def test_on_vercel_startup_refuses_local_disk(overrides: dict[str, str], message
     with pytest.raises(RuntimeError, match=message):
         validate_startup_security(Settings(**{**base, **overrides}), on_vercel=True)
     validate_startup_security(Settings(**base), on_vercel=True)  # Postgres + Blob is fine
+
+
+def test_build_step_migrates_over_the_direct_connection_when_neon_provides_one() -> None:
+    from scripts.vercel_build import migration_env
+
+    env = {"DATABASE_URL": "postgresql://pooled", "DATABASE_URL_UNPOOLED": "postgresql://direct"}
+    assert migration_env(env)["DATABASE_URL"] == "postgresql://direct"
+    assert (
+        migration_env({"DATABASE_URL": "postgresql://only"})["DATABASE_URL"] == "postgresql://only"
+    )

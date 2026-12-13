@@ -23,6 +23,14 @@ def decide(env: Mapping[str, str]) -> Literal["migrate", "skip", "error"]:
     return "migrate"
 
 
+def migration_env(env: Mapping[str, str]) -> dict[str, str]:
+    """Migrations use Neon's direct (unpooled) connection when it is available."""
+    result = dict(env)
+    if env.get("DATABASE_URL_UNPOOLED"):
+        result["DATABASE_URL"] = env["DATABASE_URL_UNPOOLED"]
+    return result
+
+
 def main() -> int:
     action = decide(os.environ)
     if action == "skip":
@@ -33,7 +41,7 @@ def main() -> int:
         return 1
     for step in (["-m", "alembic", "upgrade", "head"], ["-m", "app.bootstrap"]):
         print(f"vercel_build: python {' '.join(step)}")
-        subprocess.run([sys.executable, *step], check=True)
+        subprocess.run([sys.executable, *step], check=True, env=migration_env(os.environ))
     return 0
 
 
