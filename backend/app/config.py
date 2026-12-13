@@ -94,6 +94,14 @@ class Settings(BaseSettings):
     TRUSTED_PROXY_HOPS: int = 2
     ANALYTICS_INTERNAL_HOSTS: str = "results-web-um9l.onrender.com"
 
+    # Situation room: field agents
+    AGENT_TOKEN_HOURS: int = 168
+    AGENT_MAX_FAILED_PINS: int = 5
+    AGENT_LOCKOUT_BASE_SECONDS: int = 900
+    AGENT_LOCKOUT_MAX_SECONDS: int = 14400
+    RATE_LIMIT_AGENT_LOGIN_PER_MINUTE: int = 300
+    RATE_LIMIT_AGENT_PER_MINUTE: int = 60
+
     # Situation room checks
     TURNOUT_FLAG_THRESHOLD: float = 0.9
     CHECKIN_FAR_METRES: float = 1000.0

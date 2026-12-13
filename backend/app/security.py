@@ -156,6 +156,16 @@ def _client_ip(scope: Scope) -> str:
     return resolve_client_ip_from_scope(scope)
 
 
+def _agent_rate_subject(scope: Scope) -> str | None:
+    """Agent id from a valid agent bearer token, so agents behind one NAT IP are limited apart."""
+    from app.situation.agent_auth import agent_rate_subject
+
+    for raw_name, raw_val in scope.get("headers", []):
+        if raw_name.lower() == b"authorization":
+            return agent_rate_subject(raw_val.decode("latin-1"))
+    return None
+
+
 def _security_headers_for_path(path: str, settings: Settings) -> list[tuple[bytes, bytes]]:
     if path.startswith("/docs") or path.startswith("/redoc"):
         csp = "frame-ancestors 'none'"
@@ -250,10 +260,28 @@ class SecurityMiddleware:
             and path not in ("/healthz", "/readyz", "/metrics")
         ):
             ip = _client_ip(scope)
+            agent_sub = (
+                _agent_rate_subject(scope)
+                if path.startswith("/api/agent/") and path != "/api/agent/login"
+                else None
+            )
             if path == "/api/auth/login":
                 allowed, _, retry_after = self._rate_limiter.check(
                     f"login:{ip}",
                     limit=settings.RATE_LIMIT_LOGIN_PER_MINUTE,
+                    window_seconds=60,
+                )
+            elif path == "/api/agent/login":
+                # Many agents share carrier NAT IPs; per-phone lockout guards the PINs.
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"agent-login:{ip}",
+                    limit=settings.RATE_LIMIT_AGENT_LOGIN_PER_MINUTE,
+                    window_seconds=60,
+                )
+            elif agent_sub is not None:
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"agent:{agent_sub}",
+                    limit=settings.RATE_LIMIT_AGENT_PER_MINUTE,
                     window_seconds=60,
                 )
             else:
