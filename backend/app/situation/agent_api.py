@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, StringConstraints
-from sqlmodel import Session
+from sqlalchemy import func, or_
+from sqlmodel import Session, col, select
 
 from app.auth import AccountLockedError, InvalidCredentialsError
 from app.cache import ADMIN_CACHE_CONTROL
 from app.db import get_session
-from app.models import Agent
+from app.models import Agent, Evidence, Report
 from app.situation.agent_auth import (
     DeviceMismatchError,
     authenticate_agent,
@@ -20,6 +21,8 @@ from app.situation.agent_auth import (
 )
 from app.situation.ballot import open_day, race_payload, races_for_unit
 from app.situation.codes import REPORT_TYPES_BY_ROLE, resolve_unit
+from app.situation.report_schemas import ReportIn
+from app.situation.reports import ReportError, submit_report
 
 
 def _no_store(response: Response) -> None:
@@ -121,3 +124,66 @@ def agent_login(body: LoginIn, session: SessionDep, response: Response) -> dict[
 @router.get("/me")
 def agent_me(agent: AgentDep, session: SessionDep) -> dict[str, Any]:
     return me_payload(session, agent)
+
+
+def report_ack(report: Report, created: bool) -> dict[str, Any]:
+    return {
+        "uuid": report.uuid,
+        "flags": report.flags,
+        "server_time": report.server_time,
+        "created": created,
+    }
+
+
+def post_report_for(
+    session: Session, *, agent: Agent, body: ReportIn, entered_by: Agent | None, response: Response
+) -> dict[str, Any]:
+    try:
+        report, created = submit_report(session, agent=agent, body=body, entered_by=entered_by)
+    except ReportError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return report_ack(report, created)
+
+
+@router.post("/reports", status_code=status.HTTP_201_CREATED)
+def post_report(
+    body: ReportIn, agent: AgentDep, session: SessionDep, response: Response
+) -> dict[str, Any]:
+    return post_report_for(session, agent=agent, body=body, entered_by=None, response=response)
+
+
+@router.get("/reports")
+def list_my_reports(
+    agent: AgentDep,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[dict[str, Any]]:
+    reports = session.exec(
+        select(Report)
+        .where(or_(Report.agent_id == agent.id, Report.entered_by_agent_id == agent.id))
+        .order_by(col(Report.server_time).desc(), col(Report.id).desc())
+        .limit(limit)
+    ).all()
+    uuids = [r.uuid for r in reports]
+    counts = dict(
+        session.exec(
+            select(Evidence.report_uuid, func.count())
+            .where(col(Evidence.report_uuid).in_(uuids))
+            .group_by(Evidence.report_uuid)
+        ).all()
+    )
+    return [
+        {
+            "uuid": r.uuid,
+            "type": r.report_type,
+            "race_id": r.race_id,
+            "unit_code": r.unit_code,
+            "server_time": r.server_time,
+            "flags": r.flags,
+            "supersedes_uuid": r.supersedes_uuid,
+            "evidence_count": counts.get(r.uuid, 0),
+            "entered_by_agent_id": r.entered_by_agent_id,
+        }
+        for r in reports
+    ]
