@@ -209,7 +209,7 @@ for disputed units and type the figures into `IrevFigures`, which then drives mi
 7. **Evidence packs and hardening** — ZIP/PDF export, audit review, security pass.
 
 ## 13. Calls I made (check these)
-- Work on branch `situation-room-jigawa`; the public product stays on `main`.
+- Work in the separate repo `pdp-jigawa-situation-room`; `naija-live-results` stays untouched.
 - PWA, not a Play Store app.
 - Both election days supported; governorship is the headline race.
 - English only; no SMS; hosted on AWS — all three decided by you on 2026-12-13.
