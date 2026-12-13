@@ -152,7 +152,7 @@ supervisors are a separate `Agent` table with a scoped assignment (PU, ward or L
 ### 7.2 Rules
 - **Append-only.** No report is ever updated or deleted; a correction is a new report with `supersedes`. Staff see the history.
 - **Evidence integrity.** SHA-256 of the received bytes computed on arrival, stored with server time; originals in
-  object storage (Amazon S3 in production, local disk in dev) with write-once keys; previews separate.
+  object storage (private Vercel Blob in production, local disk in dev) with write-once keys; previews separate.
 - **Checks producing flags (reuse `ingest/anomalies.py` / `results/engine.py` style pure functions):**
   over-voting (total used > accredited), accredited > registered, party votes ≠ total valid, valid + rejected ≠ total used,
   turnout above a configurable threshold (default 90%), result from a PU with an open Critical incident,
@@ -195,7 +195,7 @@ for disputed units and type the figures into `IrevFigures`, which then drives mi
 
 ## 11. Security and operations
 - All routes behind auth; `noindex`; strict CORS; existing security headers, rate limits and body limits; uploads type/size checked.
-- Hosted on **AWS** (decided): Postgres on RDS, Redis on ElastiCache (pub/sub for SSE across workers), evidence in S3 (versioning + object lock for write-once), containers from the existing Dockerfiles. Infrastructure setup and backups are part of phase 7.
+- Hosted on **Vercel** (decided 2026-12-13, replacing AWS): the API (FastAPI) and the website (Next.js) are two Vercel projects; Postgres on Neon, evidence in a private Vercel Blob store (write-once keys, SHA-256 recorded on arrival), Redis on Upstash (shared rate limits, pub/sub for live updates across function instances). Pro plan for 15 MB evidence uploads. Setup: `docs/deploy-vercel.md`. Backups are part of phase 7.
 - Daily DB backup and evidence bucket replication during the election window.
 - Remove public analytics tracker and public pages from this branch.
 
@@ -212,7 +212,7 @@ for disputed units and type the figures into `IrevFigures`, which then drives mi
 - Work in the separate repo `pdp-jigawa-situation-room`; `naija-live-results` stays untouched.
 - PWA, not a Play Store app.
 - Both election days supported; governorship is the headline race.
-- English only; no SMS; hosted on AWS — all three decided by you on 2026-12-13.
+- English only; no SMS — decided by you on 2026-12-13. Hosting: AWS at first, then changed by you the same day to Vercel.
 - Principal view shows no agent personal data.
 - IReV comparison is manual entry in v1.
 - Registered voters per PU entered by agents from the EC8A, not pre-filled from demo data.
