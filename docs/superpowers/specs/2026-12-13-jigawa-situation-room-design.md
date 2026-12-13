@@ -19,7 +19,7 @@ discrepancies backed by photographed result sheets.
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- Agent app for polling-unit, ward and LGA agents: works on cheap Android phones, offline-first, English + Hausa.
+- Agent app for polling-unit, ward and LGA agents: works on cheap Android phones, offline-first, English only.
 - Full election-day timeline per polling unit: check-in → opening → accreditation → incidents → close → EC8A result.
 - Collation monitoring: EC8B (ward), EC8C (LGA), EC8D (state) figures compared against the sum of our EC8As.
 - Situation room dashboard in this platform's existing design, Jigawa only, with a big-screen **Principal view** for the candidate.
@@ -30,7 +30,8 @@ discrepancies backed by photographed result sheets.
 - Anything public. No public pages, no SEO, no public results.
 - Other states. National results, the presidential 25%-in-24-states tracker, public analytics.
 - Automatic reading of INEC IReV result-sheet images (see §9 — manual entry in v1, OCR is a stretch goal).
-- SMS reporting gateway (v1 fallback is a supervisor entering on the agent's behalf by phone; see §6.6).
+- SMS reporting — decided against: all reporting goes through the platform (no-data fallback is supervisor proxy entry, §6.6).
+- Hausa or other languages (decided: English only; all agent strings live in one dictionary so a translation, e.g. via Google Translate, can be added later).
 - Native Play Store app.
 
 **Anti-goals — failure even if it works**
@@ -127,12 +128,12 @@ supervisors are a separate `Agent` table with a scoped assignment (PU, ward or L
 - App shell cached by the service worker so the app opens with no signal. (The current `ServiceWorkerRegistrar` only registers in production builds — offline testing must use a production build.)
 
 ### 6.5 Language and usability
-- English and Hausa, toggle on the login screen. Hausa strings drafted by us and **must be reviewed by a native speaker** before training.
+- English only (decided 2026-12-13). All agent UI strings in one dictionary file so a translation can be added later without touching screens.
 - Large tap targets, numeric keypads, one task per screen, works on Android 8+ Chrome at 360px width.
 
 ### 6.6 No-data fallback
 - Agent calls their ward supervisor, who enters the report as **proxy** (marked "entered by supervisor X on behalf of agent Y").
-  Photo follows when the agent gets signal. SMS gateway is a later phase.
+  Photo follows when the agent gets signal. No SMS channel (decided).
 
 ## 7. Backend
 
@@ -151,7 +152,7 @@ supervisors are a separate `Agent` table with a scoped assignment (PU, ward or L
 ### 7.2 Rules
 - **Append-only.** No report is ever updated or deleted; a correction is a new report with `supersedes`. Staff see the history.
 - **Evidence integrity.** SHA-256 of the received bytes computed on arrival, stored with server time; originals in
-  object storage (S3-compatible in production, local disk in dev) with write-once keys; previews separate.
+  object storage (Amazon S3 in production, local disk in dev) with write-once keys; previews separate.
 - **Checks producing flags (reuse `ingest/anomalies.py` / `results/engine.py` style pure functions):**
   over-voting (total used > accredited), accredited > registered, party votes ≠ total valid, valid + rejected ≠ total used,
   turnout above a configurable threshold (default 90%), result from a PU with an open Critical incident,
@@ -194,13 +195,13 @@ for disputed units and type the figures into `IrevFigures`, which then drives mi
 
 ## 11. Security and operations
 - All routes behind auth; `noindex`; strict CORS; existing security headers, rate limits and body limits; uploads type/size checked.
-- Postgres + Redis (pub/sub for SSE across workers) + object storage. Docker Compose already in repo; hosting choice and backups are a deployment task.
+- Hosted on **AWS** (decided): Postgres on RDS, Redis on ElastiCache (pub/sub for SSE across workers), evidence in S3 (versioning + object lock for write-once), containers from the existing Dockerfiles. Infrastructure setup and backups are part of phase 7.
 - Daily DB backup and evidence bucket replication during the election window.
 - Remove public analytics tracker and public pages from this branch.
 
 ## 12. Build order (phases)
 1. **Foundation** — Jigawa-only scope (real geography seed, no demo numbers), private app shell, staff roles, `ElectionDay`/race/party config, Postgres readiness.
-2. **Agents and agent app** — agent model, CSV import + assignment, login/device binding, PWA with offline outbox, all PU report types, Hausa/English. (Needed first for training.)
+2. **Agents and agent app** — agent model, CSV import + assignment, login/device binding, PWA with offline outbox, all PU report types, English. (Needed first for training.)
 3. **Evidence** — uploads, hashing, storage, previews.
 4. **Situation room** — results aggregation + flags, coverage, incidents queue, Principal view, live stream.
 5. **Collation** — ward/LGA agent reports, discrepancy tables, IReV manual entry.
@@ -211,8 +212,7 @@ for disputed units and type the figures into `IrevFigures`, which then drives mi
 - Work on branch `situation-room-jigawa`; the public product stays on `main`.
 - PWA, not a Play Store app.
 - Both election days supported; governorship is the headline race.
-- English + Hausa; Hausa reviewed by you before training.
-- No SMS gateway in v1; supervisor proxy entry instead.
+- English only; no SMS; hosted on AWS — all three decided by you on 2026-12-13.
 - Principal view shows no agent personal data.
 - IReV comparison is manual entry in v1.
 - Registered voters per PU entered by agents from the EC8A, not pre-filled from demo data.

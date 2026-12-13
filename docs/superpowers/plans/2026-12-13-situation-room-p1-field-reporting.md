@@ -19,7 +19,7 @@
 - Reports are append-only: no update/delete endpoint for `Report` or `Evidence`, except the rehearsal wipe (logged).
 - Agent tokens write only to the agent's own assignment; scope is taken from the token's agent, never from the request body.
 - Agent personal data (names, phones, PINs) never appears in logs; PINs are returned exactly once (import / reset response).
-- UI copy in British English; agent UI in English and Hausa (Hausa marked draft for native-speaker review).
+- UI copy in British English. Agent UI is English only; every agent string lives in `frontend/src/agent/i18n/en.ts` so a translation can be added later. No SMS channel. Production hosting is AWS (S3 evidence store arrives in P5; keep storage behind `EvidenceStore`).
 - Footer credit `Crafted and Designed by InnovaTech` stays on site pages. Pages are `noindex`.
 - Quality gates (all must pass at the end of every task that touches them): backend `ruff check .` and `pytest`; frontend `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
@@ -444,16 +444,16 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 ### Task 11: Agent client libraries (session, API, i18n, checks, outbox)
 
 **Files:**
-- Create: `frontend/src/agent/types.ts`, `session.ts`, `agent-api.ts`, `i18n/en.ts`, `i18n/ha.ts`, `i18n/index.ts`, `checks.ts`, `image.ts`, `outbox.ts`, and tests `frontend/src/agent/__tests__/{i18n,checks,image,outbox,agent-api}.test.ts`
+- Create: `frontend/src/agent/types.ts`, `session.ts`, `agent-api.ts`, `i18n/en.ts`, `i18n/index.ts`, `checks.ts`, `image.ts`, `outbox.ts`, and tests `frontend/src/agent/__tests__/{i18n,checks,image,outbox,agent-api}.test.ts`
 - Modify: `frontend/package.json` (dev dep `fake-indexeddb`)
 
 **Interfaces:**
 - Consumes: backend JSON from Tasks 5, 7, 8, 9.
 - Produces:
   - `types.ts`: `AgentMe`, `RaceBallot`, `ReportType`, `ReportIn`, `ReportAck`, `MyReport`, `TeamMember` mirroring the backend shapes exactly (snake_case keys as sent).
-  - `session.ts`: `requestPersistentStorage(): Promise<boolean>` (calls `navigator.storage.persist()` when available; called after login so Chrome does not evict queued evidence); `getDeviceId(): string` (localStorage `pdp-agent-device-id`, created with `crypto.randomUUID()` once); `getToken()/setToken(t)/clearToken()` (`pdp-agent-token`); `getCachedMe()/setCachedMe(me)` (`pdp-agent-me`); `getLang()/setLang(l: "en" | "ha")` (`pdp-agent-lang`).
+  - `session.ts`: `requestPersistentStorage(): Promise<boolean>` (calls `navigator.storage.persist()` when available; called after login so Chrome does not evict queued evidence); `getDeviceId(): string` (localStorage `pdp-agent-device-id`, created with `crypto.randomUUID()` once); `getToken()/setToken(t)/clearToken()` (`pdp-agent-token`); `getCachedMe()/setCachedMe(me)` (`pdp-agent-me`).
   - `agent-api.ts`: `class AgentApiError extends Error { status: number; isNetwork: boolean }`; `login(phone, pin) → { access_token, me }`; `fetchMe()`; `postReport(body: ReportIn, proxyAgentId?: number) → ReportAck`; `putEvidence(meta: {uuid, reportUuid, kind, variant, contentType, captureTime?}, blob: Blob)`; `listMyReports()`; `fetchTeam()`; `fetchProxyBallot(agentId)`. All send `Authorization` and `X-Device-ID`; base URL from `getApiBaseUrl()` in `@/lib/api`.
-  - `i18n`: `type MessageKey = keyof typeof en`; `t(lang, key, vars?: Record<string, string | number>): string` with `{name}` interpolation; `ha.ts` begins `// DRAFT — must be reviewed by a native Hausa speaker before agent training.` and is typed `Record<MessageKey, string>`.
+  - `i18n`: `type MessageKey = keyof typeof en`; `t(key: MessageKey, vars?: Record<string, string | number>): string` with `{name}` interpolation. No language switch.
   - `checks.ts`: `resultFlags(f: { registered, accredited, rejected, total_valid, total_used, votes: Record<string, number> }, turnoutThreshold = 0.9): string[]` — same codes and order as backend Task 3.
   - `image.ts`: `fitWithin(w: number, h: number, max: number): { width: number; height: number }`; `compressImage(file: Blob, max = 1600, quality = 0.7): Promise<Blob>` (canvas → `image/jpeg`).
   - `outbox.ts` (IndexedDB db `pdp-agent-outbox` v1, stores `reports` and `evidence` keyed by `uuid`):
@@ -463,7 +463,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
     - `useOutbox()` React hook (in `outbox.ts` or `useOutbox.ts`) exposing `{ pending, failed, flushing, flushNow }`, flushing on mount, on the `online` event, every 30 s and after each enqueue.
 
 - [ ] **Step 1: Write failing tests:**
-  - `i18n.test.ts`: `Object.keys(ha)` equals `Object.keys(en)`; no empty values; `t("en", "outbox.waiting", { n: 3 })` returns `"3 waiting to send"`.
+  - `i18n.test.ts`: no empty values in `en`; `t("outbox.waiting", { n: 3 })` returns `"3 waiting to send"`; a missing var leaves `{n}` visible rather than throwing.
   - `checks.test.ts`: the same seven `Figures` cases as backend Task 3 give identical arrays.
   - `image.test.ts`: `fitWithin(4000, 3000, 1600)` → `{1600, 1200}`; `fitWithin(800, 600, 1600)` → unchanged; `fitWithin(3000, 4000, 1600)` → `{1200, 1600}`.
   - `outbox.test.ts` (`import "fake-indexeddb/auto"`, fake api):
@@ -477,9 +477,9 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
     - `concurrent flush calls send each item once`
   - `agent-api.test.ts`: `postReport` sends `X-Device-ID` and bearer token; a `fetch` rejection becomes `AgentApiError` with `isNetwork: true`.
 - [ ] **Step 2: Run** `npx vitest run src/agent` — Expected: FAIL.
-- [ ] **Step 3: Implement** per Interfaces (`npm i -D fake-indexeddb`). Draft Hausa strings for every key.
+- [ ] **Step 3: Implement** per Interfaces (`npm i -D fake-indexeddb`).
 - [ ] **Step 4: Run** `npx vitest run src/agent && npm run typecheck && npm run lint` — Expected: PASS.
-- [ ] **Step 5: Commit** — `git commit -m "agent: session, API client, en/ha i18n, checks and offline outbox"`
+- [ ] **Step 5: Commit** — `git commit -m "agent: session, API client, string dictionary, checks and offline outbox"`
 
 ---
 
@@ -492,7 +492,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 - Consumes: Task 11 libs.
 - Produces:
   - **The whole agent app is one route, `/agent`** (static, `dynamic = "force-static"`), so a single cached page plus its chunks works fully offline — including forms never opened before. Screens are switched client-side by the URL hash, never by Next navigation: `route.ts` exports `type AgentRoute = { view: "login" } | { view: "home" } | { view: "report"; type: ReportType; proxy?: number } | { view: "reports" } | { view: "team" }`, `parseRoute(hash: string): AgentRoute` (`""`/`"#/"` → home; `"#/report/incident?proxy=12"` → report incident proxy 12; unknown → home) and `routeHref(r: AgentRoute): string`; `AgentApp` listens to `hashchange`. Form components are imported statically (no `next/dynamic`/lazy) so all code arrives with the first online visit. No site header/footer, mobile-first at 360 px, tap targets ≥ 44 px, numeric inputs `inputMode="numeric"`, labels via `t()`.
-  - `AgentShell`: top bar ("PDP Situation Room · Agent", EN/HA toggle), `UnofficialBanner` (`rehearsal` when `me.election_day.status === "rehearsal"`), `OutboxBar`. Shows the login view when no token.
+  - `AgentShell`: top bar ("PDP Situation Room · Agent"), `UnofficialBanner` (`rehearsal` when `me.election_day.status === "rehearsal"`), `OutboxBar`. Shows the login view when no token.
   - `OutboxBar({ pending, failed, onRetry })`: "All sent" / "{n} waiting to send" / "{n} could not be sent — tap to see why".
   - Login: phone + 6-digit PIN; shows the server messages for 401/423 (with minutes remaining) and 403 device mismatch; on success stores token and `me`, calls `requestPersistentStorage()`, goes to home.
   - Home: unit card (`name`, code, ward, LGA), election day + status, checklist of `me.report_types` with a ✓ and WAT time for the latest submitted of each type (from `listMyReports` merged with outbox), "Report an incident" always prominent; for ward/lga agents a "My team" link. When `me.election_day` is null: "Reporting is not open yet".
