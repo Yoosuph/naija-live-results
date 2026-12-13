@@ -35,7 +35,7 @@ AgentDep = Annotated[Agent, Depends(get_current_agent)]
 class LoginIn(BaseModel):
     phone: Annotated[str, StringConstraints(max_length=32)]
     pin: Annotated[str, StringConstraints(max_length=12)]
-    device_id: Annotated[str, StringConstraints(min_length=8, max_length=128)]
+    device_id: Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
 
 def unit_payload(session: Session, code: str) -> dict[str, Any]:

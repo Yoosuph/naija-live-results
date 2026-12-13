@@ -14,7 +14,7 @@ from app.auth import require_role
 from app.cache import ADMIN_CACHE_CONTROL
 from app.db import get_session
 from app.models import AdminUser, Candidate, Constituency, Election, ElectionDay, Race, Report
-from app.situation import audit
+from app.situation import admin_agents, audit
 from app.situation.ballot import (
     CONSTITUENCY_OFFICES,
     OFFICE_SCOPE,
@@ -246,3 +246,7 @@ def add_race(slug: str, body: RaceIn, session: SessionDep, user: AdminDep) -> di
     session.commit()
     session.refresh(race)
     return race_payload(session, race)
+
+
+# Agent administration routes share this router's prefix and no-store header.
+router.include_router(admin_agents.router)
