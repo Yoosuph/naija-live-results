@@ -22,7 +22,7 @@ from app.situation.agent_auth import (
     get_current_agent,
 )
 from app.situation.ballot import open_day, race_payload, races_for_unit
-from app.situation.codes import REPORT_TYPES_BY_ROLE, resolve_unit
+from app.situation.codes import REPORT_TYPES_BY_ROLE, lga_code_of, resolve_unit, ward_code_of
 from app.situation.evidence import EvidenceError, EvidenceStore, get_evidence_store, save_evidence
 from app.situation.report_schemas import ReportIn
 from app.situation.reports import ReportError, submit_report
@@ -240,3 +240,99 @@ async def put_evidence(
         "size_bytes": evidence.size_bytes,
         "created": created,
     }
+
+
+def supervises(supervisor: Agent, target: Agent) -> bool:
+    """Ward supervisors cover PU agents in their ward; LGA coordinators cover PU and ward agents."""
+    if supervisor.id == target.id or not target.is_active:
+        return False
+    if supervisor.role == "ward" and target.role == "pu":
+        return ward_code_of(target.assignment_code) == supervisor.assignment_code
+    if supervisor.role == "lga" and target.role in ("pu", "ward"):
+        return lga_code_of(target.assignment_code) == supervisor.assignment_code
+    return False
+
+
+def _require_supervisor(agent: Agent) -> None:
+    if agent.role not in ("ward", "lga"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only ward and LGA supervisors have a team",
+        )
+
+
+def _supervised_target(session: Session, supervisor: Agent, agent_id: int) -> Agent:
+    _require_supervisor(supervisor)
+    target = session.get(Agent, agent_id)
+    if target is None or not supervises(supervisor, target):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="This agent is not in your team"
+        )
+    return target
+
+
+@router.get("/team")
+def my_team(agent: AgentDep, session: SessionDep) -> list[dict[str, Any]]:
+    _require_supervisor(agent)
+    roles = ("pu",) if agent.role == "ward" else ("pu", "ward")
+    candidates = session.exec(
+        select(Agent)
+        .where(
+            Agent.is_active == True,  # noqa: E712
+            col(Agent.role).in_(roles),
+            col(Agent.assignment_code).startswith(f"{agent.assignment_code}/"),
+        )
+        .order_by(col(Agent.assignment_code), col(Agent.id))
+    ).all()
+    members = [m for m in candidates if supervises(agent, m)]
+
+    latest: dict[int, Report] = {}
+    with_result: set[int] = set()
+    day = open_day(session)
+    if day is not None and members:
+        reports = session.exec(
+            select(Report)
+            .where(
+                Report.election_day_id == day.id,
+                col(Report.agent_id).in_([m.id for m in members]),
+            )
+            .order_by(col(Report.server_time).desc(), col(Report.id).desc())
+        ).all()
+        for report in reports:
+            latest.setdefault(report.agent_id, report)
+            if report.report_type in ("result", "collation"):
+                with_result.add(report.agent_id)
+
+    items = []
+    for member in members:
+        unit = resolve_unit(session, member.assignment_code)
+        last = latest.get(member.id or 0)
+        items.append(
+            {
+                "id": member.id,
+                "full_name": member.full_name,
+                "phone": member.phone,
+                "role": member.role,
+                "assignment_code": member.assignment_code,
+                "unit_name": unit.name if unit else None,
+                "is_reserve": member.is_reserve,
+                "last_report_type": last.report_type if last else None,
+                "last_report_at": last.server_time if last else None,
+                "has_result": (member.id or 0) in with_result,
+            }
+        )
+    return items
+
+
+@router.get("/proxy/{agent_id}/ballot")
+def proxy_ballot(agent_id: int, agent: AgentDep, session: SessionDep) -> dict[str, Any]:
+    target = _supervised_target(session, agent, agent_id)
+    return ballot_payload(session, target)
+
+
+@router.post("/proxy/{agent_id}/reports", status_code=status.HTTP_201_CREATED)
+def post_proxy_report(
+    agent_id: int, body: ReportIn, agent: AgentDep, session: SessionDep, response: Response
+) -> dict[str, Any]:
+    target = _supervised_target(session, agent, agent_id)
+    return post_report_for(session, agent=target, body=body, entered_by=agent, response=response)
