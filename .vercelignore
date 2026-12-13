@@ -1,0 +1,23 @@
+# Vercel uploads the whole repo for both projects (the web build reads brand.config.json
+# from the root). Keep out local data, secrets, dependencies and build output.
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+.superpowers
+.vercel
+node_modules
+**/node_modules
+backend/.venv
+backend/data
+backend/.pytest_cache
+backend/.ruff_cache
+**/__pycache__
+frontend/.next
+frontend/test-results
+frontend/playwright-report
+*.db
+*.db-shm
+*.db-wal
