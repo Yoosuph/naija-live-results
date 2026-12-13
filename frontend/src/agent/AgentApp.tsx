@@ -5,7 +5,9 @@ import { AgentApiError, fetchMe } from "./agent-api";
 import { AgentShell } from "./components/AgentShell";
 import { HomeView } from "./components/HomeView";
 import { LoginView } from "./components/LoginView";
+import { MyReportsView } from "./components/MyReportsView";
 import { ReportScreen } from "./components/ReportScreen";
+import { ProxyReportScreen, TeamView } from "./components/TeamView";
 import { t } from "./i18n";
 import { type AgentRoute, navigate, parseRoute } from "./route";
 import { clearCachedMe, clearToken, getCachedMe, getToken, setCachedMe } from "./session";
@@ -102,7 +104,28 @@ export function AgentApp() {
     screen = <p className="text-[14px] text-[#666666]">{t("common.loading")}</p>;
   } else if (!signedIn || !me) {
     screen = <LoginView onLoggedIn={onLoggedIn} notice={loginNotice} />;
-  } else if (route.view === "report" && me.election_day && me.report_types.includes(route.type)) {
+  } else if (route.view === "report" && route.proxy !== undefined && me.agent.role !== "pu") {
+    screen = me.election_day ? (
+      <ProxyReportScreen
+        key={`${route.proxy}-${route.type}`}
+        agentId={route.proxy}
+        type={route.type}
+        onDone={onDone}
+        flushNow={outbox.flushNow}
+      />
+    ) : (
+      <p className="text-[15px]">{t("home.noDay")}</p>
+    );
+  } else if (route.view === "reports") {
+    screen = <MyReportsView me={me} />;
+  } else if (route.view === "team" && me.agent.role !== "pu") {
+    screen = <TeamView />;
+  } else if (
+    route.view === "report" &&
+    route.proxy === undefined &&
+    me.election_day &&
+    me.report_types.includes(route.type)
+  ) {
     screen = (
       <ReportScreen ballot={me} type={route.type} onDone={onDone} flushNow={outbox.flushNow} />
     );

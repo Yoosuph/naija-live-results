@@ -1,8 +1,10 @@
-import type { AgentMe } from "./types";
+import type { AgentMe, Ballot, TeamMember } from "./types";
 
 const DEVICE_KEY = "pdp-agent-device-id";
 const TOKEN_KEY = "pdp-agent-token";
 const ME_KEY = "pdp-agent-me";
+const TEAM_KEY = "pdp-agent-team";
+const PROXY_BALLOT_PREFIX = "pdp-agent-proxy-ballot-";
 
 function storage(): Storage | null {
   try {
@@ -58,8 +60,43 @@ export function setCachedMe(me: AgentMe): void {
   storage()?.setItem(ME_KEY, JSON.stringify(me));
 }
 
+function readJson<T>(key: string): T | null {
+  const raw = storage()?.getItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Last team list a supervisor loaded, so it can be used offline. */
+export function getCachedTeam(): TeamMember[] | null {
+  return readJson<TeamMember[]>(TEAM_KEY);
+}
+
+export function setCachedTeam(team: TeamMember[]): void {
+  storage()?.setItem(TEAM_KEY, JSON.stringify(team));
+}
+
+export function getCachedProxyBallot(agentId: number): Ballot | null {
+  return readJson<Ballot>(`${PROXY_BALLOT_PREFIX}${agentId}`);
+}
+
+export function setCachedProxyBallot(agentId: number, ballot: Ballot): void {
+  storage()?.setItem(`${PROXY_BALLOT_PREFIX}${agentId}`, JSON.stringify(ballot));
+}
+
+/** Sign-out: forget the profile, team (other agents' phone numbers) and proxy ballots. */
 export function clearCachedMe(): void {
-  storage()?.removeItem(ME_KEY);
+  const store = storage();
+  if (!store) return;
+  store.removeItem(ME_KEY);
+  store.removeItem(TEAM_KEY);
+  for (let i = store.length - 1; i >= 0; i -= 1) {
+    const key = store.key(i);
+    if (key?.startsWith(PROXY_BALLOT_PREFIX)) store.removeItem(key);
+  }
 }
 
 /** Ask the browser not to evict our storage (queued photos) under pressure. */

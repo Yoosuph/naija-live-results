@@ -9,6 +9,13 @@ export type ReportType =
   | "close"
   | "result"
   | "collation";
+/** Report types each role may send; mirrors backend REPORT_TYPES_BY_ROLE. */
+export const REPORT_TYPES_BY_ROLE: Record<AgentRole, readonly ReportType[]> = {
+  pu: ["checkin", "opening", "accreditation", "incident", "close", "result"],
+  ward: ["checkin", "incident", "collation"],
+  lga: ["checkin", "incident", "collation"],
+};
+
 export type DayStatus = "setup" | "rehearsal" | "live" | "closed";
 
 export interface UnitInfo {
