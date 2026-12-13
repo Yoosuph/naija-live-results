@@ -64,4 +64,37 @@ describe("AgentApp", () => {
       await screen.findByText("Your sign-in has expired. Sign in again to send your reports.")
     ).toBeInTheDocument();
   });
+
+  it("opens the incident, result and collation screens", async () => {
+    setToken("tok");
+    setCachedMe(makeMe());
+    render(<AgentApp />);
+    await screen.findByText("Dagwaje Pri. School");
+    for (const [hash, heading] of [
+      ["#/report/incident", "Report an incident"],
+      ["#/report/result", "Result sheet (EC8A)"],
+    ] as const) {
+      await act(async () => {
+        window.location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Photo of the result sheet (EC8A)")).toBeInTheDocument();
+  });
+
+  it("a ward supervisor gets the EC8B collation form", async () => {
+    setToken("tok");
+    const me = makeMe({ report_types: ["checkin", "incident", "collation"] });
+    me.agent.role = "ward";
+    me.unit = { ...me.unit, level: "ward", code: "17/06/01", name: "Abaya" };
+    setCachedMe(me);
+    window.location.hash = "#/report/collation";
+    render(<AgentApp />);
+    expect(
+      await screen.findByRole("heading", { name: "Collation sheet (EC8B / EC8C)" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Photo of the collation sheet (EC8B)")).toBeInTheDocument();
+  });
 });
+

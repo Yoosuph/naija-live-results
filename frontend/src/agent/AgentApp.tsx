@@ -2,14 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AgentApiError, fetchMe } from "./agent-api";
-import { AccreditationForm } from "./components/AccreditationForm";
 import { AgentShell } from "./components/AgentShell";
-import { CheckinForm } from "./components/CheckinForm";
-import { CloseForm } from "./components/CloseForm";
 import { HomeView } from "./components/HomeView";
 import { LoginView } from "./components/LoginView";
-import { OpeningForm } from "./components/OpeningForm";
-import { ReportForm } from "./components/ReportForm";
+import { ReportScreen } from "./components/ReportScreen";
 import { t } from "./i18n";
 import { type AgentRoute, navigate, parseRoute } from "./route";
 import { clearCachedMe, clearToken, getCachedMe, getToken, setCachedMe } from "./session";
@@ -18,14 +14,6 @@ import { useOutbox } from "./useOutbox";
 
 // Every screen is imported statically: the one cached /agent page must work offline,
 // including forms the agent has never opened before.
-
-function partiesOf(me: AgentMe): string[] {
-  const parties: string[] = [];
-  for (const race of me.races) {
-    for (const c of race.candidates) if (!parties.includes(c.party)) parties.push(c.party);
-  }
-  return parties;
-}
 
 export function AgentApp() {
   const [started, setStarted] = useState(false);
@@ -114,35 +102,9 @@ export function AgentApp() {
     screen = <p className="text-[14px] text-[#666666]">{t("common.loading")}</p>;
   } else if (!signedIn || !me) {
     screen = <LoginView onLoggedIn={onLoggedIn} notice={loginNotice} />;
-  } else if (
-    route.view === "report" &&
-    me.election_day &&
-    me.report_types.includes(route.type) &&
-    ["checkin", "opening", "accreditation", "close"].includes(route.type)
-  ) {
-    const type = route.type;
+  } else if (route.view === "report" && me.election_day && me.report_types.includes(route.type)) {
     screen = (
-      <ReportForm key={type} type={type} onDone={onDone} flushNow={outbox.flushNow}>
-        {(submit, busy) => {
-          switch (type) {
-            case "checkin":
-              return (
-                <CheckinForm
-                  unitName={me.unit.name}
-                  supervisor={me.agent.role !== "pu"}
-                  onSubmit={submit}
-                  busy={busy}
-                />
-              );
-            case "opening":
-              return <OpeningForm parties={partiesOf(me)} onSubmit={submit} busy={busy} />;
-            case "accreditation":
-              return <AccreditationForm onSubmit={submit} busy={busy} />;
-            default:
-              return <CloseForm onSubmit={submit} busy={busy} />;
-          }
-        }}
-      </ReportForm>
+      <ReportScreen ballot={me} type={route.type} onDone={onDone} flushNow={outbox.flushNow} />
     );
   } else {
     screen = (
