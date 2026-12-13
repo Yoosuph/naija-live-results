@@ -90,3 +90,14 @@ def test_build_step_migrates_over_the_direct_connection_when_neon_provides_one()
     assert (
         migration_env({"DATABASE_URL": "postgresql://only"})["DATABASE_URL"] == "postgresql://only"
     )
+
+
+def test_api_bundle_carries_brand_files_identical_to_the_repo_root() -> None:
+    """Vercel bundles the API from backend/ alone; brand.py falls back to these copies."""
+    backend = Path(__file__).resolve().parents[1]
+    for name in ("brand.config.json", "brand.schema.json"):
+        copy = backend / name
+        assert copy.is_file(), f"backend/{name} is missing; copy it from the repo root"
+        assert copy.read_bytes() == (backend.parent / name).read_bytes(), (
+            f"backend/{name} differs from the root copy"
+        )

@@ -341,6 +341,9 @@ For production deployments backed by PostgreSQL:
 All product branding—name, short wordmark, tagline, domain, contact email, accent colour (`<!-- brand:accentColour -->#E0221E<!-- /brand:accentColour -->`), Open Graph metadata, and footer attribution—lives in a **single source of truth**: [`brand.config.json`](brand.config.json) (validated against [`brand.schema.json`](brand.schema.json) in both Python and TypeScript).
 
 1. Edit [`brand.config.json`](brand.config.json) (and replace the placeholder `domain` / `contactEmail` when deploying).
+   Then copy it (and `brand.schema.json`, if changed) into `backend/` — Vercel bundles the API from
+   `backend/` alone, and `tests/test_vercel_deploy.py` fails if the copies differ:
+   `cp brand.config.json brand.schema.json backend/`
 2. Sync marked documentation blocks in `README.md` (and any `docs/*.md`):
 
    ```bash

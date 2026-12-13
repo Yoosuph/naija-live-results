@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://innovatech-ng.com/schemas/election-brand.schema.json",
+  "title": "Election Platform Brand Configuration",
+  "description": "Single source of truth schema for product branding, metadata, assets, and attribution credits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "productName",
+    "shortName",
+    "tagline",
+    "domain",
+    "contactEmail",
+    "accentColour",
+    "assets",
+    "social",
+    "credits",
+    "copyrightOwner"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "productName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Full public product name."
+    },
+    "shortName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Compact wordmark name used in navigation bars, manifests, and favicons."
+    },
+    "tagline": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short product tagline."
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
+      "description": "Canonical hostname (use an RFC 2606 .example domain as a placeholder until live domain assignment)."
+    },
+    "domainNote": {
+      "type": "string",
+      "description": "Optional note indicating whether the domain is a placeholder."
+    },
+    "contactEmail": {
+      "type": "string",
+      "minLength": 5,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "description": "Public editorial/contact email address (placeholder until release)."
+    },
+    "accentColour": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "Single brand accent colour in 6-digit hex format."
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["logo", "wordmark", "favicon", "ogImage"],
+      "properties": {
+        "logo": {
+          "type": "string",
+          "pattern": "^($|(/|https?://).+)$",
+          "description": "Path or URL to product logo (empty or generated route fallback supported)."
+        },
+        "wordmark": {
+          "type": "string",
+          "pattern": "^($|(/|https?://).+)$",
+          "description": "Path or URL to product wordmark image."
+        },
+        "favicon": {
+          "type": "string",
+          "pattern": "^($|(/|https?://).+)$",
+          "description": "Path or URL to favicon image."
+        },
+        "ogImage": {
+          "type": "string",
+          "pattern": "^($|(/|https?://).+)$",
+          "description": "Path or URL to Open Graph sharing image."
+        },
+        "creditsLogo": {
+          "type": "string",
+          "pattern": "^($|(/|https?://).+)$",
+          "description": "Optional path or URL to the credits partner logo shown in the footer."
+        }
+      }
+    },
+    "social": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titleTemplate", "defaultTitle", "description", "twitterHandle"],
+      "properties": {
+        "titleTemplate": {
+          "type": "string",
+          "minLength": 3,
+          "pattern": "%s",
+          "description": "Page title template containing %s (supports {productName} / {shortName} placeholders)."
+        },
+        "defaultTitle": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Default document title (supports {productName} / {shortName} / {tagline} placeholders)."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Default meta/Open Graph description."
+        },
+        "twitterHandle": {
+          "type": "string",
+          "pattern": "^(@[A-Za-z0-9_]{1,15})?$",
+          "description": "Optional X/Twitter handle (e.g. @handle) or empty string."
+        }
+      }
+    },
+    "credits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "url"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact footer credits copy."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://.+\\..+$",
+          "description": "Target URL for the footer credits link."
+        }
+      }
+    },
+    "copyrightOwner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Legal copyright owner name."
+    }
+  }
+}
