@@ -1,0 +1,67 @@
+import "fake-indexeddb/auto";
+import { act, render, screen } from "@testing-library/react";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AgentApp } from "../AgentApp";
+import { closeOutboxDb } from "../outbox";
+import { setCachedMe, setToken } from "../session";
+import { makeMe } from "../components/__tests__/fixtures";
+
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = "";
+  closeOutboxDb();
+  globalThis.indexedDB = new IDBFactory();
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("AgentApp", () => {
+  it("asks for sign in when there is no token", async () => {
+    render(<AgentApp />);
+    expect(await screen.findByRole("heading", { name: "Agent sign in" })).toBeInTheDocument();
+  });
+
+  it("works offline from the cached profile and switches screens by hash", async () => {
+    setToken("tok");
+    setCachedMe(makeMe());
+    render(<AgentApp />);
+    expect(await screen.findByText("Dagwaje Pri. School")).toBeInTheDocument();
+    expect(screen.getByText("PDP agent reports — unofficial")).toBeInTheDocument();
+
+    await act(async () => {
+      window.location.hash = "#/report/opening";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByRole("heading", { name: "Polling unit opened" })).toBeInTheDocument();
+  });
+
+  it("shows the rehearsal label during rehearsal", async () => {
+    setToken("tok");
+    setCachedMe(
+      makeMe({
+        election_day: { slug: "drill", name: "Drill", date: "2027-02-20", status: "rehearsal" },
+      })
+    );
+    render(<AgentApp />);
+    expect(await screen.findByText("REHEARSAL — simulated data")).toBeInTheDocument();
+  });
+
+  it("an expired token sends the agent back to sign in", async () => {
+    setToken("old");
+    setCachedMe(makeMe());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "Not authenticated" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+    );
+    render(<AgentApp />);
+    expect(
+      await screen.findByText("Your sign-in has expired. Sign in again to send your reports.")
+    ).toBeInTheDocument();
+  });
+});

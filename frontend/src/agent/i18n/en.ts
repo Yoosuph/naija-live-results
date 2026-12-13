@@ -1,7 +1,7 @@
 // Every word the agent app shows. English only; plain words for use on a phone in the field.
 
 export const en = {
-  "app.title": "PDP Agent",
+  "app.title": "PDP Situation Room · Agent",
   "app.unofficial": "PDP agent reports — unofficial",
   "app.rehearsal": "REHEARSAL — simulated data",
 
@@ -36,6 +36,18 @@ export const en = {
   "home.reports": "My reports",
   "home.team": "My team",
   "home.reserve": "Reserve agent",
+  "home.ward": "Ward",
+  "home.lga": "LGA",
+  "home.code": "Code",
+  "home.day": "Election day",
+  "home.checklist": "Your reports today",
+  "home.done": "Sent {time}",
+  "home.queued": "Saved {time}, waiting to send",
+  "home.notYet": "Not yet",
+  "home.incidentHint": "Violence, vote buying, missing materials, anything wrong — report it now.",
+
+  "status.rehearsal": "Rehearsal",
+  "status.live": "Live",
 
   "type.checkin": "I have arrived",
   "type.opening": "Polling unit opened",
@@ -46,16 +58,46 @@ export const en = {
   "type.collation": "Collation sheet (EC8B / EC8C)",
 
   "outbox.waiting": "{n} waiting to send",
-  "outbox.allSent": "All reports sent",
+  "outbox.allSent": "All sent",
   "outbox.sending": "Sending…",
-  "outbox.failed": "{n} not accepted",
+  "outbox.failed": "{n} could not be sent — tap to see why",
   "outbox.offline": "Offline — reports are saved on this phone and will send when you have network.",
   "outbox.sendNow": "Send now",
 
-  "report.saved": "Saved. It will send automatically.",
+  "report.title": "{type}",
+  "report.gettingLocation": "Getting your location…",
+  "report.saving": "Saving…",
+  "report.saved": "Saved — will send when there is signal",
   "report.sent": "Sent.",
   "report.checkFigures": "Please check these figures against the sheet:",
   "report.sendAnyway": "The sheet really says this — send",
+
+  "form.answerAll": "Answer every yes/no question.",
+  "form.fillRequired": "Fill in every required box.",
+  "form.time": "Time (HH:MM)",
+
+  "checkin.explain": "Confirm you are at {unit}. Your phone's location is recorded with this report.",
+  "checkin.submit": "I am at the polling unit",
+  "checkin.submitSupervisor": "I am at my post",
+
+  "opening.officials": "Officials arrived at",
+  "opening.materials": "Materials arrived at",
+  "opening.accreditationStarted": "Accreditation started at",
+  "opening.bvasPresent": "BVAS machine present?",
+  "opening.bvasWorking": "BVAS machine working?",
+  "opening.security": "Security officers present?",
+  "opening.ec8a": "Result sheets (EC8A) present?",
+  "opening.otherAgents": "Other party agents present",
+  "opening.notes": "Anything else",
+
+  "accreditation.count": "Voters accredited so far",
+  "accreditation.queue": "Queue now",
+  "queue.none": "No queue",
+  "queue.short": "Short",
+  "queue.long": "Long",
+
+  "close.ended": "Voting ended at",
+  "close.queue": "People still in the queue at close",
 
   "flag.over_voting": "More ballots used than voters accredited",
   "flag.accredited_exceeds_registered": "More voters accredited than registered",
