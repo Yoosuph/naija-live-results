@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from sqlmodel import Session, col, select
@@ -33,6 +34,23 @@ def open_day(session: Session) -> ElectionDay | None:
     ).first()
 
 
+def constituencies_covering(
+    members: Iterable[ConstituencyMember], *, lga_slug: str, ward_slug: str | None
+) -> set[int]:
+    """Constituencies whose membership includes the given LGA (and ward, if given)."""
+    return {
+        m.constituency_id
+        for m in members
+        if m.lga_slug == lga_slug
+        and (m.ward_slug is None or ward_slug is None or m.ward_slug == ward_slug)
+    }
+
+
+def race_covers(race: Race, covering: set[int]) -> bool:
+    """A state-wide race covers every unit; a constituency race covers its members."""
+    return race.scope in ("national", "state") or race.constituency_id in covering
+
+
 def races_for_unit(
     session: Session, *, day: ElectionDay, lga_slug: str, ward_slug: str | None
 ) -> list[Race]:
@@ -46,15 +64,8 @@ def races_for_unit(
     members = session.exec(
         select(ConstituencyMember).where(ConstituencyMember.lga_slug == lga_slug)
     ).all()
-    covering = {
-        m.constituency_id
-        for m in members
-        if m.ward_slug is None or ward_slug is None or m.ward_slug == ward_slug
-    }
-
-    selected = [
-        r for r in races if r.scope in ("national", "state") or (r.constituency_id in covering)
-    ]
+    covering = constituencies_covering(members, lga_slug=lga_slug, ward_slug=ward_slug)
+    selected = [r for r in races if race_covers(r, covering)]
     order = {office: i for i, office in enumerate(OFFICE_ORDER)}
     return sorted(selected, key=lambda r: (order.get(r.office, len(order)), r.name))
 

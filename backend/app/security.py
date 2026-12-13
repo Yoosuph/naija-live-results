@@ -166,6 +166,27 @@ def _agent_rate_subject(scope: Scope) -> str | None:
     return None
 
 
+def _staff_rate_subject(scope: Scope) -> str | None:
+    """Username from a valid staff bearer token, so room screens on one office IP are limited
+    per person rather than sharing the public per-IP budget."""
+    from jwt import InvalidTokenError
+
+    from app.auth import decode_access_token
+
+    for raw_name, raw_val in scope.get("headers", []):
+        if raw_name.lower() == b"authorization":
+            value = raw_val.decode("latin-1")
+            if not value.lower().startswith("bearer "):
+                return None
+            try:
+                claims = decode_access_token(value[7:].strip())
+            except (InvalidTokenError, KeyError, TypeError, ValueError):
+                return None
+            username = claims.get("username")
+            return str(username) if username else None
+    return None
+
+
 def _security_headers_for_path(path: str, settings: Settings) -> list[tuple[bytes, bytes]]:
     if path.startswith("/docs") or path.startswith("/redoc"):
         csp = "frame-ancestors 'none'"
@@ -282,6 +303,12 @@ class SecurityMiddleware:
                 allowed, _, retry_after = self._rate_limiter.check(
                     f"agent-login:{ip}",
                     limit=settings.RATE_LIMIT_AGENT_LOGIN_PER_MINUTE,
+                    window_seconds=60,
+                )
+            elif path.startswith("/api/room/") and (staff := _staff_rate_subject(scope)):
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"staff:{staff}",
+                    limit=settings.RATE_LIMIT_ROOM_PER_MINUTE,
                     window_seconds=60,
                 )
             elif agent_sub is not None:

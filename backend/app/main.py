@@ -97,6 +97,7 @@ from app.results.service import (
 from app.security import RateLimiter, SecurityMiddleware, resolve_client_ip_from_request
 from app.situation import admin_api as situation_admin_api
 from app.situation import agent_api as situation_agent_api
+from app.situation.room import api as situation_room_api
 
 brand = get_brand()
 logger = logging.getLogger(f"{brand.logger_name}.main")
@@ -261,6 +262,7 @@ app.add_middleware(RequestIdObservabilityMiddleware)
 
 app.include_router(situation_admin_api.router)
 app.include_router(situation_agent_api.router)
+app.include_router(situation_room_api.router)
 
 
 @app.get("/healthz")

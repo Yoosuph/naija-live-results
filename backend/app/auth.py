@@ -94,7 +94,10 @@ def create_access_token(
 ) -> tuple[str, int]:
     cfg = settings or get_settings()
     now = datetime.now(UTC)
-    expires_delta = timedelta(minutes=max(1, cfg.JWT_EXPIRE_MINUTES))
+    if user.role == "principal":
+        expires_delta = timedelta(hours=max(1, cfg.PRINCIPAL_JWT_EXPIRE_HOURS))
+    else:
+        expires_delta = timedelta(minutes=max(1, cfg.JWT_EXPIRE_MINUTES))
     exp = now + expires_delta
     payload: dict[str, Any] = {
         "sub": str(user.id),

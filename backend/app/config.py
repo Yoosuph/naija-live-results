@@ -119,6 +119,10 @@ class Settings(BaseSettings):
     # The 18-of-27 tracker marks an LGA provisional below this share of its PUs reported.
     LGA_PROVISIONAL_BELOW: float = 0.5
     OUR_PARTY: str = "PDP"
+    # Room screens are limited per signed-in staff user (an office shares one IP).
+    RATE_LIMIT_ROOM_PER_MINUTE: int = 600
+    # The candidate's big screen stays signed in for the day.
+    PRINCIPAL_JWT_EXPIRE_HOURS: int = 16
 
     # Optional LLM extractor
     LLM_API_KEY: str | None = None
