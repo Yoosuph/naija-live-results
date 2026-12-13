@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     TRUSTED_PROXY_HOPS: int = 2
     ANALYTICS_INTERNAL_HOSTS: str = "results-web-um9l.onrender.com"
 
+    # Situation room checks
+    TURNOUT_FLAG_THRESHOLD: float = 0.9
+    CHECKIN_FAR_METRES: float = 1000.0
+
     # Optional LLM extractor
     LLM_API_KEY: str | None = None
     LLM_BASE_URL: str | None = None
