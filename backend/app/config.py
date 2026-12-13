@@ -112,6 +112,13 @@ class Settings(BaseSettings):
     # Situation room checks
     TURNOUT_FLAG_THRESHOLD: float = 0.9
     CHECKIN_FAR_METRES: float = 1000.0
+    # Situation room: a PU is "silent" with no check-in by this WAT time, or no result this
+    # long after its close report.
+    SILENCE_CHECKIN_BY: str = "09:00"
+    SILENCE_RESULT_AFTER_CLOSE_MINUTES: int = 120
+    # The 18-of-27 tracker marks an LGA provisional below this share of its PUs reported.
+    LGA_PROVISIONAL_BELOW: float = 0.5
+    OUR_PARTY: str = "PDP"
 
     # Optional LLM extractor
     LLM_API_KEY: str | None = None
