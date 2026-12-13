@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { PdpMark, PdpTricolour } from "@/components/PdpBrand";
 import { UnofficialBanner } from "@/components/UnofficialBanner";
 import { t } from "../i18n";
 import type { AgentMe } from "../types";
@@ -17,9 +18,12 @@ export function AgentShell({ me, signedIn, outbox, online, onSignOut, children }
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <header className="border-b-[4px] border-[#333333] bg-white">
+      <header className="bg-white">
         <div className="mx-auto flex max-w-[480px] items-center justify-between gap-3 px-4 py-1">
-          <span className="text-[16px] font-bold text-[#000000]">{t("app.title")}</span>
+          <span className="flex items-center gap-2 text-[16px] font-bold text-[#000000]">
+            <PdpMark size={30} />
+            {t("app.title")}
+          </span>
           {signedIn ? (
             <button
               type="button"
@@ -30,6 +34,7 @@ export function AgentShell({ me, signedIn, outbox, online, onSignOut, children }
             </button>
           ) : null}
         </div>
+        <PdpTricolour />
       </header>
       <UnofficialBanner rehearsal={me?.election_day?.status === "rehearsal"} />
       {signedIn ? (

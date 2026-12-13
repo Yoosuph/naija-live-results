@@ -1,7 +1,7 @@
 {
   "$schema": "./brand.schema.json",
   "productName": "PDP Jigawa Situation Room",
-  "shortName": "Situation Room",
+  "shortName": "PDP Situation Room",
   "tagline": "Jigawa election-day reports",
   "domain": "naijalive.example",
   "domainNote": "Placeholder RFC 2606 domain — replace with the live production domain before release.",

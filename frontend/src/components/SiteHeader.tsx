@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import adminUnitsJson from "@/data/admin-units.json";
 import { brand } from "@/lib/brand";
+import { PdpMark, PdpTricolour } from "./PdpBrand";
 import type { AdminUnitsMap } from "@/lib/types";
 import { UnitSearchBox } from "./UnitSearchBox";
 
@@ -55,7 +56,7 @@ export function SiteHeader() {
   ];
 
   return (
-    <header ref={headerRef} className="relative bg-white border-b-[4px] border-[#333333]">
+    <header ref={headerRef} className="relative bg-white">
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6">
         {/* Row 1: wordmark, search (wide screens) and utility links. Nothing else lives here,
             so the row can never overflow: the search only appears when there is room for it. */}
@@ -64,11 +65,7 @@ export function SiteHeader() {
             href="/"
             className="flex items-center gap-2 shrink-0 min-w-0 focus:outline-none focus-visible:underline"
           >
-            <span
-              aria-hidden="true"
-              className="inline-block w-[3px] h-5"
-              style={{ backgroundColor: brand.accentColour }}
-            />
+            <PdpMark size={26} />
             <span className="font-bold text-[17px] tracking-tight text-[#333333] whitespace-nowrap">
               {brand.shortName}
             </span>
@@ -76,7 +73,7 @@ export function SiteHeader() {
               |
             </span>
             <span className="hidden min-[400px]:inline font-bold text-[16px] text-[#333333] whitespace-nowrap">
-              2027 <span className="font-normal">Election</span>
+              Jigawa
             </span>
           </Link>
 
@@ -207,6 +204,7 @@ export function SiteHeader() {
           </div>
         </div>
       )}
+    <PdpTricolour />
     </header>
   );
 }
