@@ -11,7 +11,7 @@ from sqlmodel import Session, col, select
 
 from app.auth import ensure_utc
 from app.config import Settings, get_settings
-from app.models import Agent, Candidate, Report
+from app.models import Agent, Candidate, ElectionDay, Report
 from app.situation.ballot import open_day, races_for_unit
 from app.situation.checks import Figures, checkin_flags, result_flags
 from app.situation.codes import REPORT_TYPES_BY_ROLE, resolve_unit
@@ -33,6 +33,11 @@ def _same_agent_or_conflict(existing: Report, agent: Agent) -> tuple[Report, boo
     if existing.agent_id != agent.id:
         raise ReportError(409, "This report ID was already used by another agent")
     return existing, False
+
+
+def _day_status(session: Session, slug: str) -> str | None:
+    day = session.exec(select(ElectionDay).where(ElectionDay.slug == slug)).first()
+    return day.status if day is not None else None
 
 
 def _validation_detail(exc: ValidationError) -> str:
@@ -62,8 +67,15 @@ def submit_report(
         return _same_agent_or_conflict(existing, agent)
 
     day = open_day(session)
+    stamped = body.election_day
     if day is None:
+        if stamped is not None and _day_status(session, stamped) == "closed":
+            raise ReportError(409, "This election day is closed")
         raise ReportError(409, "Reporting is not open")
+    if stamped is not None and stamped != day.slug:
+        raise ReportError(409, "This report was made for a different election day")
+    if body.rehearsal is True and day.status == "live":
+        raise ReportError(409, "This report was made during rehearsal and was not counted")
     if body.type not in REPORT_TYPES_BY_ROLE[agent.role]:
         raise ReportError(422, f"A {agent.role} agent cannot send a {body.type} report")
 

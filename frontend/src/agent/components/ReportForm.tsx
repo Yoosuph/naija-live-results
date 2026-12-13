@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { enqueueReport } from "../outbox";
 import { routeHref } from "../route";
 import { newUuid } from "../session";
-import type { ReportIn, ReportType } from "../types";
+import type { ElectionDayInfo, ReportIn, ReportType } from "../types";
 
 export interface SubmitOptions {
   raceId?: number;
@@ -66,8 +66,10 @@ export function getPosition(timeoutMs = 10_000): Promise<Position | null> {
  * Wraps a report form: builds the ReportIn (client uuid, device time, GPS), saves it
  * to the outbox, nudges a send, then hands back to the app.
  */
-export function ReportForm({ type, proxy, subtitle, onDone, flushNow, children }: {
+export function ReportForm({ type, day, proxy, subtitle, onDone, flushNow, children }: {
   type: ReportType;
+  /** The election day the phone saw when the form opened; stamped on the report. */
+  day?: ElectionDayInfo | null;
   proxy?: number;
   subtitle?: string;
   onDone: (message: string) => void;
@@ -94,6 +96,8 @@ export function ReportForm({ type, proxy, subtitle, onDone, flushNow, children }
         accuracy_m: position?.accuracy ?? null,
         supersedes_uuid: opts.supersedesUuid ?? null,
         payload,
+        election_day: day?.slug ?? null,
+        rehearsal: day ? day.status === "rehearsal" : null,
       };
       await enqueueReport(body, proxy);
       if (opts.afterQueued) await opts.afterQueued(body.uuid);

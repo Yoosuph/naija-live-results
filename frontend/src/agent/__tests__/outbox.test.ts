@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentApiError } from "../agent-api";
 import { closeOutboxDb, enqueueEvidence, enqueueReport, flush, listOutbox, type OutboxApi, outboxIdle, pendingCount } from "../outbox";
 import type { EvidenceMeta, ReportIn } from "../types";
+import { clearCachedMe, setCachedMe } from "../session";
+import { makeMe } from "../components/__tests__/fixtures";
 
 function report(uuid: string): ReportIn {
   return {
@@ -41,6 +43,7 @@ const blob = () => new Blob(["abc"], { type: "image/jpeg" });
 
 beforeEach(async () => {
   await outboxIdle();
+  clearCachedMe();
   closeOutboxDb();
   globalThis.indexedDB = new IDBFactory();
 });
@@ -311,6 +314,38 @@ describe("outbox", () => {
     }
     const r1 = (await listOutbox()).reports[0]!;
     expect(r1.nextAttemptAt - now).toBe(300_000);
+  });
+
+  it("holds another agent's unsent items when a different agent signs in on the phone", async () => {
+    const signIn = (id: number) => setCachedMe(makeMe({ agent: { ...makeMe().agent, id } }));
+    signIn(1);
+    await enqueueReport(report("r-a"));
+    await enqueueEvidence(meta("e-a", "r-a", "original"), blob());
+    const firstTry = fakeApi({
+      putEvidence: vi.fn(async () => {
+        throw new AgentApiError(0, "No connection", { isNetwork: true });
+      }),
+    });
+    await flush(firstTry, 1_000); // report sent, file still waiting
+
+    signIn(2); // a reserve agent takes over the phone
+    await enqueueReport(report("r-b"));
+    await enqueueReport(report("r-a2"));
+    const outbox = await listOutbox();
+    // r-a2 was queued while agent 2 is signed in, so it belongs to agent 2.
+    expect(outbox.reports.find((r) => r.uuid === "r-a2")?.ownerAgentId).toBe(2);
+
+    await enqueueReport({ ...report("r-a3") }, undefined, 1); // agent 1's, queued earlier
+    const api = fakeApi();
+    await flush(api, 1_000_000, { force: true });
+    expect(api.calls).toEqual(["report:r-b", "report:r-a2"]);
+    expect((await listOutbox()).reports.find((r) => r.uuid === "r-a3")?.state).toBe("pending");
+    expect((await listOutbox()).evidence[0]?.state).toBe("pending");
+
+    signIn(1);
+    const back = fakeApi();
+    await flush(back, 2_000_000, { force: true });
+    expect(back.calls).toEqual(["report:r-a3", "evidence:e-a:original"]);
   });
 });
 

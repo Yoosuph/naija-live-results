@@ -315,3 +315,57 @@ def test_concurrent_duplicate_insert_returns_existing(
     assert created_again is False
     assert again.id == existing.id
     assert calls["n"] == 2
+
+
+def test_report_made_in_rehearsal_is_not_counted_after_go_live(
+    jigawa_session: Session, client: TestClient, admin_headers: dict[str, str], make_agent
+) -> None:
+    # Queued offline during rehearsal, sent after the rehearsal wipe and Go live.
+    _open_day(client, admin_headers, status="rehearsal")
+    _, _, headers = make_agent()
+    queued = _body(election_day="gov-2027", rehearsal=True)
+    client.patch(
+        "/api/admin/election-days/gov-2027", json={"status": "live"}, headers=admin_headers
+    )
+    res = client.post("/api/agent/reports", json=queued, headers=headers)
+    assert res.status_code == 409, res.text
+    assert res.json()["detail"] == "This report was made during rehearsal and was not counted"
+    assert jigawa_session.exec(select(func.count()).select_from(Report)).one() == 0
+
+
+def test_report_for_another_election_day_is_refused(
+    jigawa_session: Session, live: int, make_agent, client: TestClient
+) -> None:
+    _, _, headers = make_agent()
+    res = client.post(
+        "/api/agent/reports",
+        json=_body(election_day="gov-2023", rehearsal=False),
+        headers=headers,
+    )
+    assert res.status_code == 409, res.text
+    assert res.json()["detail"] == "This report was made for a different election day"
+
+
+def test_report_for_a_closed_day_is_refused_for_good(
+    jigawa_session: Session, live: int, make_agent, client: TestClient, admin_headers
+) -> None:
+    _, _, headers = make_agent()
+    client.patch(
+        "/api/admin/election-days/gov-2027", json={"status": "closed"}, headers=admin_headers
+    )
+    res = client.post(
+        "/api/agent/reports", json=_body(election_day="gov-2027", rehearsal=False), headers=headers
+    )
+    assert res.status_code == 409, res.text
+    assert res.json()["detail"] == "This election day is closed"
+
+
+def test_report_stamped_with_the_open_day_is_accepted(
+    jigawa_session: Session, live: int, make_agent, client: TestClient
+) -> None:
+    _, _, headers = make_agent()
+    res = client.post(
+        "/api/agent/reports", json=_body(election_day="gov-2027", rehearsal=False), headers=headers
+    )
+    assert res.status_code == 201, res.text
+    assert jigawa_session.exec(select(Report)).one().is_rehearsal is False

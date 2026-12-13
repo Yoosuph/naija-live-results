@@ -2,6 +2,7 @@
 // the network allows. Items carry client UUIDs, so re-sending is always safe.
 
 import { AgentApiError, postReport, putEvidence } from "./agent-api";
+import { getCachedMe } from "./session";
 import type { EvidenceAck, EvidenceMeta, ReportAck, ReportIn } from "./types";
 
 const DB_NAME = "pdp-agent-outbox";
@@ -17,6 +18,15 @@ interface OutboxItem {
   nextAttemptAt: number;
   error?: string;
   seq: number;
+  /**
+   * The agent signed in when the item was queued. Only that agent's session sends it, so a
+   * reserve who signs in on the same phone cannot send it as their own (wrong unit).
+   */
+  ownerAgentId?: number;
+}
+
+function signedInAgentId(): number | undefined {
+  return getCachedMe()?.agent.id;
 }
 
 export interface OutboxReport extends OutboxItem {
@@ -149,11 +159,16 @@ function nextSeq(): number {
 
 // ---- public API -----------------------------------------------------------
 
-export async function enqueueReport(body: ReportIn, proxyAgentId?: number): Promise<void> {
+export async function enqueueReport(
+  body: ReportIn,
+  proxyAgentId?: number,
+  ownerAgentId: number | undefined = signedInAgentId()
+): Promise<void> {
   await addIfAbsent("reports", {
     uuid: body.uuid,
     body,
     ...(proxyAgentId === undefined ? {} : { proxyAgentId }),
+    ...(ownerAgentId === undefined ? {} : { ownerAgentId }),
     state: "pending",
     attempts: 0,
     nextAttemptAt: 0,
@@ -162,11 +177,16 @@ export async function enqueueReport(body: ReportIn, proxyAgentId?: number): Prom
   emit("enqueued");
 }
 
-export async function enqueueEvidence(meta: EvidenceMeta, blob: Blob): Promise<void> {
+export async function enqueueEvidence(
+  meta: EvidenceMeta,
+  blob: Blob,
+  ownerAgentId: number | undefined = signedInAgentId()
+): Promise<void> {
   const data = await blob.arrayBuffer();
   await addIfAbsent("evidence", {
     uuid: meta.uuid,
     meta,
+    ...(ownerAgentId === undefined ? {} : { ownerAgentId }),
     data,
     size: data.byteLength,
     state: "pending",
@@ -220,7 +240,11 @@ function detailOf(err: unknown): string {
 
 async function runFlush(api: OutboxApi, now: number, force: boolean): Promise<FlushResult> {
   const { reports, evidence } = await listOutbox();
-  const due = (item: OutboxItem) => item.state === "pending" && (force || item.nextAttemptAt <= now);
+  const current = signedInAgentId();
+  // Items queued by another agent on this phone wait for that agent to sign in again.
+  const mine = (item: OutboxItem) => item.ownerAgentId === undefined || item.ownerAgentId === current;
+  const due = (item: OutboxItem) =>
+    item.state === "pending" && mine(item) && (force || item.nextAttemptAt <= now);
   let sent = 0;
   let failed = 0;
   let authRequired = false;

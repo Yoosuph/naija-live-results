@@ -120,3 +120,7 @@ class ReportIn(BaseModel):
     accuracy_m: Annotated[float, Field(ge=0)] | None = None
     supersedes_uuid: UUID | None = None
     payload: dict[str, Any]
+    # What the phone believed when the report was made. A report queued offline during
+    # rehearsal, or for an earlier day, must not be counted in the day that is open now.
+    election_day: Annotated[str, StringConstraints(max_length=64)] | None = None
+    rehearsal: bool | None = None

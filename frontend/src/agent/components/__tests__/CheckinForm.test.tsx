@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { closeOutboxDb, listOutbox, outboxIdle } from "../../outbox";
 import { CheckinForm } from "../CheckinForm";
 import { ReportForm } from "../ReportForm";
+import { ReportScreen } from "../ReportScreen";
+import { makeMe } from "./fixtures";
 
 beforeEach(async () => {
   await outboxIdle();
@@ -39,4 +41,17 @@ describe("CheckinForm", () => {
     expect(Number.isNaN(Date.parse(body.device_time))).toBe(false);
     expect(flushNow).toHaveBeenCalled();
   });
+
+  it("stamps the report with the election day and mode the phone saw", async () => {
+    const me = makeMe();
+    me.election_day = { ...me.election_day!, status: "rehearsal" };
+    const onDone = vi.fn();
+    render(<ReportScreen ballot={me} type="checkin" onDone={onDone} flushNow={async () => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "I am at the polling unit" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+
+    const body = (await listOutbox()).reports[0]!.body;
+    expect(body).toMatchObject({ election_day: "gov-2027", rehearsal: true });
+  });
 });
+

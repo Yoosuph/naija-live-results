@@ -86,6 +86,9 @@ export interface ReportIn {
   accuracy_m?: number | null;
   supersedes_uuid?: string | null;
   payload: Record<string, unknown>;
+  /** Day slug and mode the phone saw when the report was made (server refuses a mismatch). */
+  election_day?: string | null;
+  rehearsal?: boolean | null;
 }
 
 export interface ReportAck {

@@ -39,6 +39,7 @@ export function ReportScreen({ ballot, type, proxy, subtitle, onDone, flushNow }
     <ReportForm
       key={`${type}-${proxy ?? "own"}`}
       type={type}
+      day={ballot.election_day}
       proxy={proxy}
       subtitle={subtitle}
       onDone={onDone}
