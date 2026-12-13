@@ -33,7 +33,7 @@ export default function AppError({
             href="/"
             className="px-3.5 py-1.5 border border-[#CCCCCC] bg-white hover:bg-[#EEEEEE] text-[12.5px] text-[#4774CC]"
           >
-            ← Back to National Results
+            ← Back to home
           </Link>
         </div>
       </div>
