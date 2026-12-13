@@ -1,6 +1,6 @@
 # PDP Jigawa Situation Room — design
 
-Date: 2026-12-13 · Branch: `situation-room-jigawa` (the public Naija Live product on `main` is untouched)
+Date: 2026-12-13 · Repo: `pdp-jigawa-situation-room` — a separate repository derived from `naija-live-results`, which stays untouched
 
 ## 1. Intent
 

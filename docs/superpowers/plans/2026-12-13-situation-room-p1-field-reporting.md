@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Work only on branch `situation-room-jigawa`. Never push, add remotes, or deploy. Never commit `.env`, keys, `*.db`, `backend/data/evidence/`.
+- Work only in the separate repo `pdp-jigawa-situation-room` (no remote). Never touch `naija-live-results`. Never push, add remotes, or deploy. Never commit `.env`, keys, `*.db`, `backend/data/evidence/`.
 - Jigawa only: state slug `jigawa`, INEC state code `17`; 27 LGAs, 287 wards, 4,522 PUs. PU code `17/LL/WW/PPP`, ward code `17/LL/WW`, LGA code `17/LL`.
 - No invented numbers: the Jigawa seed loads geography only (`registered_voters = 0`); no `ResultRow`/`DataPoint` rows are created on this branch's bootstrap.
 - Label: every situation-room page shows **"PDP agent reports — unofficial"**; rehearsal shows **"REHEARSAL — simulated data"**. All times displayed in WAT with a "WAT" label; stored in UTC.
