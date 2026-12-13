@@ -95,6 +95,7 @@ from app.results.service import (
     resolve_race,
 )
 from app.security import RateLimiter, SecurityMiddleware, resolve_client_ip_from_request
+from app.situation import admin_api as situation_admin_api
 
 brand = get_brand()
 logger = logging.getLogger(f"{brand.logger_name}.main")
@@ -242,18 +243,22 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "OPTIONS"],
     allow_headers=[
         "Authorization",
         "Content-Type",
         "If-None-Match",
         "X-Request-ID",
         "X-Analytics-Test",
+        "X-Device-ID",
+        "X-Capture-Time",
     ],
     expose_headers=["ETag", "X-Request-ID", "Cache-Control", "Retry-After"],
 )
 app.add_middleware(SecurityMiddleware, rate_limiter=rate_limiter)
 app.add_middleware(RequestIdObservabilityMiddleware)
+
+app.include_router(situation_admin_api.router)
 
 
 @app.get("/healthz")
