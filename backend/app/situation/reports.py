@@ -35,9 +35,29 @@ def _same_agent_or_conflict(existing: Report, agent: Agent) -> tuple[Report, boo
     return existing, False
 
 
-def _day_status(session: Session, slug: str) -> str | None:
-    day = session.exec(select(ElectionDay).where(ElectionDay.slug == slug)).first()
-    return day.status if day is not None else None
+def _day_for(session: Session, body: ReportIn) -> tuple[ElectionDay, str | None]:
+    """The day a report is stored against, and why it is set aside (None when it counts).
+
+    A report made for the wrong day is kept for the desk to review rather than refused, so a
+    real result sent late or from a stale phone is never lost. Only when there is no day to
+    attach it to does it stay on the phone ("Reporting is not open").
+    """
+    day = open_day(session)
+    stamped = body.election_day
+    if day is None:
+        stamped_day = (
+            session.exec(select(ElectionDay).where(ElectionDay.slug == stamped)).first()
+            if stamped is not None
+            else None
+        )
+        if stamped_day is not None and stamped_day.status == "closed":
+            return stamped_day, "day_closed"
+        raise ReportError(409, "Reporting is not open")
+    if stamped is not None and stamped != day.slug:
+        return day, "other_day"
+    if body.rehearsal is True and day.status == "live":
+        return day, "made_in_rehearsal"
+    return day, None
 
 
 def _validation_detail(exc: ValidationError) -> str:
@@ -66,16 +86,7 @@ def submit_report(
     if existing is not None:
         return _same_agent_or_conflict(existing, agent)
 
-    day = open_day(session)
-    stamped = body.election_day
-    if day is None:
-        if stamped is not None and _day_status(session, stamped) == "closed":
-            raise ReportError(409, "This election day is closed")
-        raise ReportError(409, "Reporting is not open")
-    if stamped is not None and stamped != day.slug:
-        raise ReportError(409, "This report was made for a different election day")
-    if body.rehearsal is True and day.status == "live":
-        raise ReportError(409, "This report was made during rehearsal and was not counted")
+    day, quarantine_reason = _day_for(session, body)
     if body.type not in REPORT_TYPES_BY_ROLE[agent.role]:
         raise ReportError(422, f"A {agent.role} agent cannot send a {body.type} report")
 
@@ -157,6 +168,7 @@ def submit_report(
         accuracy_m=body.accuracy_m,
         supersedes_uuid=supersedes,
         is_rehearsal=day.status == "rehearsal",
+        quarantine_reason=quarantine_reason,
     )
     session.add(report)
     try:

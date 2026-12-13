@@ -426,6 +426,26 @@ class Report(SQLModel, table=True):
     supersedes_uuid: str | None = Field(default=None, index=True)
     review_status: str = Field(default="new", index=True)  # new|verified|flagged|rejected
     is_rehearsal: bool = Field(default=False, index=True)
+    # Set when the report arrived for the wrong day (day_closed|other_day|made_in_rehearsal):
+    # kept, never counted until the desk releases it.
+    quarantine_reason: str | None = Field(default=None, index=True)
+
+
+class DeskAction(SQLModel, table=True):
+    """Append-only desk decision on a report: review (verify/flag/reject/release/note) or
+    incident progress (acknowledge/assign/escalate/resolve/note). Never updated or deleted."""
+
+    __tablename__ = "desk_action"
+
+    id: int | None = Field(default=None, primary_key=True)
+    report_uuid: str = Field(index=True)
+    kind: str = Field(index=True)  # review|incident
+    action: str
+    assignee: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=1000)
+    actor: str
+    actor_role: str
+    created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 class Evidence(SQLModel, table=True):

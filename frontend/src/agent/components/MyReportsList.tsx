@@ -17,6 +17,7 @@ interface Row {
   fileErrors: string[];
   correction: boolean;
   note: string | null;
+  held: boolean;
 }
 
 export function MyReportsList({ agentId, races, server, outbox }: {
@@ -56,6 +57,7 @@ export function MyReportsList({ agentId, races, server, outbox }: {
       fileErrors: fileErrorsOf(r.uuid),
       correction: r.supersedes_uuid !== null,
       note,
+      held: r.quarantined === true,
     });
   }
   for (const r of outbox.reports) {
@@ -72,6 +74,7 @@ export function MyReportsList({ agentId, races, server, outbox }: {
       fileErrors: fileErrorsOf(r.uuid),
       correction: Boolean(r.body.supersedes_uuid),
       note: r.proxyAgentId === undefined ? null : t("reports.forTeamMember"),
+      held: r.heldForReview === true,
     });
   }
   const sorted = [...rows.values()].sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
@@ -102,7 +105,11 @@ export function MyReportsList({ agentId, races, server, outbox }: {
             <span
               className={`text-[14px] ${row.status === "sent" ? "text-[#333333]" : "font-semibold text-[#8A5A00]"}`}
             >
-              {row.status === "sent" ? t("reports.sent") : t("reports.waiting")}
+              {row.status === "sent"
+                ? row.held
+                  ? t("reports.heldForReview")
+                  : t("reports.sent")
+                : t("reports.waiting")}
             </span>
           )}
           {row.note ? <span className="text-[13px] text-[#666666]">{row.note}</span> : null}

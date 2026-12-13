@@ -66,6 +66,24 @@ describe("outbox", () => {
     expect(await pendingCount()).toBe(0);
   });
 
+  it("marks a 201 with quarantined=true as sent and held for review", async () => {
+    await enqueueReport(report("r1"));
+    await enqueueReport(report("r2"));
+    const api = fakeApi({
+      postReport: vi.fn(async (body: ReportIn) => ({
+        ...okAck(body.uuid),
+        quarantined: body.uuid === "r1",
+        quarantine_reason: body.uuid === "r1" ? "other_day" : null,
+      })),
+    });
+    const result = await flush(api, 1_000);
+    expect(result.sent).toBe(2);
+    const { reports } = await listOutbox();
+    const byId = new Map(reports.map((r) => [r.uuid, r]));
+    expect(byId.get("r1")).toMatchObject({ state: "sent", heldForReview: true });
+    expect(byId.get("r2")?.heldForReview).toBe(false);
+  });
+
   it("network error keeps item pending with backoff", async () => {
     await enqueueReport(report("r1"));
     await enqueueEvidence(meta("e1", "r1", "preview"), blob());

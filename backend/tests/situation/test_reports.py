@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from app.auth import ensure_utc
-from app.models import Report
+from app.models import ElectionDay, Report
 from app.situation import reports as reports_module
 from app.situation.report_schemas import ReportIn
 from app.situation.reports import submit_report
@@ -317,10 +317,14 @@ def test_concurrent_duplicate_insert_returns_existing(
     assert calls["n"] == 2
 
 
-def test_report_made_in_rehearsal_is_not_counted_after_go_live(
+def _count(session: Session) -> int:
+    return session.exec(select(func.count()).select_from(Report)).one()
+
+
+def test_rehearsal_report_on_live_day_is_stored_quarantined(
     jigawa_session: Session, client: TestClient, admin_headers: dict[str, str], make_agent
 ) -> None:
-    # Queued offline during rehearsal, sent after the rehearsal wipe and Go live.
+    # Queued offline during rehearsal, sent after the rehearsal wipe and Go live: kept, set aside.
     _open_day(client, admin_headers, status="rehearsal")
     _, _, headers = make_agent()
     queued = _body(election_day="gov-2027", rehearsal=True)
@@ -328,12 +332,15 @@ def test_report_made_in_rehearsal_is_not_counted_after_go_live(
         "/api/admin/election-days/gov-2027", json={"status": "live"}, headers=admin_headers
     )
     res = client.post("/api/agent/reports", json=queued, headers=headers)
-    assert res.status_code == 409, res.text
-    assert res.json()["detail"] == "This report was made during rehearsal and was not counted"
-    assert jigawa_session.exec(select(func.count()).select_from(Report)).one() == 0
+    assert res.status_code == 201, res.text
+    assert res.json()["quarantined"] is True
+    assert res.json()["quarantine_reason"] == "made_in_rehearsal"
+    row = jigawa_session.exec(select(Report)).one()
+    assert row.quarantine_reason == "made_in_rehearsal"
+    assert row.is_rehearsal is False
 
 
-def test_report_for_another_election_day_is_refused(
+def test_report_for_other_day_is_stored_quarantined(
     jigawa_session: Session, live: int, make_agent, client: TestClient
 ) -> None:
     _, _, headers = make_agent()
@@ -342,11 +349,12 @@ def test_report_for_another_election_day_is_refused(
         json=_body(election_day="gov-2023", rehearsal=False),
         headers=headers,
     )
-    assert res.status_code == 409, res.text
-    assert res.json()["detail"] == "This report was made for a different election day"
+    assert res.status_code == 201, res.text
+    assert res.json()["quarantine_reason"] == "other_day"
+    assert jigawa_session.exec(select(Report)).one().quarantine_reason == "other_day"
 
 
-def test_report_for_a_closed_day_is_refused_for_good(
+def test_report_for_closed_day_is_stored_quarantined(
     jigawa_session: Session, live: int, make_agent, client: TestClient, admin_headers
 ) -> None:
     _, _, headers = make_agent()
@@ -356,8 +364,45 @@ def test_report_for_a_closed_day_is_refused_for_good(
     res = client.post(
         "/api/agent/reports", json=_body(election_day="gov-2027", rehearsal=False), headers=headers
     )
-    assert res.status_code == 409, res.text
-    assert res.json()["detail"] == "This election day is closed"
+    assert res.status_code == 201, res.text
+    assert res.json()["quarantined"] is True
+    row = jigawa_session.exec(select(Report)).one()
+    assert row.quarantine_reason == "day_closed"
+    day = jigawa_session.exec(select(ElectionDay).where(ElectionDay.slug == "gov-2027")).one()
+    assert row.election_day_id == day.id
+
+
+def test_no_open_day_and_no_stamp_still_409(
+    jigawa_session: Session, client: TestClient, admin_headers: dict[str, str], make_agent
+) -> None:
+    _open_day(client, admin_headers, status="setup")
+    _, _, headers = make_agent()
+    for body in (_body(), _body(election_day="never-existed", rehearsal=False)):
+        res = client.post("/api/agent/reports", json=body, headers=headers)
+        assert res.status_code == 409
+        assert res.json()["detail"] == "Reporting is not open"
+    assert _count(jigawa_session) == 0
+
+
+def test_quarantined_resend_is_idempotent(
+    jigawa_session: Session, live: int, make_agent, client: TestClient
+) -> None:
+    _, _, headers = make_agent()
+    body = _body(election_day="gov-2023", rehearsal=False)
+    first = client.post("/api/agent/reports", json=body, headers=headers)
+    again = client.post("/api/agent/reports", json=body, headers=headers)
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert again.json()["quarantine_reason"] == "other_day"
+    assert _count(jigawa_session) == 1
+
+
+def test_normal_report_is_not_quarantined(
+    jigawa_session: Session, live: int, make_agent, client: TestClient
+) -> None:
+    _, _, headers = make_agent()
+    res = client.post("/api/agent/reports", json=_body(), headers=headers)
+    assert res.json()["quarantined"] is False
+    assert res.json()["quarantine_reason"] is None
 
 
 def test_report_stamped_with_the_open_day_is_accepted(

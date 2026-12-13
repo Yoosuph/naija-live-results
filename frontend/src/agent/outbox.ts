@@ -33,6 +33,8 @@ export interface OutboxReport extends OutboxItem {
   body: ReportIn;
   proxyAgentId?: number;
   flags?: string[];
+  /** The server kept it but set it aside for the desk to check (made for the wrong day). */
+  heldForReview?: boolean;
 }
 
 export interface OutboxEvidence extends OutboxItem {
@@ -279,6 +281,7 @@ async function runFlush(api: OutboxApi, now: number, force: boolean): Promise<Fl
       const ack = await api.postReport(report.body, report.proxyAgentId);
       report.state = "sent";
       report.flags = ack.flags;
+      report.heldForReview = ack.quarantined === true;
       delete report.error;
       sent += 1;
       await put("reports", report);

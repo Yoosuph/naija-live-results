@@ -135,6 +135,8 @@ def report_ack(report: Report, created: bool) -> dict[str, Any]:
         "flags": report.flags,
         "server_time": report.server_time,
         "created": created,
+        "quarantined": report.quarantine_reason is not None,
+        "quarantine_reason": report.quarantine_reason,
     }
 
 
@@ -187,6 +189,7 @@ def list_my_reports(
             "supersedes_uuid": r.supersedes_uuid,
             "evidence_count": counts.get(r.uuid, 0),
             "entered_by_agent_id": r.entered_by_agent_id,
+            "quarantined": r.quarantine_reason is not None,
         }
         for r in reports
     ]

@@ -163,6 +163,7 @@ export const en = {
   "reports.title": "My reports",
   "reports.empty": "No reports yet.",
   "reports.sent": "Sent",
+  "reports.heldForReview": "Received — the desk will check it",
   "reports.waiting": "Waiting",
   "reports.failed": "Could not send: {detail}",
   "reports.oneFile": "1 file",

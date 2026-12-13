@@ -111,6 +111,20 @@ describe("MyReportsList", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("says a set-aside report was received and the desk will check it", () => {
+    const held: MyReport = { ...server[1]!, uuid: "srv-held", quarantined: true };
+    const heldOnPhone: OutboxReport = { ...waiting, uuid: "local-held", state: "sent", heldForReview: true };
+    render(
+      <MyReportsList
+        agentId={1}
+        races={races}
+        server={[held]}
+        outbox={{ reports: [heldOnPhone], evidence: [] }}
+      />
+    );
+    expect(screen.getAllByText("Received — the desk will check it")).toHaveLength(2);
+  });
+
   it("says when there is nothing yet", () => {
     render(<MyReportsList agentId={1} races={races} server={[]} outbox={{ reports: [], evidence: [] }} />);
     expect(screen.getByText("No reports yet.")).toBeInTheDocument();

@@ -96,6 +96,9 @@ export interface ReportAck {
   flags: string[];
   server_time: string;
   created: boolean;
+  /** True when the server kept the report but set it aside for the desk (wrong day). */
+  quarantined?: boolean;
+  quarantine_reason?: string | null;
 }
 
 export interface MyReport {
@@ -108,6 +111,7 @@ export interface MyReport {
   supersedes_uuid: string | null;
   evidence_count: number;
   entered_by_agent_id: number | null;
+  quarantined?: boolean;
 }
 
 export interface TeamMember {
