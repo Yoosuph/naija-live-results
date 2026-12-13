@@ -16,10 +16,13 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import AdminUser
 
-VALID_ROLES = ("viewer", "reviewer", "admin")
+VALID_ROLES = ("viewer", "principal", "reviewer", "desk", "admin")
+# principal = candidate's read-only view; desk = situation-room staff.
 ROLE_LEVELS: dict[str, int] = {
     "viewer": 1,
+    "principal": 1,
     "reviewer": 2,
+    "desk": 2,
     "admin": 3,
 }
 
