@@ -12,6 +12,7 @@ import {
   wipeRehearsal,
 } from "@/lib/situation-admin-api";
 import { AdminAuthShell } from "./AdminAuthShell";
+import { LoadingBlock, Skeleton } from "./Skeleton";
 
 const button =
   "px-3 py-1.5 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] text-[13px] font-semibold disabled:opacity-50 cursor-pointer";
@@ -370,7 +371,15 @@ export function AdminElectionDaysPanel({ token, onAuthExpired }: { token: string
         }}
       />
       {days === null ? (
-        <p className="text-[13px] text-[#666666]">Loading…</p>
+        <LoadingBlock label="Loading election days" className="space-y-3">
+          {[0, 1].map((i) => (
+            <div key={i} className="space-y-2 border border-[#EEEEEE] p-4">
+              <Skeleton className="h-5 w-1/3" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-9 w-2/3" />
+            </div>
+          ))}
+        </LoadingBlock>
       ) : days.length === 0 ? (
         <p className="text-[13px] text-[#666666]">No election days yet.</p>
       ) : (

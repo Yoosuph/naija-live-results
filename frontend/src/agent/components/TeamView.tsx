@@ -12,12 +12,14 @@ import {
 } from "../session";
 import type { Ballot, ReportType, TeamMember } from "../types";
 import { ReportScreen } from "./ReportScreen";
+import { FormSkeleton, ListSkeleton } from "./Skeletons";
 import { TeamList } from "./TeamList";
 
 /** The supervisor's team; served from the last saved copy when offline. */
-function useTeam(): { team: TeamMember[] | null; fresh: boolean } {
+function useTeam(): { team: TeamMember[] | null; fresh: boolean; loading: boolean } {
   const [team, setTeam] = useState<TeamMember[] | null>(() => getCachedTeam());
   const [fresh, setFresh] = useState(false);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;
     fetchTeam().then(
@@ -26,18 +28,21 @@ function useTeam(): { team: TeamMember[] | null; fresh: boolean } {
         setCachedTeam(members);
         setTeam(members);
         setFresh(true);
+        setLoading(false);
       },
-      () => undefined
+      () => {
+        if (alive) setLoading(false);
+      }
     );
     return () => {
       alive = false;
     };
   }, []);
-  return { team, fresh };
+  return { team, fresh, loading };
 }
 
 export function TeamView() {
-  const { team, fresh } = useTeam();
+  const { team, fresh, loading } = useTeam();
   return (
     <section className="flex flex-col gap-4">
       <div>
@@ -50,7 +55,11 @@ export function TeamView() {
         <h1 className="text-[22px] font-bold text-[#000000]">{t("team.title")}</h1>
       </div>
       {team === null ? (
-        <p className="text-[15px] text-[#666666]">{t("team.offline")}</p>
+        loading ? (
+          <ListSkeleton rows={5} />
+        ) : (
+          <p className="text-[15px] text-[#666666]">{t("team.offline")}</p>
+        )
       ) : (
         <>
           {fresh ? null : <p className="text-[14px] text-[#8A5A00]">{t("team.cached")}</p>}
@@ -71,6 +80,7 @@ export function ProxyReportScreen({ agentId, type, onDone, flushNow }: {
   const { team } = useTeam();
   const [ballot, setBallot] = useState<Ballot | null>(() => getCachedProxyBallot(agentId));
   const [problem, setProblem] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -79,9 +89,12 @@ export function ProxyReportScreen({ agentId, type, onDone, flushNow }: {
         if (!alive) return;
         setCachedProxyBallot(agentId, fresh);
         setBallot(fresh);
+        setLoading(false);
       },
       (err: { status?: number }) => {
-        if (alive && err?.status === 403) setProblem(t("team.notInTeam"));
+        if (!alive) return;
+        if (err?.status === 403) setProblem(t("team.notInTeam"));
+        setLoading(false);
       }
     );
     return () => {
@@ -91,7 +104,10 @@ export function ProxyReportScreen({ agentId, type, onDone, flushNow }: {
 
   const member = team?.find((m) => m.id === agentId);
   if (problem) return <p className="text-[15px] font-semibold text-[#B5443B]">{problem}</p>;
-  if (!ballot) return <p className="text-[15px] text-[#666666]">{t("team.ballotOffline")}</p>;
+  if (!ballot) {
+    if (loading) return <FormSkeleton />;
+    return <p className="text-[15px] text-[#666666]">{t("team.ballotOffline")}</p>;
+  }
   if (!ballot.report_types.includes(type)) {
     return <p className="text-[15px] text-[#666666]">{t("team.typeNotAllowed")}</p>;
   }

@@ -7,10 +7,12 @@ import { listOutbox, type OutboxEvidence, type OutboxReport, subscribeOutbox } f
 import { routeHref } from "../route";
 import type { AgentMe, MyReport } from "../types";
 import { MyReportsList } from "./MyReportsList";
+import { ListSkeleton } from "./Skeletons";
 
 export function MyReportsView({ me }: { me: AgentMe }) {
   const [server, setServer] = useState<MyReport[]>([]);
   const [serverOk, setServerOk] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [local, setLocal] = useState<{ reports: OutboxReport[]; evidence: OutboxEvidence[] }>({
     reports: [],
     evidence: [],
@@ -30,6 +32,7 @@ export function MyReportsView({ me }: { me: AgentMe }) {
       if (fromServer.ok) setServer(fromServer.r);
       setServerOk(fromServer.ok);
       setLocal(fromPhone);
+      setLoaded(true);
     }
     void load();
     const unsubscribe = subscribeOutbox(() => void load());
@@ -51,7 +54,13 @@ export function MyReportsView({ me }: { me: AgentMe }) {
         <h1 className="text-[22px] font-bold text-[#000000]">{t("reports.title")}</h1>
       </div>
       {serverOk ? null : <p className="text-[14px] text-[#8A5A00]">{t("reports.offline")}</p>}
-      <MyReportsList agentId={me.agent.id} races={me.races} server={server} outbox={local} />
+      {loaded ? (
+        <div className="view-enter">
+          <MyReportsList agentId={me.agent.id} races={me.races} server={server} outbox={local} />
+        </div>
+      ) : (
+        <ListSkeleton />
+      )}
     </section>
   );
 }

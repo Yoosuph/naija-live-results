@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { fetchAdminMe, loginAdmin } from "@/lib/api";
 import { brand } from "@/lib/brand";
 import type { AdminUserInfo } from "@/lib/types";
+import { LoadingBlock, Skeleton } from "./Skeleton";
 
 export const ADMIN_SESSION_TOKEN_KEY = `${brand.storageKeyPrefix}_admin_jwt`;
 export const ADMIN_SESSION_USER_KEY = `${brand.storageKeyPrefix}_admin_user`;
@@ -191,7 +192,12 @@ export function AdminAuthShell({
       </header>
 
       {!hydrated ? (
-        <p className="text-[13px] text-[#666666] text-center py-6">Loading admin session…</p>
+        <LoadingBlock label="Loading admin session" className="max-w-md mx-auto border border-[#EEEEEE] p-6 space-y-4">
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-1/3" />
+        </LoadingBlock>
       ) : !token ? (
         <section className="max-w-md mx-auto border border-[#CCCCCC] bg-white p-6 space-y-4">
           <h2 className="text-[18px] font-bold text-[#333333] dotted-line pb-1">

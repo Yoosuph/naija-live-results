@@ -84,7 +84,7 @@ export function YesNo({ name, label, value, onChange }: {
         {[true, false].map((option) => (
           <label
             key={String(option)}
-            className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded border text-[16px] ${
+            className={`press flex min-h-[44px] cursor-pointer items-center justify-center rounded border text-[16px] ${
               value === option
                 ? "border-[#007A33] bg-[#007A33] text-white"
                 : "border-[#CCCCCC] bg-white text-[#333333]"
@@ -119,7 +119,7 @@ export function Choice<T extends string>({ name, label, options, value, onChange
         {options.map((option) => (
           <label
             key={option.value}
-            className={`flex min-h-[44px] min-w-[88px] flex-1 cursor-pointer items-center justify-center rounded border px-3 text-[15px] ${
+            className={`press flex min-h-[44px] min-w-[88px] flex-1 cursor-pointer items-center justify-center rounded border px-3 text-[15px] ${
               value === option.value
                 ? "border-[#007A33] bg-[#007A33] text-white"
                 : "border-[#CCCCCC] bg-white text-[#333333]"
@@ -151,7 +151,7 @@ export function PrimaryButton({ children, disabled, onClick, type = "button" }: 
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className="w-full min-h-[48px] rounded bg-[#007A33] px-4 text-[16px] font-semibold text-white disabled:opacity-50"
+      className="w-full min-h-[48px] press rounded bg-[#007A33] px-4 text-[16px] font-semibold text-white hover:bg-[#006B2D] disabled:opacity-50"
     >
       {children}
     </button>

@@ -13,7 +13,7 @@ export function OutboxBar({ pending, failed, onRetry, flushing = false, offline 
   return (
     <div
       role="status"
-      className="border-b border-[#DDDDDD] bg-[#FAFAFA] px-4 py-2 text-[14px] text-[#333333]"
+      className="border-b border-[#DDDDDD] bg-[#FAFAFA] px-4 py-2 text-[14px] text-[#333333] transition-colors duration-300"
     >
       <div className="mx-auto flex max-w-[480px] flex-col gap-1">
         {pending > 0 ? (
@@ -25,13 +25,19 @@ export function OutboxBar({ pending, failed, onRetry, flushing = false, offline 
               type="button"
               onClick={onRetry}
               disabled={flushing}
-              className="min-h-[44px] rounded border border-[#333333] px-3 text-[14px] font-semibold disabled:opacity-50"
+              className="press inline-flex min-h-[44px] items-center gap-2 rounded border border-[#333333] px-3 text-[14px] font-semibold disabled:opacity-60"
             >
+              {flushing ? (
+                <span aria-hidden="true" className="status-dot bg-[#007A33]" />
+              ) : null}
               {flushing ? t("outbox.sending") : t("outbox.sendNow")}
             </button>
           </div>
         ) : failed === 0 ? (
-          <span className="text-[#666666]">{t("outbox.allSent")}</span>
+          <span className="notice-enter inline-flex items-center gap-2 text-[#666666]">
+            <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[#007A33]" />
+            {t("outbox.allSent")}
+          </span>
         ) : null}
         {failed > 0 ? (
           <a

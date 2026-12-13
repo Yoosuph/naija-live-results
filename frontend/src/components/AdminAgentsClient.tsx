@@ -13,6 +13,7 @@ import {
   resetPin,
 } from "@/lib/situation-admin-api";
 import { AdminAuthShell } from "./AdminAuthShell";
+import { LoadingBlock, Skeleton } from "./Skeleton";
 
 const JIGAWA_LGAS = (adminUnitsJson as Record<string, { lgas: { name: string; slug: string }[] }>)
   .jigawa?.lgas ?? [];
@@ -235,6 +236,7 @@ function RosterSection({ token, refreshKey, onAuthError }: {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newPin, setNewPin] = useState<{ name: string; pin: string } | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -249,6 +251,7 @@ function RosterSection({ token, refreshKey, onAuthError }: {
       const next = await listAgents(token, { lga, role, q: appliedQuery, page, pageSize: PAGE_SIZE });
       if (!mounted.current) return;
       setData(next);
+      setLoaded(true);
       setError(null);
     } catch (err) {
       if (!mounted.current) return;
@@ -274,6 +277,20 @@ function RosterSection({ token, refreshKey, onAuthError }: {
   }
 
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+
+  if (!loaded && !error) {
+    return (
+      <section className="space-y-3 border border-[#CCCCCC] p-4">
+        <h2 className="text-[18px] font-bold text-[#333333]">Roster</h2>
+        <LoadingBlock label="Loading agents" className="space-y-2">
+          <Skeleton className="h-8 w-full" />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-6 w-full" />
+          ))}
+        </LoadingBlock>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-3 border border-[#CCCCCC] p-4">

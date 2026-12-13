@@ -7,6 +7,7 @@ import { HomeView } from "./components/HomeView";
 import { LoginView } from "./components/LoginView";
 import { MyReportsView } from "./components/MyReportsView";
 import { ReportScreen } from "./components/ReportScreen";
+import { HomeSkeleton } from "./components/Skeletons";
 import { ProxyReportScreen, TeamView } from "./components/TeamView";
 import { t } from "./i18n";
 import { type AgentRoute, navigate, parseRoute } from "./route";
@@ -99,9 +100,16 @@ export function AgentApp() {
     navigate({ view: "home" });
   };
 
+  // Re-keying on each screen change replays the enter animation.
+  const screenKey = !started
+    ? "starting"
+    : !signedIn || !me
+      ? "login"
+      : `${route.view}-${"type" in route ? route.type : ""}-${"proxy" in route ? (route.proxy ?? "") : ""}`;
+
   let screen: React.ReactNode;
   if (!started) {
-    screen = <p className="text-[14px] text-[#666666]">{t("common.loading")}</p>;
+    screen = <HomeSkeleton />;
   } else if (!signedIn || !me) {
     screen = <LoginView onLoggedIn={onLoggedIn} notice={loginNotice} />;
   } else if (route.view === "report" && route.proxy !== undefined && me.agent.role !== "pu") {
@@ -133,7 +141,10 @@ export function AgentApp() {
     screen = (
       <>
         {notice ? (
-          <p role="status" className="mb-4 rounded bg-[#F4F4F4] p-3 text-[15px] font-semibold text-[#333333]">
+          <p
+            role="status"
+            className="notice-enter mb-4 rounded border-l-4 border-[#007A33] bg-[#F4F4F4] p-3 text-[15px] font-semibold text-[#333333]"
+          >
             {notice}
           </p>
         ) : null}
@@ -150,7 +161,9 @@ export function AgentApp() {
       online={online}
       onSignOut={onSignOut}
     >
-      {screen}
+      <div key={screenKey} className="view-enter">
+        {screen}
+      </div>
     </AgentShell>
   );
 }

@@ -87,7 +87,7 @@ export function HomeView({ me }: { me: AgentMe }) {
 
           <a
             href={routeHref({ view: "report", type: "incident" })}
-            className="flex min-h-[64px] flex-col justify-center rounded border-2 border-[#E0221E] bg-white px-4 py-3"
+            className="press flex min-h-[64px] flex-col justify-center rounded border-2 border-[#E0221E] bg-white px-4 py-3 hover:bg-[#FFF5F5] active:bg-[#FFECEC]"
           >
             <span className="text-[18px] font-bold text-[#E0221E]">{t("type.incident")}</span>
             <span className="text-[13px] text-[#333333]">{t("home.incidentHint")}</span>
@@ -102,7 +102,7 @@ export function HomeView({ me }: { me: AgentMe }) {
                   <li key={type}>
                     <a
                       href={routeHref({ view: "report", type })}
-                      className="flex min-h-[52px] items-center justify-between gap-3 px-3 py-2"
+                      className="press flex min-h-[52px] items-center justify-between gap-3 px-3 py-2 hover:bg-[#F7F7F7] active:bg-[#F0F0F0]"
                     >
                       <span className="text-[16px] text-[#333333]">
                         <span aria-hidden="true" className="mr-2 inline-block w-4">
