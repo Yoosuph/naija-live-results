@@ -2,65 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import adminUnitsJson from "@/data/admin-units.json";
 import { brand } from "@/lib/brand";
 import { PdpMark, PdpTricolour } from "./PdpBrand";
-import type { AdminUnitsMap } from "@/lib/types";
-import { UnitSearchBox } from "./UnitSearchBox";
 
-const ADMIN_UNITS = adminUnitsJson as AdminUnitsMap;
-
+/** Jigawa-only header: the PDP mark and the two ways in (agent app and the desk). */
 export function SiteHeader() {
   const pathname = usePathname();
-  const [statesOpen, setStatesOpen] = useState(false);
-  const headerRef = useRef<HTMLElement | null>(null);
-
-  const statesList = useMemo(
-    () =>
-      Object.entries(ADMIN_UNITS)
-        .map(([slug, entry]) => ({ slug, name: entry.name }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    []
-  );
-
-  // Extract election/office from pathname so search & state dropdown preserve active context
-  const parts = pathname.split("/").filter(Boolean);
-  let electionSlug = "2027";
-  let office = "presidential";
-  if (parts.length >= 2 && parts[0] !== "admin" && parts[0] !== "about") {
-    electionSlug = parts[0] ?? "2027";
-    office = parts[1] ?? "presidential";
-  }
-
-  useEffect(() => {
-    function handleOutside(event: MouseEvent) {
-      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
-        setStatesOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
-
-  useEffect(() => {
-    setStatesOpen(false);
-  }, [pathname]);
-
-  const officeNav = [
-    { href: "/2027/presidential", label: "President", officeKey: "presidential" },
-    { href: "/2027/governorship", label: "Governor", officeKey: "governorship" },
-    { href: "/2027/senate", label: "Senate", officeKey: "senate" },
-    { href: "/2027/house_of_reps", label: "House of Reps", officeKey: "house_of_reps" },
-    { href: "/2027/state_assembly", label: "State Assembly", officeKey: "state_assembly" },
+  const links = [
+    { href: "/agent", label: "Agent app", active: pathname.startsWith("/agent") },
+    { href: "/admin", label: "Desk", active: pathname.startsWith("/admin") },
   ];
 
   return (
-    <header ref={headerRef} className="relative bg-white">
+    <header className="relative bg-white">
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6">
-        {/* Row 1: wordmark, search (wide screens) and utility links. Nothing else lives here,
-            so the row can never overflow: the search only appears when there is room for it. */}
-        <div data-testid="header-row-top" className="flex items-center justify-between gap-4 py-2.5">
+        <div data-testid="header-row-top" className="flex items-center justify-between gap-4 py-3">
           <Link
             href="/"
             className="flex items-center gap-2 shrink-0 min-w-0 focus:outline-none focus-visible:underline"
@@ -77,134 +33,25 @@ export function SiteHeader() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-4 min-w-0">
-            <div data-testid="header-search-desktop" className="hidden lg:block w-56 xl:w-64">
-              <UnitSearchBox electionSlug={electionSlug} office={office} />
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0 text-[12px] font-medium uppercase tracking-[0.05em]">
+          <nav aria-label="Primary navigation" className="flex items-center gap-4 shrink-0">
+            {links.map((link) => (
               <Link
-                href="/admin"
-                className={`whitespace-nowrap ${
-                  pathname.startsWith("/admin")
+                key={link.href}
+                href={link.href}
+                aria-current={link.active ? "page" : undefined}
+                className={`press whitespace-nowrap text-[12px] font-medium uppercase tracking-[0.05em] ${
+                  link.active
                     ? "text-[#000000] font-bold underline underline-offset-4"
                     : "text-[#666666] hover:text-[#333333]"
                 }`}
               >
-                Admin
+                {link.label}
               </Link>
-              <Link
-                href="/about"
-                className={`whitespace-nowrap ${
-                  pathname.startsWith("/about")
-                    ? "text-[#000000] font-bold underline underline-offset-4"
-                    : "text-[#666666] hover:text-[#333333]"
-                }`}
-              >
-                About
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2: race navigation on its own line at every width. It scrolls sideways
-            when it is wider than the screen instead of running under other items. */}
-        <nav
-          aria-label="Primary navigation"
-          data-testid="header-nav"
-          className="border-t border-[#EEEEEE] py-2 -mx-4 px-4 sm:-mx-6 sm:px-6 overflow-x-auto flex items-center gap-5 whitespace-nowrap [scrollbar-width:none]"
-        >
-          {officeNav.map((item) => {
-            const isActive =
-              (pathname === "/" && item.officeKey === "presidential") ||
-              pathname.includes(`/${item.officeKey}`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`text-[13px] font-medium uppercase tracking-[0.04em] shrink-0 ${
-                  isActive
-                    ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
-                    : "text-[#333333] hover:text-[#000000]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-          <Link
-            href="/elections"
-            className={`text-[13px] font-medium uppercase tracking-[0.04em] shrink-0 ${
-              pathname.startsWith("/elections")
-                ? "text-[#000000] font-bold underline underline-offset-4 decoration-2"
-                : "text-[#333333] hover:text-[#000000]"
-            }`}
-          >
-            Elections
-          </Link>
-          <button
-            type="button"
-            aria-expanded={statesOpen}
-            aria-controls="header-states-dropdown"
-            onClick={() => setStatesOpen((v) => !v)}
-            className="text-[13px] font-medium uppercase tracking-[0.04em] text-[#333333] hover:text-[#000000] shrink-0 cursor-pointer"
-          >
-            State results ▾
-          </button>
-        </nav>
-
-        {/* Row 3 (below 1024px): full width search */}
-        <div data-testid="header-search-mobile" className="lg:hidden pb-2.5">
-          <UnitSearchBox electionSlug={electionSlug} office={office} />
+            ))}
+          </nav>
         </div>
       </div>
-
-      {/* State results dropdown listing all 37 units */}
-      {statesOpen && (
-        <div
-          id="header-states-dropdown"
-          className="absolute left-0 right-0 top-full z-50 bg-white border-t border-b border-[#CCCCCC]"
-        >
-          <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-4">
-            <div className="flex items-center justify-between border-b border-[#EEEEEE] pb-2 mb-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#666666]">
-                All 36 States &amp; FCT ({statesList.length})
-              </p>
-              <button
-                type="button"
-                onClick={() => setStatesOpen(false)}
-                className="text-[12px] text-[#4774CC] hover:underline"
-              >
-                Close
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-x-4 gap-y-1.5 text-[13px]">
-              {statesList.map((st) => (
-                <Link
-                  key={st.slug}
-                  href={`/${encodeURIComponent(electionSlug)}/${encodeURIComponent(
-                    [
-                      "presidential",
-                      "governorship",
-                      "senate",
-                      "house_of_reps",
-                      "state_assembly",
-                      "area_council",
-                    ].includes(office)
-                      ? office
-                      : "presidential"
-                  )}/state/${encodeURIComponent(st.slug)}`}
-                  onClick={() => setStatesOpen(false)}
-                  className="text-[#333333] hover:text-[#4774CC] hover:underline py-0.5"
-                >
-                  {st.name}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    <PdpTricolour />
+      <PdpTricolour />
     </header>
   );
 }

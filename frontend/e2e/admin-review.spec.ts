@@ -18,11 +18,10 @@ function loadFixture(): E2EFixture {
   return JSON.parse(fs.readFileSync(fixturePath, "utf-8")) as E2EFixture;
 }
 
-// The situation room has no public analytics tracker (spec: "Remove public analytics
-// tracker"), so this test no longer waits for a pageview beacon; it still checks the
-// admin dashboard renders.
+// The situation room has no public pages (spec §2 non-goals), so this test checks the
+// admin side only: the dashboard renders and a Data health override is accepted.
 test.describe("Auto-publish, admin dashboard, and data health override", () => {
-  test("(d) shows auto-published Unofficial fixture, renders /admin, and applies Data health override", async ({
+  test("(d) renders /admin and applies a Data health override", async ({
     page,
   }) => {
     const fixture = loadFixture();
@@ -30,17 +29,6 @@ test.describe("Auto-publish, admin dashboard, and data health override", () => {
     const adminPass = process.env.E2E_ADMIN_PASSWORD;
     expect(adminUser).toBeTruthy();
     expect(adminPass).toBeTruthy();
-
-    const wardPath = `/2027/presidential/state/${fixture.stateSlug}/lga/${fixture.lgaSlug}/ward/${fixture.wardSlug}`;
-
-    // 1. Confirm public ward page immediately shows the ingested fixture PU as Unofficial (no approval step)
-    await page.goto(wardPath);
-
-    const puTable = page.locator('section[aria-label="Polling units in ward"]');
-    await expect(puTable).toBeVisible({ timeout: 20_000 });
-    const puRow = puTable.locator("tbody tr", { hasText: fixture.puCode });
-    await expect(puRow).toBeVisible();
-    await expect(puRow).toContainText("Unofficial");
 
     // 2. Log into /admin (default admin screen = Analytics dashboard)
     await page.goto("/admin");
@@ -80,18 +68,5 @@ test.describe("Auto-publish, admin dashboard, and data health override", () => {
     // Verify /admin/review redirects to /admin/data-health
     await page.goto("/admin/review");
     await expect(page).toHaveURL(/\/admin\/data-health/);
-
-    // 5. Return to the public ward page and confirm it reflects the overridden tally (1,777 APC) & Verified
-    await page.goto(wardPath);
-    const refreshedPuTable = page.locator('section[aria-label="Polling units in ward"]');
-    await expect(refreshedPuTable).toBeVisible({ timeout: 20_000 });
-    const updatedPuRow = refreshedPuTable.locator("tbody tr", { hasText: fixture.puCode });
-    await expect(updatedPuRow).toContainText("Verified", { timeout: 10_000 });
-    await expect(updatedPuRow).toContainText("Admin Override", { timeout: 10_000 });
-    await expect(updatedPuRow).not.toContainText("Unofficial");
-
-    await updatedPuRow.click();
-    const sidePanel = page.getByTestId("selected-pu-panel");
-    await expect(sidePanel).toContainText("1,777", { timeout: 10_000 });
   });
 });
