@@ -34,3 +34,4 @@ backend/data/evidence/
 
 # Vercel CLI project links
 .vercel/
+.worktrees/
