@@ -230,7 +230,12 @@ class SecurityMiddleware:
         sec_headers = _security_headers_for_path(path, settings)
 
         # 1. Request body size limit via Content-Length header
-        max_bytes = max(1024, settings.MAX_REQUEST_BODY_BYTES)
+        max_bytes = max(
+            1024,
+            settings.EVIDENCE_MAX_BYTES
+            if path.startswith("/api/agent/evidence/")
+            else settings.MAX_REQUEST_BODY_BYTES,
+        )
         for raw_name, raw_val in scope.get("headers", []):
             if raw_name.lower() == b"content-length":
                 try:

@@ -102,6 +102,10 @@ class Settings(BaseSettings):
     RATE_LIMIT_AGENT_LOGIN_PER_MINUTE: int = 300
     RATE_LIMIT_AGENT_PER_MINUTE: int = 60
 
+    # Situation room: evidence storage (local disk in dev; S3 in production, P5)
+    EVIDENCE_DIR: str = str(BACKEND_DIR / "data" / "evidence")
+    EVIDENCE_MAX_BYTES: int = 15_728_640
+
     # Situation room checks
     TURNOUT_FLAG_THRESHOLD: float = 0.9
     CHECKIN_FAR_METRES: float = 1000.0

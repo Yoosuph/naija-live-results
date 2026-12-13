@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from datetime import datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import func, or_
 from sqlmodel import Session, col, select
@@ -21,6 +23,7 @@ from app.situation.agent_auth import (
 )
 from app.situation.ballot import open_day, race_payload, races_for_unit
 from app.situation.codes import REPORT_TYPES_BY_ROLE, resolve_unit
+from app.situation.evidence import EvidenceError, EvidenceStore, get_evidence_store, save_evidence
 from app.situation.report_schemas import ReportIn
 from app.situation.reports import ReportError, submit_report
 
@@ -187,3 +190,53 @@ def list_my_reports(
         }
         for r in reports
     ]
+
+
+def _parse_capture_time(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+@router.put("/evidence/{evidence_uuid}", status_code=status.HTTP_201_CREATED)
+async def put_evidence(
+    evidence_uuid: UUID,
+    request: Request,
+    response: Response,
+    agent: AgentDep,
+    session: SessionDep,
+    store: Annotated[EvidenceStore, Depends(get_evidence_store)],
+    report_uuid: UUID,
+    kind: Literal["photo", "video", "audio"],
+    variant: Literal["original", "preview"] = "original",
+    content_type: Annotated[str, Header()] = "",
+    x_capture_time: Annotated[str | None, Header(alias="X-Capture-Time")] = None,
+) -> dict[str, Any]:
+    data = await request.body()
+    if not data:
+        raise HTTPException(status_code=422, detail="Empty file")
+    try:
+        evidence, created = save_evidence(
+            session,
+            store,
+            uploader=agent,
+            evidence_uuid=evidence_uuid,
+            report_uuid=report_uuid,
+            kind=kind,
+            variant=variant,
+            content_type=content_type,
+            data=data,
+            capture_time=_parse_capture_time(x_capture_time),
+        )
+    except EvidenceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return {
+        "uuid": evidence.uuid,
+        "sha256": evidence.sha256,
+        "size_bytes": evidence.size_bytes,
+        "created": created,
+    }

@@ -24,6 +24,7 @@ from app.situation.ballot import (
     race_payload,
 )
 from app.situation.codes import STATE_SLUG
+from app.situation.evidence import EvidenceStore, get_evidence_store, wipe_rehearsal
 
 
 def _no_store(response: Response) -> None:
@@ -246,6 +247,34 @@ def add_race(slug: str, body: RaceIn, session: SessionDep, user: AdminDep) -> di
     session.commit()
     session.refresh(race)
     return race_payload(session, race)
+
+
+@router.post("/election-days/{slug}/wipe-rehearsal")
+def wipe_rehearsal_data(
+    slug: str,
+    session: SessionDep,
+    user: AdminDep,
+    store: Annotated[EvidenceStore, Depends(get_evidence_store)],
+) -> dict[str, int]:
+    day = _get_day(session, slug)
+    if day.status in ("live", "closed"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Rehearsal data can only be wiped before the day goes live",
+        )
+    counts = wipe_rehearsal(session, store, day)
+    audit.record(
+        session,
+        action="situation.wipe_rehearsal",
+        actor=user.username,
+        actor_role=user.role,
+        details=(
+            f"Wiped rehearsal data for {slug}: {counts['reports']} reports, "
+            f"{counts['evidence']} evidence files"
+        ),
+    )
+    session.commit()
+    return counts
 
 
 # Agent administration routes share this router's prefix and no-store header.
