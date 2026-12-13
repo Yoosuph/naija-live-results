@@ -2,10 +2,11 @@ import "fake-indexeddb/auto";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeOutboxDb, enqueueReport } from "../outbox";
+import { closeOutboxDb, enqueueReport, outboxIdle } from "../outbox";
 import { useOutbox } from "../useOutbox";
 
-beforeEach(() => {
+beforeEach(async () => {
+  await outboxIdle();
   closeOutboxDb();
   globalThis.indexedDB = new IDBFactory();
   // Offline: every send fails with a network error, so items stay pending.

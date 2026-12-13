@@ -8,6 +8,66 @@ A Nigerian live election results platform modelled on major real-time election d
 
 ---
 
+## Situation room (Jigawa)
+
+This repository is the **PDP Jigawa situation room**, built on the platform described below. PDP party agents at every polling unit in Jigawa State (27 LGAs, 287 wards, 4,522 polling units) report from a phone app; ward supervisors and LGA coordinators report collation and can enter reports for their team. Every figure is labelled **"PDP agent reports — unofficial"** (rehearsal data: **"REHEARSAL — simulated data"**). Only INEC declares official results. The whole site is private: `noindex` on every page and API response, and `robots.txt` disallows everything.
+
+Plan 1 (this branch) covers field reporting: the agent app, the reporting API, evidence storage and the admin pages. The candidate's dashboard, IReV comparison, rehearsal simulator, evidence packs and AWS hardening follow in later plans (see `docs/superpowers/`).
+
+### 1. Prepare the database
+
+```bash
+cd backend
+.venv/bin/alembic upgrade head
+.venv/bin/python -m app.bootstrap            # loads Jigawa LGAs, wards, polling units and constituencies
+.venv/bin/python -m app.admin create-user --username coordinator --role admin
+.venv/bin/python -m app.admin create-user --username deskofficer --role desk   # can reset PINs and release phones
+```
+
+Demo data is off by default (`SEED_DEMO_IF_EMPTY=0`); bootstrap warns if demo elections are present.
+
+### 2. Set up the election day — `/admin/election-days`
+
+1. **Create a day** (slug such as `gov-2027`, name, date).
+2. **Add races**: office, candidates as party code + name (PDP first is not required; the app always shows PDP first). Senate, House of Reps and State Assembly races need the constituency slug (for example `jigawa-north-east`).
+3. **Start rehearsal** for training: reports are tagged rehearsal and shown as "REHEARSAL — simulated data".
+4. **Wipe rehearsal data** (type the day's slug to confirm), then **Go live**. Going live is refused while rehearsal reports exist. Only one day can be open at a time.
+5. **Close day** when collation ends; agents can no longer send.
+
+### 3. Import agents — `/admin/agents`
+
+Paste or choose a CSV with exactly this header:
+
+```csv
+full_name,phone,role,assignment_code,is_reserve
+Aisha Bello,08030000001,pu,17/06/01/003,no
+Musa Garba,08030000002,ward,17/06/01,no
+Hauwa Idris,08030000003,lga,17/06,no
+```
+
+`role` is `pu` (polling unit `17/LL/WW/PPP`), `ward` (`17/LL/WW`) or `lga` (`17/LL`); `is_reserve` is yes/no. Large files are sent in batches of 500 rows; errors are listed by line number. **Each agent's 6-digit PIN is shown once** — download the PIN sheet immediately and hand PINs out privately. The roster can reset a PIN, release a phone (so the agent can sign in on another phone) and deactivate an agent.
+
+### 4. Install the agent app (Android)
+
+1. On the agent's phone, open **Chrome** at `https://<your-domain>/agent`.
+2. Sign in **once while online** with phone number and PIN. The account is then bound to that phone.
+3. Chrome menu (⋮) → **Add to Home screen** / **Install app**. It opens as "PDP Agent".
+
+### Offline behaviour
+
+- After the first online sign-in, the whole app — every form, including ones never opened — works without network.
+- Every report and file is saved on the phone first. The bar at the top shows **"3 waiting to send"**; the phone retries every 30 s, immediately when signal returns, and when the agent taps **Send now**. Re-sending is always safe (each item has its own ID).
+- Photos are sent as a small preview first, then the untouched original; the server records each file's SHA-256 on arrival and never overwrites it. The EC8A/EC8B/EC8C sheet photo is required for result and collation reports.
+- Accepted files: photos JPEG/PNG/WebP, video MP4/WebM, voice notes WebM/MP4/MP3, up to 15 MB each.
+- Figures that do not add up (over-voting, party votes ≠ total valid, …) are flagged for the agent to re-check but are **never blocked**: the sheet is sent as written.
+- Signing out keeps unsent reports on the phone but clears the profile and the team list.
+
+### Evidence storage
+
+Files are written once under `EVIDENCE_DIR` (default `backend/data/evidence/`, git-ignored). Production storage moves to Amazon S3 with versioning and object lock in a later plan.
+
+---
+
 ## Screenshots
 
 _Add screenshots after running locally:_
@@ -236,12 +296,24 @@ registry.register(MySourceAdapter())
 | `LLM_API_KEY` | _(unset)_ | Optional API key for `llm-extraction` adapter (deterministic mock when unset) |
 | `LLM_BASE_URL` | _(unset)_ | Optional OpenAI-compatible base URL for `llm-extraction` |
 | `LLM_MODEL` | _(unset)_ | Optional model identifier for `llm-extraction` |
+| `SEED_DEMO_IF_EMPTY` | `0` | Seed the old demo dataset into an empty database (keep `0` for the situation room) |
+| `AGENT_TOKEN_HOURS` | `168` | Agent app sign-in lifetime in hours |
+| `AGENT_MAX_FAILED_PINS` | `5` | Wrong PINs before an agent is locked out |
+| `AGENT_LOCKOUT_BASE_SECONDS` | `900` | First lockout length; doubles on each further lockout |
+| `AGENT_LOCKOUT_MAX_SECONDS` | `14400` | Longest lockout |
+| `RATE_LIMIT_AGENT_LOGIN_PER_MINUTE` | `300` | Agent sign-ins per minute per IP (high: many agents share carrier IPs) |
+| `RATE_LIMIT_AGENT_PER_MINUTE` | `60` | Agent API requests per minute per signed-in agent |
+| `EVIDENCE_DIR` | `backend/data/evidence` | Where uploaded evidence files are written (write-once) |
+| `EVIDENCE_MAX_BYTES` | `15728640` | Largest evidence file accepted (15 MB) |
+| `TURNOUT_FLAG_THRESHOLD` | `0.9` | Turnout (accredited ÷ registered) above which a result sheet is flagged |
+| `CHECKIN_FAR_METRES` | `1000` | Check-in distance from a verified polling-unit location that raises a flag |
 
 ### Frontend (`frontend/.env.local`)
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Base URL of the FastAPI backend |
+| `NEXT_PUBLIC_EVIDENCE_MAX_BYTES` | `15728640` | Largest file the agent app will queue; keep equal to the backend's `EVIDENCE_MAX_BYTES` |
 
 ---
 
@@ -319,8 +391,9 @@ Playwright automatically boots an isolated FastAPI server (`APP_ENV=test`, SQLit
 - National 37-unit map → Kano 44-LGA map → Bebeji ward map → matched ward polling unit table drill-down
 - Anchored hover tooltip placement beside hovered states
 - Mobile `390px` touch tap flow and layout overflow checks
-- Auto-published `Unofficial` fixture visibility without manual approval, `/admin` analytics dashboard recording public pageviews, and `/admin/data-health` override updating the public ward page
+- Auto-published `Unofficial` fixture visibility without manual approval, the `/admin` dashboard rendering (the situation room has no public pageview tracker), and `/admin/data-health` override updating the public ward page
 - Race selector office switching, footer credit link (`Crafted and Designed by InnovaTech`), `/elections` index, and constituency pages
+- Agent app offline flow: sign in at `/agent`, go offline, open the incident form for the first time, submit, reload offline, come back online and see the report synced (`agent-offline.spec.ts`; the e2e setup seeds Jigawa, a live governorship day and one agent whose PIN is generated per run as `E2E_AGENT_PIN`)
 
 ---
 

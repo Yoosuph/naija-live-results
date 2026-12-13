@@ -17,6 +17,8 @@ const webUrl = `http://127.0.0.1:${webPort}`;
 const adminUsername = process.env.E2E_ADMIN_USERNAME || "e2e-reviewer";
 const adminPassword =
   process.env.E2E_ADMIN_PASSWORD || crypto.randomBytes(16).toString("hex");
+// Six-digit PIN for the e2e field agent (random per run, never committed)
+const agentPin = process.env.E2E_AGENT_PIN || String(crypto.randomInt(100_000, 1_000_000));
 const testSecretKey =
   process.env.E2E_SECRET_KEY || crypto.randomBytes(24).toString("hex");
 
@@ -25,6 +27,7 @@ const fixtureFile = path.resolve(__dirname, "test-results", "e2e-fixture.json");
 
 process.env.E2E_ADMIN_USERNAME = adminUsername;
 process.env.E2E_ADMIN_PASSWORD = adminPassword;
+process.env.E2E_AGENT_PIN = agentPin;
 process.env.E2E_FIXTURE_FILE = fixtureFile;
 process.env.E2E_API_URL = apiUrl;
 
@@ -73,6 +76,7 @@ export default defineConfig({
         INGEST_ENABLED: "0",
         E2E_ADMIN_USERNAME: adminUsername,
         E2E_ADMIN_PASSWORD: adminPassword,
+        E2E_AGENT_PIN: agentPin,
         E2E_FIXTURE_FILE: fixtureFile,
       },
     },

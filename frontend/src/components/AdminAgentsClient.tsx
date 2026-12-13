@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import adminUnitsJson from "@/data/admin-units.json";
 import {
   type AdminAgent,
@@ -235,12 +235,23 @@ function RosterSection({ token, refreshKey, onAuthError }: {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newPin, setNewPin] = useState<{ name: string; pin: string } | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
-      setData(await listAgents(token, { lga, role, q: appliedQuery, page, pageSize: PAGE_SIZE }));
+      const next = await listAgents(token, { lga, role, q: appliedQuery, page, pageSize: PAGE_SIZE });
+      if (!mounted.current) return;
+      setData(next);
       setError(null);
     } catch (err) {
+      if (!mounted.current) return;
       onAuthError(err);
       setError(messageOf(err));
     }

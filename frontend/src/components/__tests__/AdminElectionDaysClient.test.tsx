@@ -49,6 +49,10 @@ describe("AdminElectionDaysPanel", () => {
     expect(wipe).toBeEnabled();
     fireEvent.click(wipe);
     expect(await within(card).findByText("Wiped 4 reports and 2 files.")).toBeInTheDocument();
+    // The list reloads after the wipe; let it settle before the test ends.
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/election-days")).length).toBe(2)
+    );
     const wipeCall = fetchMock.mock.calls.find(([u]) => String(u).endsWith("/wipe-rehearsal"))!;
     expect(wipeCall[1]?.method).toBe("POST");
   });
@@ -73,6 +77,9 @@ describe("AdminElectionDaysPanel", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add race" }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/election-days/drill/races"))).toBe(true)
+    );
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/election-days")).length).toBe(2)
     );
     const raceCall = fetchMock.mock.calls.find(([u]) => String(u).endsWith("/races"))!;
     expect(JSON.parse(String(raceCall[1]?.body))).toEqual({

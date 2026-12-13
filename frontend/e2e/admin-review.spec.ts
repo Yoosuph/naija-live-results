@@ -18,8 +18,11 @@ function loadFixture(): E2EFixture {
   return JSON.parse(fs.readFileSync(fixturePath, "utf-8")) as E2EFixture;
 }
 
-test.describe("Auto-publish, admin analytics, and data health override", () => {
-  test("(d) shows auto-published Unofficial fixture, records analytics on /admin, and applies Data health override", async ({
+// The situation room has no public analytics tracker (spec: "Remove public analytics
+// tracker"), so this test no longer waits for a pageview beacon; it still checks the
+// admin dashboard renders.
+test.describe("Auto-publish, admin dashboard, and data health override", () => {
+  test("(d) shows auto-published Unofficial fixture, renders /admin, and applies Data health override", async ({
     page,
   }) => {
     const fixture = loadFixture();
@@ -28,24 +31,10 @@ test.describe("Auto-publish, admin analytics, and data health override", () => {
     expect(adminUser).toBeTruthy();
     expect(adminPass).toBeTruthy();
 
-    // Mark Playwright's HeadlessChrome analytics beacons as authorised test traffic
-    await page.route("**/api/analytics/collect", async (route) => {
-      await route.continue({
-        headers: {
-          ...route.request().headers(),
-          "x-analytics-test": "1",
-        },
-      });
-    });
-
     const wardPath = `/2027/presidential/state/${fixture.stateSlug}/lga/${fixture.lgaSlug}/ward/${fixture.wardSlug}`;
 
     // 1. Confirm public ward page immediately shows the ingested fixture PU as Unofficial (no approval step)
-    const collectPromise = page.waitForResponse(
-      (resp) => resp.url().includes("/api/analytics/collect") && resp.status() === 204
-    );
     await page.goto(wardPath);
-    await collectPromise;
 
     const puTable = page.locator('section[aria-label="Polling units in ward"]');
     await expect(puTable).toBeVisible({ timeout: 20_000 });
@@ -60,13 +49,7 @@ test.describe("Auto-publish, admin analytics, and data health override", () => {
     await page.click('button[type="submit"]');
 
     await expect(page.getByTestId("live-visitors-line")).toBeVisible({ timeout: 15_000 });
-    const pageviewsEl = page.getByTestId("analytics-total-pageviews");
-    await expect(pageviewsEl).toBeVisible();
-    await expect
-      .poll(async () => Number((await pageviewsEl.textContent())?.replace(/,/g, "") ?? "0"), {
-        timeout: 10_000,
-      })
-      .toBeGreaterThanOrEqual(1);
+    await expect(page.getByTestId("analytics-total-pageviews")).toBeVisible();
 
     // Confirm API health and Ingestion health sections render
     await expect(page.locator('section[aria-label="API health"]')).toBeVisible();

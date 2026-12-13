@@ -2,15 +2,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentApiError } from "../agent-api";
-import {
-  closeOutboxDb,
-  enqueueEvidence,
-  enqueueReport,
-  flush,
-  listOutbox,
-  type OutboxApi,
-  pendingCount,
-} from "../outbox";
+import { closeOutboxDb, enqueueEvidence, enqueueReport, flush, listOutbox, type OutboxApi, outboxIdle, pendingCount } from "../outbox";
 import type { EvidenceMeta, ReportIn } from "../types";
 
 function report(uuid: string): ReportIn {
@@ -47,7 +39,8 @@ function fakeApi(overrides: Partial<OutboxApi> = {}): OutboxApi & { calls: strin
 
 const blob = () => new Blob(["abc"], { type: "image/jpeg" });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await outboxIdle();
   closeOutboxDb();
   globalThis.indexedDB = new IDBFactory();
 });
@@ -253,6 +246,71 @@ describe("outbox", () => {
     expect(ev.state).toBe("sent");
     expect(ev.data).toBeNull();
     expect(ev.size).toBe(3);
+  });
+
+  it("a forced flush that arrives during a running flush still runs afterwards", async () => {
+    await enqueueReport(report("r1"));
+    const down = fakeApi({
+      postReport: vi.fn(async () => {
+        throw new AgentApiError(0, "No connection", { isNetwork: true });
+      }),
+    });
+    await flush(down, 1_000); // r1 now backing off until 11_000
+    const up = fakeApi();
+    const running = flush(up, 2_000); // not forced: r1 is not due
+    const forced = flush(up, 2_000, { force: true }); // "back online" while that runs
+    expect(forced).toBe(running);
+    await forced;
+    await vi.waitFor(() => expect(up.postReport).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => expect(await pendingCount()).toBe(0));
+  });
+
+  it("an item queued during a running flush is sent by the follow-up run", async () => {
+    await enqueueReport(report("r1"));
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = fakeApi({
+      postReport: vi.fn(async (body: ReportIn) => {
+        if (body.uuid === "r1") await gate;
+        return okAck(body.uuid);
+      }),
+    });
+    const first = flush(api, 1_000);
+    await vi.waitFor(() => expect(api.postReport).toHaveBeenCalledTimes(1));
+    await enqueueReport(report("r2"));
+    void flush(api, 1_000);
+    release();
+    await first;
+    await vi.waitFor(() => expect(api.postReport).toHaveBeenCalledTimes(2));
+  });
+
+  it("network-only failures back off at most 30 s; server errors up to 5 min", async () => {
+    await enqueueReport(report("r1"));
+    const offline = fakeApi({
+      postReport: vi.fn(async () => {
+        throw new AgentApiError(0, "No connection", { isNetwork: true });
+      }),
+    });
+    let now = 0;
+    for (let i = 0; i < 8; i += 1) {
+      now += 400_000;
+      await flush(offline, now);
+    }
+    expect((await listOutbox()).reports[0]).toMatchObject({ attempts: 8, nextAttemptAt: now + 30_000 });
+
+    const broken = fakeApi({
+      postReport: vi.fn(async () => {
+        throw new AgentApiError(503, "Unavailable");
+      }),
+    });
+    for (let i = 0; i < 8; i += 1) {
+      now += 400_000;
+      await flush(broken, now, { force: true });
+    }
+    const r1 = (await listOutbox()).reports[0]!;
+    expect(r1.nextAttemptAt - now).toBe(300_000);
   });
 });
 

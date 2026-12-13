@@ -46,6 +46,10 @@ export interface FlushResult {
 
 const defaultApi: OutboxApi = { postReport, putEvidence };
 const MAX_BACKOFF_MS = 300_000;
+// When the request never reached the server, retrying costs it nothing, and phones with
+// "data on, no signal" never fire an `online` event when signal returns: keep retrying
+// at the 30 s poll rate so a report goes out within ~30 s of coverage coming back.
+const NETWORK_MAX_BACKOFF_MS = 30_000;
 const BASE_BACKOFF_MS = 5_000;
 const REPORT_NOT_ACCEPTED = "The report for this file was not accepted";
 
@@ -205,8 +209,9 @@ function classify(err: unknown, isEvidence: boolean): Outcome {
 function backoff(item: OutboxItem, err: unknown, now: number): void {
   item.attempts += 1;
   const retryAfterMs = err instanceof AgentApiError ? err.retryAfterMs : 0;
+  const cap = err instanceof AgentApiError && err.isNetwork ? NETWORK_MAX_BACKOFF_MS : MAX_BACKOFF_MS;
   item.nextAttemptAt =
-    now + Math.max(retryAfterMs, Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** item.attempts));
+    now + Math.max(retryAfterMs, Math.min(cap, BASE_BACKOFF_MS * 2 ** item.attempts));
 }
 
 function detailOf(err: unknown): string {
@@ -295,21 +300,37 @@ async function runFlush(api: OutboxApi, now: number, force: boolean): Promise<Fl
 }
 
 let inFlight: Promise<FlushResult> | null = null;
+let followUp: { api: OutboxApi; force: boolean } | null = null;
 
 /**
  * Send everything that is due: reports first, then photo previews, then originals.
- * Concurrent calls share one run. `force` ignores backoff (Send now, back online).
+ * Concurrent calls share one run; a call that arrives during a run also schedules one
+ * follow-up run (keeping `force`), so a "back online" or "Send now" press, or an item
+ * queued mid-run, is never swallowed. `force` ignores backoff.
  */
 export function flush(
   api: OutboxApi = defaultApi,
   now: number = Date.now(),
   opts: { force?: boolean } = {}
 ): Promise<FlushResult> {
-  if (!inFlight) {
-    inFlight = runFlush(api, now, opts.force ?? false).finally(() => {
-      inFlight = null;
-      emit("flushed");
-    });
+  const force = opts.force ?? false;
+  if (inFlight) {
+    followUp = { api, force: force || (followUp?.force ?? false) };
+    return inFlight;
   }
+  inFlight = runFlush(api, now, force).finally(() => {
+    inFlight = null;
+    emit("flushed");
+    const next = followUp;
+    followUp = null;
+    if (next) void flush(next.api, Date.now(), { force: next.force }).catch(() => undefined);
+  });
   return inFlight;
+}
+
+/** Resolves once no flush is running or scheduled (sign-out, tests). */
+export async function outboxIdle(): Promise<void> {
+  while (inFlight) {
+    await inFlight.catch(() => undefined);
+  }
 }

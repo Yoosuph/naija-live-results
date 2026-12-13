@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { closeOutboxDb, listOutbox } from "../../outbox";
+import { closeOutboxDb, listOutbox, outboxIdle } from "../../outbox";
 import type { RaceBallot } from "../../types";
 import { CollationForm } from "../CollationForm";
 import { MediaCapture } from "../MediaCapture";
@@ -25,7 +25,8 @@ const GOV: RaceBallot = {
   ],
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await outboxIdle();
   closeOutboxDb();
   globalThis.indexedDB = new IDBFactory();
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });

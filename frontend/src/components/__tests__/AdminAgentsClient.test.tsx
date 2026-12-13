@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminAgentsPanel, splitCsvBatches } from "../AdminAgentsClient";
 
@@ -25,6 +25,13 @@ function stubApi(importResponses: unknown[]) {
       if (String(url).includes("/api/admin/agents")) return json({ items: [], total: 0 });
       throw new Error(`unexpected ${url}`);
     })
+  );
+}
+
+/** The roster reloads after an import; let that finish before the test ends. */
+async function waitForRosterRefresh() {
+  await waitFor(() =>
+    expect(calls.filter((c) => c.url.includes("/api/admin/agents?")).length).toBeGreaterThanOrEqual(2)
   );
 }
 
@@ -66,6 +73,7 @@ describe("AdminAgentsPanel import", () => {
     expect(within(pins).getByText("730158")).toBeInTheDocument();
     expect(screen.getByText("Line 3: Phone already registered")).toBeInTheDocument();
     expect(screen.getByText(/cannot be shown again/)).toBeInTheDocument();
+    await waitForRosterRefresh();
 
     const importCall = calls.find((c) => c.url.includes("/import"))!;
     expect(new Headers(importCall.init.headers).get("Authorization")).toBe("Bearer staff-tok");
@@ -97,5 +105,6 @@ describe("AdminAgentsPanel import", () => {
       .map((c) => JSON.parse(String(c.init.body)).line_offset);
     expect(offsets).toEqual([0, 500, 1000]);
     expect(screen.getByText("Batch 3 of 3 done")).toBeInTheDocument();
+    await waitForRosterRefresh();
   });
 });

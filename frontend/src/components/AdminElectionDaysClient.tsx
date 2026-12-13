@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   type AdminElectionDay,
   type DayStatus,
@@ -321,6 +321,14 @@ function CreateDayForm({ token, onCreated, onError }: {
 export function AdminElectionDaysPanel({ token, onAuthExpired }: { token: string; onAuthExpired?: () => void }) {
   const [days, setDays] = useState<AdminElectionDay[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const onAuthError = useCallback(
     (err: unknown) => {
@@ -331,9 +339,12 @@ export function AdminElectionDaysPanel({ token, onAuthExpired }: { token: string
 
   const load = useCallback(async () => {
     try {
-      setDays(await listElectionDays(token));
+      const next = await listElectionDays(token);
+      if (!mounted.current) return;
+      setDays(next);
       setError(null);
     } catch (err) {
+      if (!mounted.current) return;
       onAuthError(err);
       setError(messageOf(err));
     }

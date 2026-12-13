@@ -2,11 +2,12 @@ import "fake-indexeddb/auto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { closeOutboxDb, listOutbox } from "../../outbox";
+import { closeOutboxDb, listOutbox, outboxIdle } from "../../outbox";
 import { CheckinForm } from "../CheckinForm";
 import { ReportForm } from "../ReportForm";
 
-beforeEach(() => {
+beforeEach(async () => {
+  await outboxIdle();
   closeOutboxDb();
   globalThis.indexedDB = new IDBFactory();
   Object.defineProperty(navigator, "geolocation", {

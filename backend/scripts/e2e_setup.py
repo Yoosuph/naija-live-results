@@ -21,6 +21,12 @@ from app.db import dispose_engines, get_engine  # noqa: E402
 from app.models import Candidate, DataPoint, Race, ResultRow  # noqa: E402
 from app.results.service import apply_datapoints_for_unit  # noqa: E402
 from app.seed import seed_database  # noqa: E402
+from app.situation.agent_auth import hash_pin  # noqa: E402
+from app.situation.codes import resolve_unit  # noqa: E402
+from app.situation.geo_seed import seed_jigawa  # noqa: E402
+
+E2E_AGENT_PHONE = "+2348030000099"
+E2E_AGENT_UNIT = "17/06/01/003"
 
 
 def _remove_sqlite_file_if_exists(database_url: str) -> None:
@@ -93,8 +99,7 @@ def _prepare_pending_unofficial_fixture(session: Session) -> dict[str, str | int
         dp = existing_by_cand.get(cand.id)
         votes = int((target_row.votes_json or {}).get(str(cand.id), 100))
         ckey = (
-            f"{pres_race.id}:pu:lagos:ikeja:"
-            f"{target_row.ward_slug}:{target_row.pu_code}:{cand.id}"
+            f"{pres_race.id}:pu:lagos:ikeja:{target_row.ward_slug}:{target_row.pu_code}:{cand.id}"
         )
         if dp is None:
             dp = DataPoint(
@@ -170,11 +175,73 @@ def _prepare_pending_unofficial_fixture(session: Session) -> dict[str, str | int
     }
 
 
+def _prepare_situation_room(admin_user: str, admin_pass: str, agent_pin: str) -> dict[str, str]:
+    """Jigawa geography, a live governorship day (via the real admin API) and one PU agent."""
+    from app.main import app
+    from app.models import Agent
+    from fastapi.testclient import TestClient
+
+    engine = get_engine()
+    with Session(engine) as session:
+        counts = seed_jigawa(session)
+        session.commit()
+    print(f"Jigawa seeded: {counts}")
+
+    client = TestClient(app)
+    login = client.post("/api/auth/login", json={"username": admin_user, "password": admin_pass})
+    login.raise_for_status()
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    for method, path, body in (
+        (
+            "post",
+            "/api/admin/election-days",
+            {"slug": "e2e-gov", "name": "E2E Governorship", "date": "2027-03-06"},
+        ),
+        (
+            "post",
+            "/api/admin/election-days/e2e-gov/races",
+            {
+                "office": "governorship",
+                "name": "Jigawa Governorship",
+                "candidates": [
+                    {"party": "PDP", "name": "PDP Candidate"},
+                    {"party": "APC", "name": "APC Candidate"},
+                ],
+            },
+        ),
+        ("patch", "/api/admin/election-days/e2e-gov", {"status": "live"}),
+    ):
+        res = getattr(client, method)(path, json=body, headers=headers)
+        if res.status_code >= 400:
+            raise RuntimeError(f"{method.upper()} {path} failed: {res.status_code} {res.text}")
+
+    with Session(engine) as session:
+        unit = resolve_unit(session, E2E_AGENT_UNIT)
+        if unit is None:
+            raise RuntimeError(f"Polling unit {E2E_AGENT_UNIT} missing after seed_jigawa")
+        session.add(
+            Agent(
+                full_name="E2E Agent",
+                phone=E2E_AGENT_PHONE,
+                pin_hash=hash_pin(agent_pin),
+                role="pu",
+                assignment_code=E2E_AGENT_UNIT,
+                lga_slug=unit.lga_slug,
+                ward_slug=unit.ward_slug,
+            )
+        )
+        session.commit()
+    return {"agentPhone": E2E_AGENT_PHONE, "agentPin": agent_pin}
+
+
 def main() -> int:
     admin_user = os.environ.get("E2E_ADMIN_USERNAME", "").strip()
     admin_pass = os.environ.get("E2E_ADMIN_PASSWORD", "")
     if not admin_user or not admin_pass:
         raise RuntimeError("E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD must be set in environment")
+    agent_pin = os.environ.get("E2E_AGENT_PIN", "").strip()
+    if len(agent_pin) != 6 or not agent_pin.isdigit():
+        raise RuntimeError("E2E_AGENT_PIN must be set to 6 digits")
 
     get_settings.cache_clear()
     settings = get_settings()
@@ -193,7 +260,9 @@ def main() -> int:
             role="admin",
             update_if_exists=True,
         )
-        fixture = _prepare_pending_unofficial_fixture(session)
+        fixture: dict[str, str | int] = dict(_prepare_pending_unofficial_fixture(session))
+
+    fixture.update(_prepare_situation_room(admin_user, admin_pass, agent_pin))
 
     fixture_path = os.environ.get("E2E_FIXTURE_FILE", "").strip()
     if fixture_path:

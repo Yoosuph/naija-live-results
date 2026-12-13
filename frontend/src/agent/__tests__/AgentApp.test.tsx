@@ -3,11 +3,12 @@ import { act, render, screen } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentApp } from "../AgentApp";
-import { closeOutboxDb } from "../outbox";
+import { closeOutboxDb, outboxIdle } from "../outbox";
 import { setCachedMe, setToken } from "../session";
 import { makeMe } from "../components/__tests__/fixtures";
 
-beforeEach(() => {
+beforeEach(async () => {
+  await outboxIdle();
   localStorage.clear();
   window.location.hash = "";
   closeOutboxDb();
