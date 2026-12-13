@@ -151,20 +151,21 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `codes.REPORT_TYPES_BY_ROLE: dict[str, tuple[str, ...]] = {"pu": ("checkin", "opening", "accreditation", "incident", "close", "result"), "ward": ("checkin", "incident", "collation"), "lga": ("checkin", "incident", "collation")}` (ordered; used by Tasks 5 and 7).
   - `@dataclass(frozen=True) class UnitRef: level: str; code: str; name: str; lga_slug: str; lga_name: str; ward_slug: str | None; ward_name: str | None; lat: float | None; lon: float | None; location_tier: str | None`
   - `codes.resolve_unit(session: Session, code: str) -> UnitRef | None` — PU by `PollingUnit.code` (state `jigawa`), ward by `Ward.inec_code`, LGA by `LGA.inec_code`. For an LGA/ward `name` is the LGA/ward name.
-  - `geo_seed.seed_jigawa(session: Session, *, only_lgas: set[str] | None = None) -> dict[str, int]` returning `{"lgas": n, "wards": n, "pus": n, "senate": n, "house_of_reps": n}`. Upsert semantics: existing rows (matched by state+LGA slug, LGA+ward slug, PU code) get `inec_code`/`lat`/`lon`/`location_tier` filled; missing rows inserted with `registered_voters=0`. Sources: `app/data/admin-units.json` (LGA names, state ISO `NG-JI`), `app/data/inec-wards.json["jigawa"]` (wards, codes; LGA code = first two segments of its wards' codes), `frontend/public/geo/pus/jigawa/<lga>.json` (fields `code,name,ward_code,lat,lon,tier,src`; ward matched by `<lga code>/<ward_code>`), `app/data/delimitation-federal.csv` rows with `state_slug == "jigawa"` → `Constituency` (`is_demo_mapping=False`) + `ConstituencyMember` (LGA-level). Sets `State.units_expected`, `LGA.units_expected`, `Ward.units_expected` to PU counts.
+  - `geo_seed.seed_jigawa(session: Session, *, only_lgas: set[str] | None = None) -> dict[str, int]` returning `{"lgas": n, "wards": n, "pus": n, "senate": n, "house_of_reps": n}`. Upsert semantics: existing rows (matched by state+LGA slug, LGA+ward slug, PU code) get `inec_code`/`lat`/`lon`/`location_tier` filled; missing rows inserted with `registered_voters=0`. Sources: `app/data/admin-units.json` (LGA names, state ISO `NG-JI`), `app/data/inec-wards.json["jigawa"]` (wards, codes; LGA code = first two segments of its wards' codes), `frontend/public/geo/pus/jigawa/<lga>.json` (fields `code,name,ward_code,lat,lon,tier,src`; ward matched by `<lga code>/<ward_code>`), `app/data/delimitation-federal.csv` rows with `state_slug == "jigawa"` → `Constituency` (`is_demo_mapping=False`) + `ConstituencyMember` (LGA-level). Sets `State.units_expected`, `LGA.units_expected`, `Ward.units_expected` to PU counts. **Purges invented numbers for Jigawa on every run:** sets `registered_voters = 0` on the Jigawa `State`, its LGAs, wards and PUs, and deletes `ResultRow` and `DataPoint` rows with `state_slug == "jigawa"` (a database previously demo-seeded must not show Jigawa demo figures). Returned dict also has `"purged_result_rows": n`.
   - `tests/situation/conftest.py` fixture `jigawa_session(db_session) -> Session` that runs `seed_jigawa(db_session, only_lgas={"dutse", "hadejia"})`.
 
 - [ ] **Step 1: Write failing tests** in `test_geo_seed.py`:
   - `test_codes`: `level_of("17/06") == "lga"`, `level_of("17/06/01") == "ward"`, `level_of("17/06/01/003") == "pu"`, `level_of("24/01/01/001")` raises, `ward_code_of("17/06/01/003") == "17/06/01"`.
   - `test_full_seed_counts` (full state): counts `{"lgas": 27, "wards": 287, "pus": 4522, "senate": 3, "house_of_reps": 11}`; `State jigawa.units_expected == 4522`; no `ResultRow` rows for `state_slug="jigawa"`; every Jigawa PU has `registered_voters == 0`.
   - `test_seed_is_idempotent`: running twice yields the same row counts.
+  - `test_seed_purges_existing_demo_numbers`: insert a Jigawa `State(registered_voters=999)` and a `ResultRow(state_slug="jigawa", …)` before seeding → after `seed_jigawa`, `registered_voters == 0` and no Jigawa `ResultRow` remains; the Lagos rows from the base fixture are untouched.
   - `test_resolve_unit` (on `jigawa_session`): `resolve_unit(s, "17/06/01/003")` → `level "pu"`, `name "Dagwaje Pri. School"`, `lga_slug "dutse"`, `lat == 11.91604`; `resolve_unit(s, "17/06")` → `level "lga"`, `name "Dutse"`; unknown `"17/99/01/001"` → `None`.
 
 - [ ] **Step 2: Run** `.venv/bin/pytest tests/situation/test_geo_seed.py -v` — Expected: FAIL (module not found).
 
 - [ ] **Step 3: Implement `codes.py` and `geo_seed.py`** per Interfaces. Bulk-insert PUs with `session.execute(insert(PollingUnit), rows)` in chunks of 2000, as `app/seed.py` does.
 
-- [ ] **Step 4: Change `bootstrap.main()`**: `SEED_DEMO_IF_EMPTY` default becomes `"0"`; after migrations always run `seed_jigawa(session)` and log its counts. Keep `ensure_demo_seed` callable (e2e still uses the demo seed until Plan 2). Update `tests/test_bootstrap.py` only where it asserts the old default.
+- [ ] **Step 4: Change `bootstrap.main()`**: `SEED_DEMO_IF_EMPTY` default becomes `"0"`; after migrations always run `seed_jigawa(session)` and log its counts. Keep `ensure_demo_seed` callable (e2e still uses the demo seed until Plan 2); if any `Election.is_demo` rows exist, log a WARNING "Demo elections present — remove before go-live". Update `tests/test_bootstrap.py` only where it asserts the old default.
 
 - [ ] **Step 5: Run** `.venv/bin/pytest -q && .venv/bin/ruff check .` — Expected: PASS.
 
@@ -252,7 +253,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `generate_pin() -> str` — 6 digits via `secrets`; rejects all-same-digit and strictly ascending/descending runs (`123456`, `987654`).
   - `hash_pin(pin) -> str`, `verify_pin(pin, pin_hash) -> bool` (argon2, reuse `app.auth` hasher).
   - `class DeviceMismatchError(AuthenticationError)`.
-  - `authenticate_agent(session, *, phone: str, pin: str, device_id: str, now: datetime | None = None, settings: Settings | None = None) -> Agent` — raises `InvalidCredentialsError` (unknown phone, inactive, wrong PIN), `AccountLockedError(retry_after_seconds)`; on the Nth failure (N = `AGENT_MAX_FAILED_PINS`) increments `lockout_count`, locks for `min(base * 2**(lockout_count-1), max)` seconds and resets `failed_attempts`. Device check happens only after a correct PIN: unbound → bind `device_id`; bound to another → `DeviceMismatchError` (and an `AuditLog` `situation.device_mismatch`). Success resets `failed_attempts` and `lockout_count`, sets `last_seen_at`.
+  - `authenticate_agent(session, *, phone: str, pin: str, device_id: str, now: datetime | None = None, settings: Settings | None = None) -> Agent` — raises `InvalidCredentialsError` (unknown phone, inactive, wrong PIN), `AccountLockedError(retry_after_seconds)`; on the Nth failure (N = `AGENT_MAX_FAILED_PINS`) increments `lockout_count`, locks for `min(base * 2**(lockout_count-1), max)` seconds and resets `failed_attempts`. Device check happens only after a correct PIN: unbound → bind `device_id`; bound to another → `DeviceMismatchError` (and an `AuditLog` `situation.device_mismatch`). Success resets `failed_attempts` and `lockout_count`, sets `last_seen_at`. Every attempt writes an `AuditLog` (`situation.agent_login` with outcome `ok|bad_pin|locked|device_mismatch|unknown`, agent id when known; never the phone or PIN).
   - `create_agent_token(agent: Agent) -> tuple[str, int]` — claims `sub=str(id)`, `kind="agent"`, `role`, `unit=assignment_code`, `tv=token_version`, `dev=device_id`, `iat`, `exp`, `jti`. No `username` claim (so staff auth rejects it).
   - `get_current_agent(authorization=Header(None), x_device_id=Header(None, alias="X-Device-ID"), session=Depends(get_session)) -> Agent` — 401 if missing/invalid/`kind != "agent"`/inactive/`tv` mismatch; 403 if `dev` or the agent's `device_id` differs from `X-Device-ID`; updates `last_seen_at` at most once per minute.
   - `agent_api.router = APIRouter(prefix="/api/agent")`:
@@ -289,7 +290,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 **Interfaces:**
 - Consumes: Task 2 `resolve_unit`, `level_of`; Task 5 `normalise_phone`, `generate_pin`, `hash_pin`.
 - Produces (routes on `admin_api.router`):
-  - `POST /agents/import` (admin) body `{"csv": str}`; header row exactly `full_name,phone,role,assignment_code,is_reserve` (`is_reserve` blank/`no`/`yes`/`true`/`false`). Per row: phone normalised and unique (in DB and within file), role in `pu|ward|lga`, `level_of(assignment_code)` equals role, `resolve_unit` finds it. Valid rows created; invalid rows reported. Response `{"created": [{id, full_name, phone, role, assignment_code, is_reserve, pin}], "errors": [{"line": int, "error": str}]}` (line numbers 1-based including header). Max 10,000 data rows (422 above). One `AuditLog` `situation.agents_import` with counts only.
+  - `POST /agents/import` (admin) body `{"csv": str}`; header row exactly `full_name,phone,role,assignment_code,is_reserve` (`is_reserve` blank/`no`/`yes`/`true`/`false`). Per row: phone normalised and unique (in DB and within file), role in `pu|ward|lga`, `level_of(assignment_code)` equals role, `resolve_unit` finds it. Valid rows created; invalid rows reported. Response `{"created": [{id, full_name, phone, role, assignment_code, is_reserve, pin}], "errors": [{"line": int, "error": str}]}` (line numbers 1-based including header). Max 500 data rows per request (422 above — argon2 hashing of thousands of PINs in one request would time out); optional `line_offset: int = 0` in the body is added to reported line numbers so a client sending batches reports lines of the original file. One `AuditLog` `situation.agents_import` with counts only.
   - `GET /agents?lga=&role=&q=&page=1&page_size=50` (desk+) → `{"items": [{id, full_name, phone, role, assignment_code, unit_name, lga_slug, ward_slug, is_reserve, is_active, device_bound: bool, last_seen_at}], "total": int}`; `q` matches name, phone or code.
   - `POST /agents/{id}/reset-pin` (desk+) → `{"pin": str}`; clears lockout, `token_version += 1`.
   - `POST /agents/{id}/release-device` (desk+) → 204; `device_id = None`, `token_version += 1`.
@@ -304,6 +305,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `test_release_device_allows_new_phone`.
   - `test_audit_log_has_no_pin_or_phone`: after import + reset, no `AuditLog.details` contains the PIN or phone digits.
   - `test_viewer_cannot_list_agents`: `viewer_headers` → 403.
+  - `test_import_over_500_rows_422` and `test_import_line_offset`: `line_offset=500` with a bad first data row → error `line == 502`.
 
 - [ ] **Step 2: Run** `.venv/bin/pytest tests/situation/test_admin_agents.py -v` — Expected: FAIL.
 - [ ] **Step 3: Implement** per Interfaces (parse with `csv.DictReader(io.StringIO(...))`).
@@ -327,7 +329,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
     - `PAYLOAD_MODELS: dict[str, type[BaseModel]]` keyed by report type.
     - `ReportIn(uuid: UUID, type: Literal[...7 types], race_id: int | None = None, device_time: AwareDatetime, lat: float | None (−90..90), lon: float | None (−180..180), accuracy_m: float | None ≥0, supersedes_uuid: UUID | None = None, payload: dict[str, Any])`.
   - `class ReportError(Exception): status_code: int; detail: str`.
-  - `reports.submit_report(session, *, agent: Agent, body: ReportIn, entered_by: Agent | None = None, now: datetime | None = None, settings: Settings | None = None) -> tuple[Report, bool]` — returns `(report, created)`. Order of rules: existing uuid → same `agent_id` returns `(existing, False)`, else `ReportError(409)`; no open day → 409 `"Reporting is not open"`; type not in `REPORT_TYPES_BY_ROLE[agent.role]` → 422; payload validated with `PAYLOAD_MODELS` (422 with pydantic message); `result`/`collation` need `race_id` in `races_for_unit` for the agent's unit (422 `"Race not on this unit's ballot"`) and `votes` keys exactly equal to that race's candidate parties (422 `"Votes must list exactly: PDP, APC, …"`); other types must have `race_id is None` (422); `supersedes_uuid` must name a report with the same `agent_id`, `report_type` and `race_id` (422). Unit/level/lga/ward from `resolve_unit(agent.assignment_code)`. Flags: result/collation → `result_flags(..., turnout_threshold=settings.TURNOUT_FLAG_THRESHOLD)`; checkin → `checkin_flags`. `is_rehearsal = day.status == "rehearsal"`; `server_time = now`; `device_time` stored as given (converted to UTC).
+  - `reports.submit_report(session, *, agent: Agent, body: ReportIn, entered_by: Agent | None = None, now: datetime | None = None, settings: Settings | None = None) -> tuple[Report, bool]` — returns `(report, created)`. Order of rules: existing uuid → same `agent_id` returns `(existing, False)`, else `ReportError(409)`; no open day → 409 `"Reporting is not open"`; type not in `REPORT_TYPES_BY_ROLE[agent.role]` → 422; payload validated with `PAYLOAD_MODELS` (422 with pydantic message); `result`/`collation` need `race_id` in `races_for_unit` for the agent's unit (422 `"Race not on this unit's ballot"`) and `votes` keys exactly equal to that race's candidate parties (422 `"Votes must list exactly: PDP, APC, …"`); other types must have `race_id is None` (422); `supersedes_uuid` must name a report with the same `agent_id`, `report_type` and `race_id` (422). Unit/level/lga/ward from `resolve_unit(agent.assignment_code)`. Flags: result/collation → `result_flags(..., turnout_threshold=settings.TURNOUT_FLAG_THRESHOLD)`; checkin → `checkin_flags`. `is_rehearsal = day.status == "rehearsal"`; `server_time = now`; `device_time` stored as given (converted to UTC). **Race-safe idempotency:** if the insert hits `IntegrityError` on `uuid` (a concurrent retry won), roll back, re-read by uuid and apply the same-agent rule (return `(existing, False)` or 409) — never a 500.
   - Routes on `agent_api.router`: `POST /reports` → 201 `{uuid, flags, server_time, created: true}` or 200 `{…, created: false}`; `GET /reports?limit=100` → own reports (`agent_id == me` or `entered_by_agent_id == me`) newest first: `[{uuid, type, race_id, unit_code, server_time, flags, supersedes_uuid, evidence_count, entered_by_agent_id}]`.
 
 - [ ] **Step 1: Write failing tests** in `test_reports.py` (fixture: day `live` with governorship race `PDP, APC`; PU agent `17/06/01/003`):
@@ -343,6 +345,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `test_supersedes_must_match_type_and_agent` — correction of own result → 201; superseding an incident with a result → 422.
   - `test_device_time_far_off_is_accepted` — `device_time` = 2019-01-01T08:00+01:00 → 201; stored `device_time` equals it in UTC; `server_time` within 5 s of now.
   - `test_list_reports_newest_first`.
+  - `test_concurrent_duplicate_insert_returns_existing`: monkeypatch the pre-insert lookup to miss once while a row with that uuid already exists → `submit_report` returns `(existing, False)`, no exception.
 
 - [ ] **Step 2: Run** `.venv/bin/pytest tests/situation/test_reports.py -v` — Expected: FAIL.
 - [ ] **Step 3: Implement** per Interfaces; router maps `ReportError` to `HTTPException(status_code, detail)`.
@@ -366,11 +369,12 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `get_evidence_store() -> EvidenceStore` (FastAPI dependency; tests override with a `tmp_path` store).
   - `ALLOWED_CONTENT_TYPES = {"photo": {"image/jpeg", "image/png", "image/webp"}, "video": {"video/mp4", "video/webm"}, "audio": {"audio/webm", "audio/mp4", "audio/mpeg"}}`.
   - `sniff_content_type(data: bytes) -> str | None` — JPEG `FF D8 FF`; PNG `89 50 4E 47`; WEBP `RIFF....WEBP`; MP4/M4A `ftyp` at offset 4 (→ `"video/mp4"`, accepted for `audio/mp4` too); WEBM `1A 45 DF A3` (→ `"video/webm"`, accepted for `audio/webm`); MPEG audio `ID3` or `FF FB`/`FF F3`.
-  - `save_evidence(session, store, *, uploader: Agent, evidence_uuid: UUID, report_uuid: UUID, kind: str, variant: Literal["original","preview"], content_type: str, data: bytes, capture_time: datetime | None, now: datetime | None = None) -> tuple[Evidence, bool]` — report must exist and `uploader.id` equal its `agent_id` or `entered_by_agent_id` (403); type allowed for kind and consistent with the sniffed bytes (415); same uuid + same sha256 → `(existing, False)`; same uuid + different sha256 → 409. Key `f"{day.slug}/{unit_code.replace('/', '-')}/{report_uuid}/{evidence_uuid}-{variant}{ext}"`; sha256 computed over the received bytes before storing.
+  - `save_evidence(session, store, *, uploader: Agent, evidence_uuid: UUID, report_uuid: UUID, kind: str, variant: Literal["original","preview"], content_type: str, data: bytes, capture_time: datetime | None, now: datetime | None = None) -> tuple[Evidence, bool]` — report must exist and `uploader.id` equal its `agent_id` or `entered_by_agent_id` (403); type allowed for kind and consistent with the sniffed bytes (415); same uuid + same sha256 → `(existing, False)`; same uuid + different sha256 → 409. A concurrent duplicate (`IntegrityError` on insert or `FileExistsError` from the store) is resolved the same way by re-reading — never a 500. Key `f"{day.slug}/{unit_code.replace('/', '-')}/{report_uuid}/{evidence_uuid}-{variant}{ext}"`; sha256 computed over the received bytes before storing.
   - Route `PUT /api/agent/evidence/{evidence_uuid}?report_uuid=&kind=&variant=` raw body, header `Content-Type`, optional `X-Capture-Time` (ISO 8601) → 201/200 `{uuid, sha256, size_bytes, created}`.
   - Route `POST /api/admin/election-days/{slug}/wipe-rehearsal` (admin) → `{"reports": n, "evidence": n}`; deletes only `is_rehearsal` reports of that day, their `Evidence` rows and stored files; 409 if the day is `live` or `closed`; audited.
   - `security.py`: requests whose path starts with `/api/agent/evidence/` use `EVIDENCE_MAX_BYTES` instead of `MAX_REQUEST_BODY_BYTES`.
   - `.gitignore` adds `backend/data/evidence/`.
+  - Not in P1: chunked/resumable upload (spec §7.3) is deferred to P5; the mitigation here is previews sent before originals and per-file retry.
 
 - [ ] **Step 1: Write failing tests** in `test_evidence.py` (minimal valid JPEG bytes: `b"\xff\xd8\xff\xe0" + b"0" * 2000`):
   - `test_upload_photo_hash_matches` — response `sha256 == hashlib.sha256(body).hexdigest()`; file exists under the store root at the expected key; bytes identical.
@@ -379,6 +383,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `test_mislabelled_type_415` — PNG bytes sent as `image/jpeg` → 415; text sent as `image/jpeg` → 415.
   - `test_other_agents_report_403`.
   - `test_body_over_limit_413` — `EVIDENCE_MAX_BYTES=4096`, 5000-byte body → 413; 3 MB body accepted at default limit (proves the 1 MB global limit is lifted for this path).
+  - `test_concurrent_duplicate_upload_resolves` — file already stored and row present but pre-check monkeypatched to miss → 200 `created: false`.
   - `test_store_is_write_once` — `LocalEvidenceStore.put` twice same key raises `FileExistsError`; key `"../x"` raises `ValueError`.
   - `test_wipe_rehearsal_removes_only_rehearsal` — one rehearsal and one live report (different days) with evidence; wipe the rehearsal day → counts `{reports: 1, evidence: 1}`; live report and file remain.
 
@@ -446,7 +451,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 - Consumes: backend JSON from Tasks 5, 7, 8, 9.
 - Produces:
   - `types.ts`: `AgentMe`, `RaceBallot`, `ReportType`, `ReportIn`, `ReportAck`, `MyReport`, `TeamMember` mirroring the backend shapes exactly (snake_case keys as sent).
-  - `session.ts`: `getDeviceId(): string` (localStorage `pdp-agent-device-id`, created with `crypto.randomUUID()` once); `getToken()/setToken(t)/clearToken()` (`pdp-agent-token`); `getCachedMe()/setCachedMe(me)` (`pdp-agent-me`); `getLang()/setLang(l: "en" | "ha")` (`pdp-agent-lang`).
+  - `session.ts`: `requestPersistentStorage(): Promise<boolean>` (calls `navigator.storage.persist()` when available; called after login so Chrome does not evict queued evidence); `getDeviceId(): string` (localStorage `pdp-agent-device-id`, created with `crypto.randomUUID()` once); `getToken()/setToken(t)/clearToken()` (`pdp-agent-token`); `getCachedMe()/setCachedMe(me)` (`pdp-agent-me`); `getLang()/setLang(l: "en" | "ha")` (`pdp-agent-lang`).
   - `agent-api.ts`: `class AgentApiError extends Error { status: number; isNetwork: boolean }`; `login(phone, pin) → { access_token, me }`; `fetchMe()`; `postReport(body: ReportIn, proxyAgentId?: number) → ReportAck`; `putEvidence(meta: {uuid, reportUuid, kind, variant, contentType, captureTime?}, blob: Blob)`; `listMyReports()`; `fetchTeam()`; `fetchProxyBallot(agentId)`. All send `Authorization` and `X-Device-ID`; base URL from `getApiBaseUrl()` in `@/lib/api`.
   - `i18n`: `type MessageKey = keyof typeof en`; `t(lang, key, vars?: Record<string, string | number>): string` with `{name}` interpolation; `ha.ts` begins `// DRAFT — must be reviewed by a native Hausa speaker before agent training.` and is typed `Record<MessageKey, string>`.
   - `checks.ts`: `resultFlags(f: { registered, accredited, rejected, total_valid, total_used, votes: Record<string, number> }, turnoutThreshold = 0.9): string[]` — same codes and order as backend Task 3.
@@ -454,7 +459,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
   - `outbox.ts` (IndexedDB db `pdp-agent-outbox` v1, stores `reports` and `evidence` keyed by `uuid`):
     - `enqueueReport(body: ReportIn, proxyAgentId?: number): Promise<void>`; `enqueueEvidence(meta, blob): Promise<void>`
     - `listOutbox(): Promise<{ reports: OutboxReport[]; evidence: OutboxEvidence[] }>`; `pendingCount(): Promise<number>`
-    - `flush(api = { postReport, putEvidence }, now = Date.now()): Promise<{ sent: number; failed: number; pending: number; authRequired: boolean }>` — sends due reports first, then previews, then originals; evidence only after its report is `sent`. Item states `pending | sent | failed`. Network error → stop the flush, item stays pending with `attempts += 1`, `nextAttemptAt = now + min(300_000, 5_000 * 2 ** attempts)`. 401 → stop, everything stays pending, `authRequired: true`. 413/415/422/403/409 → that item `failed` with the server `detail`, continue. 2xx → `sent`.
+    - `flush(api = { postReport, putEvidence }, now = Date.now()): Promise<{ sent: number; failed: number; pending: number; authRequired: boolean }>` — sends due reports first, then previews, then originals; evidence only after its report is `sent`. Item states `pending | sent | failed`. Network error, 5xx, 429 and `409` whose detail is `"Reporting is not open"` → stop the flush, item stays pending with `attempts += 1`, `nextAttemptAt = now + max(retryAfterMs, min(300_000, 5_000 * 2 ** attempts))` (`retryAfterMs` from the `Retry-After` header on 429, else 0). 401 → stop, everything stays pending, `authRequired: true`. 413/415/422/403 and any other 409 → that item `failed` with the server `detail`, continue. 2xx → `sent`. **Single-flight:** concurrent `flush()` calls share the one in-progress promise.
     - `useOutbox()` React hook (in `outbox.ts` or `useOutbox.ts`) exposing `{ pending, failed, flushing, flushNow }`, flushing on mount, on the `online` event, every 30 s and after each enqueue.
 
 - [ ] **Step 1: Write failing tests:**
@@ -467,6 +472,9 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
     - `flush keeps items pending and reports authRequired on 401`
     - `413 on an original marks only that item failed and continues`
     - `queued items survive re-opening the database` (close and reopen db, items still listed)
+    - `5xx and 429 keep items pending; 429 honours Retry-After`
+    - `409 Reporting is not open stays pending; other 409 fails`
+    - `concurrent flush calls send each item once`
   - `agent-api.test.ts`: `postReport` sends `X-Device-ID` and bearer token; a `fetch` rejection becomes `AgentApiError` with `isNetwork: true`.
 - [ ] **Step 2: Run** `npx vitest run src/agent` — Expected: FAIL.
 - [ ] **Step 3: Implement** per Interfaces (`npm i -D fake-indexeddb`). Draft Hausa strings for every key.
@@ -478,26 +486,27 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 ### Task 12: Agent app — login, home and simple reports
 
 **Files:**
-- Create: `frontend/src/app/agent/layout.tsx`, `frontend/src/app/agent/login/page.tsx`, `frontend/src/app/agent/page.tsx`, `frontend/src/app/agent/report/[type]/page.tsx`, `frontend/src/agent/components/{AgentShell,OutboxBar,ReportForm,CheckinForm,OpeningForm,AccreditationForm,CloseForm}.tsx`, tests `frontend/src/agent/components/__tests__/{OutboxBar,OpeningForm,CheckinForm}.test.tsx`
+- Create: `frontend/src/app/agent/layout.tsx`, `frontend/src/app/agent/page.tsx`, `frontend/src/agent/route.ts`, `frontend/src/agent/AgentApp.tsx`, `frontend/src/agent/components/{AgentShell,LoginView,HomeView,OutboxBar,ReportForm,CheckinForm,OpeningForm,AccreditationForm,CloseForm}.tsx`, tests `frontend/src/agent/__tests__/route.test.ts`, `frontend/src/agent/components/__tests__/{OutboxBar,OpeningForm,CheckinForm}.test.tsx`
 
 **Interfaces:**
 - Consumes: Task 11 libs.
 - Produces:
-  - Agent pages are client components with no site header/footer, mobile-first at 360 px, tap targets ≥ 44 px, numeric inputs `inputMode="numeric"`, labels via `t()`. `report/[type]` uses `generateStaticParams` over the seven types and `dynamic = "force-static"`; reads `?proxy=<agentId>` for proxy mode.
-  - `AgentShell`: top bar ("PDP Situation Room · Agent", EN/HA toggle), `UnofficialBanner` (`rehearsal` when `me.election_day.status === "rehearsal"`), `OutboxBar`. Redirects to `/agent/login` when no token.
+  - **The whole agent app is one route, `/agent`** (static, `dynamic = "force-static"`), so a single cached page plus its chunks works fully offline — including forms never opened before. Screens are switched client-side by the URL hash, never by Next navigation: `route.ts` exports `type AgentRoute = { view: "login" } | { view: "home" } | { view: "report"; type: ReportType; proxy?: number } | { view: "reports" } | { view: "team" }`, `parseRoute(hash: string): AgentRoute` (`""`/`"#/"` → home; `"#/report/incident?proxy=12"` → report incident proxy 12; unknown → home) and `routeHref(r: AgentRoute): string`; `AgentApp` listens to `hashchange`. Form components are imported statically (no `next/dynamic`/lazy) so all code arrives with the first online visit. No site header/footer, mobile-first at 360 px, tap targets ≥ 44 px, numeric inputs `inputMode="numeric"`, labels via `t()`.
+  - `AgentShell`: top bar ("PDP Situation Room · Agent", EN/HA toggle), `UnofficialBanner` (`rehearsal` when `me.election_day.status === "rehearsal"`), `OutboxBar`. Shows the login view when no token.
   - `OutboxBar({ pending, failed, onRetry })`: "All sent" / "{n} waiting to send" / "{n} could not be sent — tap to see why".
-  - Login: phone + 6-digit PIN; shows the server messages for 401/423 (with minutes remaining) and 403 device mismatch; on success stores token and `me`, goes to `/agent`.
+  - Login: phone + 6-digit PIN; shows the server messages for 401/423 (with minutes remaining) and 403 device mismatch; on success stores token and `me`, calls `requestPersistentStorage()`, goes to home.
   - Home: unit card (`name`, code, ward, LGA), election day + status, checklist of `me.report_types` with a ✓ and WAT time for the latest submitted of each type (from `listMyReports` merged with outbox), "Report an incident" always prominent; for ward/lga agents a "My team" link. When `me.election_day` is null: "Reporting is not open yet".
   - `ReportForm` wrapper: builds `ReportIn` (`uuid = crypto.randomUUID()`, `device_time = new Date().toISOString()`, GPS via `navigator.geolocation.getCurrentPosition` with 10 s timeout, nulls on failure), calls `enqueueReport`, then `flushNow`, then shows "Saved — will send when there is signal" and returns home.
   - `CheckinForm`, `OpeningForm`, `AccreditationForm`, `CloseForm` produce the payloads of backend Task 7 exactly.
 
 - [ ] **Step 1: Write failing tests:**
+  - `route.test.ts`: `parseRoute("")` → home; `parseRoute("#/report/incident?proxy=12")` → `{view:"report", type:"incident", proxy:12}`; `parseRoute("#/report/bogus")` → home; `parseRoute(routeHref(r))` round-trips for every view.
   - `OutboxBar.test.tsx`: `pending=3` shows "3 waiting to send"; `pending=0, failed=0` shows "All sent"; `failed=1` shows the retry text.
   - `OpeningForm.test.tsx`: fill BVAS present/working and times → `onSubmit` receives `{ officials_arrived_at: "07:45", bvas_present: true, bvas_working: false, … }` with only backend keys.
   - `CheckinForm.test.tsx`: with geolocation mocked to fail, submitting enqueues a report with `lat: null, lon: null`.
 - [ ] **Step 2: Run** `npx vitest run src/agent/components` — Expected: FAIL.
 - [ ] **Step 3: Implement** per Interfaces, reusing the site's type scale and colours (no new design language).
-- [ ] **Step 4: Run** `npm run lint && npm run typecheck && npm test && npm run build` — Expected: PASS; build output lists `/agent/report/[type]` as static (●/○).
+- [ ] **Step 4: Run** `npm run lint && npm run typecheck && npm test && npm run build` — Expected: PASS; build output lists `/agent` as static (○).
 - [ ] **Step 5: Commit** — `git commit -m "agent: login, home checklist and opening/accreditation/close/check-in reports"`
 
 ---
@@ -510,7 +519,7 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 **Interfaces:**
 - Consumes: Task 11 `enqueueEvidence`, `compressImage`, `resultFlags`; Task 12 `ReportForm`.
 - Produces:
-  - `MediaCapture({ kind, required, onChange })` — `<input type="file" accept="image/*" capture="environment">` for photos; `accept="video/*"`/`audio/*` with `capture` for video/voice; shows thumbnails / file sizes; returns `File[]`.
+  - `MediaCapture({ kind, required, onChange, maxBytes = Number(process.env.NEXT_PUBLIC_EVIDENCE_MAX_BYTES ?? 15728640) })` — refuses (with a plain message) any file larger than `maxBytes` so it never sits failing with 413; `<input type="file" accept="image/*" capture="environment">` for photos; `accept="video/*"`/`audio/*` with `capture` for video/voice; shows thumbnails / file sizes; returns `File[]`.
   - On save, for each photo: enqueue `preview` (`compressImage`) and `original` (the untouched `File`), both with the same `reportUuid` and `captureTime = file.lastModified` ISO; video/audio enqueue `original` only.
   - `IncidentForm`: category list (16, labelled via i18n), severity preselected `critical` for `violence` and `ballot_snatching`, else `high`; description; ongoing toggle; optional media (photo/video/voice).
   - `FiguresForm({ parties, value, onChange })`: registered, accredited, rejected, total valid, total used, then one row per ballot party (PDP first if present, then ballot order), all default empty; live warnings from `resultFlags` in plain words (e.g. "More votes used than voters accredited — check the sheet"), never blocking.
@@ -530,13 +539,13 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 ### Task 14: Agent app — my reports, team and proxy entry
 
 **Files:**
-- Create: `frontend/src/app/agent/reports/page.tsx`, `frontend/src/app/agent/team/page.tsx`, `frontend/src/agent/components/{MyReportsList,TeamList}.tsx`, tests `frontend/src/agent/components/__tests__/{MyReportsList,TeamList}.test.tsx`
+- Create: `frontend/src/agent/components/{MyReportsView,TeamView,MyReportsList,TeamList}.tsx` (views wired into `AgentApp` for `#/reports` and `#/team`), tests `frontend/src/agent/components/__tests__/{MyReportsList,TeamList}.test.tsx`
 
 **Interfaces:**
-- Consumes: Task 11 `listMyReports`, `listOutbox`, `fetchTeam`, `fetchProxyBallot`; Task 12/13 forms via `/agent/report/[type]?proxy=<id>`.
+- Consumes: Task 11 `listMyReports`, `listOutbox`, `fetchTeam`, `fetchProxyBallot`; Task 12/13 forms via `routeHref({ view: "report", type, proxy: id })`.
 - Produces:
   - `MyReportsList({ server: MyReport[], outbox })`: one list merging sent and queued items, newest first, each with type label, race name, WAT time, status ("Sent", "Waiting", "Could not send: <detail>"), flags in plain words, evidence count; proxy entries labelled "Entered by your supervisor".
-  - `TeamList({ members })`: each PU agent with unit name/code, tap-to-call `tel:` link, last report type + WAT time, "No result yet" highlighted, and "Report for this agent" → `/agent/report/<type>?proxy=<id>`. In proxy mode the form header reads "Entering for {name} — {unit}" and uses `fetchProxyBallot` for races/types.
+  - `TeamList({ members })`: each PU agent with unit name/code, tap-to-call `tel:` link, last report type + WAT time, "No result yet" highlighted, and "Report for this agent" → `#/report/<type>?proxy=<id>`. In proxy mode the form header reads "Entering for {name} — {unit}" and uses `fetchProxyBallot` for races/types.
 - [ ] **Step 1: Write failing tests:** `MyReportsList` shows a failed outbox item's detail and orders newest first; `TeamList` renders `tel:+2348…` and marks members with `has_result: false` as "No result yet".
 - [ ] **Step 2: Run** `npx vitest run src/agent/components` — Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -555,10 +564,10 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 - Consumes: Tasks 4, 6, 8 admin endpoints; existing `AdminAuthShell` and staff token handling in `@/lib/api`.
 - Produces:
   - `situation-admin-api.ts`: `importAgents(csv)`, `listAgents(params)`, `resetPin(id)`, `releaseDevice(id)`, `patchAgent(id, body)`, `listElectionDays()`, `createElectionDay(body)`, `setDayStatus(slug, status)`, `addRace(slug, body)`, `wipeRehearsal(slug)`.
-  - Agents page: paste CSV or pick a `.csv` file → import → table of created agents with PINs and a **"Download PIN sheet (CSV)"** button (shown once, warning that PINs cannot be shown again) plus the errors list with line numbers; roster table with filters (LGA, role, search), paging, and row actions Reset PIN (shows new PIN in a dialog), Release phone, Deactivate.
+  - Agents page: paste CSV or pick a `.csv` file → split into batches of 500 data rows (header repeated, `line_offset` set) sent one after another with a progress line ("Batch 3 of 10") → merged result: table of created agents with PINs and a **"Download PIN sheet (CSV)"** button (shown once, warning that PINs cannot be shown again) plus the errors list with line numbers; roster table with filters (LGA, role, search), paging, and row actions Reset PIN (shows new PIN in a dialog), Release phone, Deactivate.
   - Election days page: list days with status and races; create day; add race (office, constituency for senate/reps, candidates as party + name rows); status buttons following the allowed transitions; "Wipe rehearsal data" with a typed confirmation of the day slug.
   - Plain tables and text buttons with 1 px #333 border per DESIGN-V2; no new visual language.
-- [ ] **Step 1: Write failing test** `AdminAgentsClient.test.tsx`: after a mocked import returning 2 created + 1 error, the PIN table shows both PINs, the error shows "Line 3", and the download button produces CSV text `full_name,phone,role,assignment_code,pin` with 2 data rows.
+- [ ] **Step 1: Write failing test** `AdminAgentsClient.test.tsx`: after a mocked import returning 2 created + 1 error, the PIN table shows both PINs, the error shows "Line 3", and the download button produces CSV text `full_name,phone,role,assignment_code,pin` with 2 data rows; a 1,200-row CSV is sent as 3 calls with `line_offset` 0, 500, 1000.
 - [ ] **Step 2: Run** `npx vitest run src/components/__tests__/AdminAgentsClient.test.tsx` — Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm run lint && npm run typecheck && npm test && npm run build` — Expected: PASS.
@@ -576,9 +585,9 @@ Run: `.venv/bin/pytest tests/situation/test_models.py -v` → PASS. Then `DATABA
 - Consumes: everything above.
 - Produces:
   - `agent.webmanifest`: `name "PDP Situation Room — Agent"`, `short_name "PDP Agent"`, `start_url "/agent"`, `scope "/agent"`, `display "standalone"`, icons from `/icon`.
-  - `sw.js`: `CACHE_VERSION = "pdp-shell-v2"`; precache `/agent`, `/agent/login`, `/agent/reports`, `/agent/team`, `/agent/report/{each type}`, `/agent.webmanifest`; navigation fallback for `/agent*` → cached `/agent` (not `/`); `/api/` still never cached.
+  - `sw.js`: `CACHE_VERSION = "pdp-shell-v2"`; precache `/agent` and `/agent.webmanifest`; `/_next/static/` chunks are already cache-first (so the agent page's chunks are cached on the first online visit); navigation fallback for any `/agent*` URL → cached `/agent` (not `/`); `/api/` still never cached.
   - `e2e_setup.py`: after the existing demo seed, run `seed_jigawa`, create live day `e2e-gov` with a governorship race (`PDP`, `APC`), create PU agent `+2348030000099` on `17/06/01/003` with PIN from env `E2E_AGENT_PIN` (generated in `playwright.config.ts` like the admin password), and write `agentPhone`/`agentPin` into the fixture JSON.
-  - `agent-offline.spec.ts` — `agent reports an incident offline and it syncs when back online`: log in at `/agent/login` → home shows "Dagwaje Pri. School"; `context.setOffline(true)`; submit an incident (`violence`, description "E2E test"); outbox bar shows "1 waiting to send"; reload the page while offline → home still renders from cache and still shows "1 waiting to send"; `setOffline(false)`; within 40 s the bar shows "All sent"; `GET /api/agent/reports` with the agent token returns one incident.
+  - `agent-offline.spec.ts` — `agent reports an incident offline and it syncs when back online`: log in at `/agent` (login view) → home shows "Dagwaje Pri. School"; `context.setOffline(true)`; only now open the incident form (proves forms work offline without having been opened online) and submit an incident (`violence`, description "E2E test"); outbox bar shows "1 waiting to send"; reload the page while offline → home still renders from cache and still shows "1 waiting to send"; `setOffline(false)`; within 40 s the bar shows "All sent"; `GET /api/agent/reports` with the agent token returns one incident.
   - README: new "Situation room (Jigawa)" section — what the branch is, how to seed (`python -m app.bootstrap`), create a day, import agents (CSV header), install the agent app on Android (open `/agent` in Chrome → "Add to Home screen"), offline behaviour, rehearsal wipe, new env vars. `.env.example`: the new settings with defaults.
 - [ ] **Step 1: Write the e2e spec** above.
 - [ ] **Step 2: Run** `cd frontend && npx playwright test e2e/agent-offline.spec.ts` — Expected: FAIL (manifest/precache/fixture missing).
