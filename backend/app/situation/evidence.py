@@ -1,8 +1,8 @@
 """Evidence (photos, video, voice notes): hashed on arrival, stored write-once.
 
 The SHA-256 of the exact bytes received is recorded before storing, so an evidence
-pack can later prove a file is unaltered. Production storage will be Amazon S3 (P5);
-everything goes through the `EvidenceStore` protocol so the backend can be swapped.
+pack can later prove a file is unaltered. Development writes to local disk; production on
+Vercel writes to a private Vercel Blob store. Both go through the `EvidenceStore` protocol.
 """
 
 from __future__ import annotations
@@ -10,7 +10,8 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, Protocol
+from posixpath import normpath
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -88,8 +89,71 @@ class LocalEvidenceStore:
         return self._path(key).read_bytes()
 
 
+_CONTENT_TYPE_BY_EXTENSION = {ext: ctype for ctype, ext in _EXTENSIONS.items()}
+
+
+class VercelBlobEvidenceStore:
+    """Write-once files in a private Vercel Blob store (serverless has no lasting disk).
+
+    Credentials come from the environment (`BLOB_READ_WRITE_TOKEN`, or the store linked to
+    the Vercel project). Blobs are private: they are read back only through this API.
+    """
+
+    def __init__(self, client: Any | None = None, prefix: str = "evidence/") -> None:
+        if client is None:
+            from vercel.blob import sync as client
+        self._blob = client
+        self._prefix = prefix
+
+    def _pathname(self, key: str) -> str:
+        clean = normpath(key) if key else ""
+        if not key or key.startswith("/") or clean != key or clean.startswith(".."):
+            raise ValueError(f"Evidence key outside the store: {key!r}")
+        return f"{self._prefix}{key}"
+
+    def _exists(self, pathname: str) -> bool:
+        from vercel.blob import BlobNotFoundError
+
+        try:
+            self._blob.head_blob(pathname)
+        except BlobNotFoundError:
+            return False
+        return True
+
+    def put(self, key: str, data: bytes) -> None:
+        from vercel.blob import BlobError
+
+        pathname = self._pathname(key)
+        if self._exists(pathname):
+            raise FileExistsError(key)
+        extension = "." + key.rsplit(".", 1)[-1] if "." in key else ""
+        try:
+            self._blob.put_blob(
+                pathname,
+                data,
+                access="private",
+                add_random_suffix=False,
+                allow_overwrite=False,
+                content_type=_CONTENT_TYPE_BY_EXTENSION.get(extension),
+            )
+        except BlobError:
+            # A concurrent upload of the same file ID may have won; anything else is real.
+            if self._exists(pathname):
+                raise FileExistsError(key) from None
+            raise
+
+    def delete(self, key: str) -> None:
+        self._blob.delete_blob(self._pathname(key))
+
+    def open(self, key: str) -> bytes:
+        return bytes(self._blob.get_blob(self._pathname(key), access="private").body)
+
+
 def get_evidence_store() -> EvidenceStore:
-    return LocalEvidenceStore(Path(get_settings().EVIDENCE_DIR))
+    settings = get_settings()
+    if settings.EVIDENCE_STORE == "vercel-blob":
+        return VercelBlobEvidenceStore()
+    return LocalEvidenceStore(Path(settings.EVIDENCE_DIR))
 
 
 def sniff_content_type(data: bytes) -> str | None:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -103,6 +104,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_AGENT_PER_MINUTE: int = 60
 
     # Situation room: evidence storage (local disk in dev; S3 in production, P5)
+    # "local" (files under EVIDENCE_DIR) or "vercel-blob" (private Vercel Blob store).
+    EVIDENCE_STORE: Literal["local", "vercel-blob"] = "local"
     EVIDENCE_DIR: str = str(BACKEND_DIR / "data" / "evidence")
     EVIDENCE_MAX_BYTES: int = 15_728_640
 

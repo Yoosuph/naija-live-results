@@ -64,7 +64,11 @@ Hauwa Idris,08030000003,lga,17/06,no
 
 ### Evidence storage
 
-Files are written once under `EVIDENCE_DIR` (default `backend/data/evidence/`, git-ignored). Production storage moves to Amazon S3 with versioning and object lock in a later plan.
+Files are written once: in development under `EVIDENCE_DIR` (default `backend/data/evidence/`, git-ignored); in production in a **private Vercel Blob store** (`EVIDENCE_STORE=vercel-blob`). Either way the server records each file's SHA-256 on arrival.
+
+### Hosting
+
+Production runs on **Vercel**: the API and the website are two Vercel projects from this repo, with Neon Postgres, a private Blob store and (recommended) Upstash Redis. Step by step: [docs/deploy-vercel.md](docs/deploy-vercel.md).
 
 ---
 
@@ -303,7 +307,10 @@ registry.register(MySourceAdapter())
 | `AGENT_LOCKOUT_MAX_SECONDS` | `14400` | Longest lockout |
 | `RATE_LIMIT_AGENT_LOGIN_PER_MINUTE` | `300` | Agent sign-ins per minute per IP (high: many agents share carrier IPs) |
 | `RATE_LIMIT_AGENT_PER_MINUTE` | `60` | Agent API requests per minute per signed-in agent |
+| `EVIDENCE_STORE` | `local` | `local` (files under `EVIDENCE_DIR`) or `vercel-blob` (private Vercel Blob store, required on Vercel) |
 | `EVIDENCE_DIR` | `backend/data/evidence` | Where uploaded evidence files are written (write-once) |
+| `BLOB_READ_WRITE_TOKEN` | _(unset)_ | Vercel Blob credentials when not connected through the Vercel project (e.g. running locally against the real store) |
+| `MIGRATE_ON_BUILD` | `1` | On a Vercel production deploy, run migrations and the Jigawa seed during the build (`0` to skip) |
 | `EVIDENCE_MAX_BYTES` | `15728640` | Largest evidence file accepted (15 MB) |
 | `TURNOUT_FLAG_THRESHOLD` | `0.9` | Turnout (accredited ÷ registered) above which a result sheet is flagged |
 | `CHECKIN_FAR_METRES` | `1000` | Check-in distance from a verified polling-unit location that raises a flag |

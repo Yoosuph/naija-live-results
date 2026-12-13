@@ -31,3 +31,6 @@ next-env.d.ts
 # situation room evidence files (photos, video, voice notes)
 backend/data/evidence/
 *.key
+
+# Vercel CLI project links
+.vercel/
