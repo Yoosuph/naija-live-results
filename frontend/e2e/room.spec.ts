@@ -107,6 +107,6 @@ test.describe("Situation room", () => {
 
     const banner = page.getByRole("region", { name: "Critical incidents" });
     await expect(banner).toBeVisible({ timeout: 20_000 });
-    await expect(banner).toContainText(/critical incidents? open/);
+    await expect(banner).toContainText(/critical incidents? needs? acknowledging/);
   });
 });
