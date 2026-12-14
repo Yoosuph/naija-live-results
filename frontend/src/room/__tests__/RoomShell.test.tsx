@@ -137,4 +137,23 @@ describe("RoomShell", () => {
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
     expect(screen.queryByText(/canAct/)).toBeNull();
   });
+
+  it.each([
+    ["desk", "rehearsal", true],
+    ["admin", "rehearsal", true],
+    ["desk", "live", false],
+    ["viewer", "rehearsal", false],
+  ])("live demo button for %s on a %s day: %s", async (role, status, shown) => {
+    signIn(role, status);
+    render(
+      <RoomShell>
+        <Probe />
+      </RoomShell>,
+    );
+    await settle();
+    await settle();
+    expect(
+      screen.queryByRole("button", { name: "Start live demo" }) !== null,
+    ).toBe(shown);
+  });
 });

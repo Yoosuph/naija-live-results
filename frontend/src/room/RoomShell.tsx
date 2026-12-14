@@ -21,6 +21,7 @@ import {
 } from "@/lib/staff-session";
 import type { RoomDayResponse } from "./types";
 import { CriticalBanner } from "./CriticalBanner";
+import { LiveDemo } from "./LiveDemo";
 import { UnitSearch } from "./UnitSearch";
 import {
   RoomSessionContext,
@@ -167,6 +168,7 @@ function RoomFrame({
     [session.token, role, dayPoll.data],
   );
   const day = dayPoll.data?.day ?? null;
+  const roomSession = useContext(RoomSessionContext);
 
   return (
     <RoomContext.Provider value={room}>
@@ -186,6 +188,13 @@ function RoomFrame({
               <RoomLabels rehearsal={day?.status === "rehearsal"} />
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[12px]">
+              {room.canAct && day?.status === "rehearsal" && (
+                <LiveDemo
+                  daySlug={day.slug}
+                  token={session.token}
+                  onSent={() => roomSession?.refresh?.()}
+                />
+              )}
               <UnitSearch />
               <UpdatedIndicator updatedAt={updatedAt} fetching={fetching} />
               {session.user && (
