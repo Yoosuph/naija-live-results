@@ -201,7 +201,14 @@ describe("JigawaMap", () => {
       .getByRole("button", { name: /^Dutse/ })
       .getAttribute("stroke");
     expect(stroke).not.toBe("#FFFFFF");
-    expect(stroke).toMatch(/^#[0-5]/);
+    expect(stroke).toMatch(/^#[0-3]/);
+    expect(
+      Number(
+        screen
+          .getByRole("button", { name: /^Dutse/ })
+          .getAttribute("stroke-width"),
+      ),
+    ).toBeGreaterThanOrEqual(1.2);
   });
 
   it("shows every detail line in the tooltip on hover", async () => {
@@ -254,6 +261,12 @@ describe("JigawaMap", () => {
       within(map).getByRole("button", { name: /^Hadejia/ }),
     ).toHaveAttribute("data-faded", "true");
     expect(within(map).getByText("Abaya")).toBeInTheDocument();
+    // Ward and LGA shapes come from different surveys: wards are clipped to the LGA outline.
+    const wardGroup = map.querySelector("[data-wards-of='dutse']")!;
+    const clip = wardGroup.querySelector("[clip-path]")!;
+    const id = clip.getAttribute("clip-path")!.match(/url\(#(.+)\)/)![1]!;
+    expect(map.querySelector(`clipPath[id='${id}'] path`)).not.toBeNull();
+    expect(abaya.closest("[clip-path]")).toBe(clip);
 
     fireEvent.mouseMove(abaya, { clientX: 5, clientY: 5 });
     expect(screen.getByRole("tooltip")).toHaveTextContent("Abaya ward");

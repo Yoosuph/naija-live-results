@@ -80,8 +80,8 @@ const DOT_RADIUS = 2.4;
 const HIT_RADIUS = 7;
 const TIP_W = 260;
 /** Borders: dark enough to read on every fill, so LGAs and wards stand apart. */
-const LGA_BORDER = "#4D4D4D";
-const WARD_BORDER = "#4D4D4D";
+const LGA_BORDER = "#333333";
+const WARD_BORDER = "#333333";
 const FOCUS_OUTLINE = "#1A1A1A";
 const FADED_FILL = "#F4F4F4";
 const FADED_BORDER = "#BDBDBD";
@@ -310,7 +310,7 @@ export function JigawaMap({
                     stroke={
                       selected ? "#000000" : faded ? FADED_BORDER : LGA_BORDER
                     }
-                    strokeWidth={selected ? 2.5 : 1}
+                    strokeWidth={selected ? 2.5 : faded ? 1 : 1.3}
                     strokeLinejoin="round"
                     className="cursor-pointer outline-none transition-[fill] duration-300 hover:opacity-85 focus-visible:stroke-[#000000] focus-visible:[stroke-width:3]"
                     onClick={() => onSelectLga?.(slug)}
@@ -326,44 +326,58 @@ export function JigawaMap({
             </g>
             {wards && wardFeatures.length > 0 && (
               <g data-wards-of={wardLga ?? undefined}>
-                {wardFeatures.map((feature) => {
-                  const code = feature.properties?.inec_code ?? "";
-                  const name = feature.properties?.name ?? code;
-                  const detail = wards.detail?.(code) ?? [];
-                  const selected = wards.selected === code;
-                  const title = `${name} ward`;
-                  return (
-                    <path
-                      key={code || name}
-                      d={path(feature) ?? undefined}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={
-                        detail.length
-                          ? `${title} — ${detail.join(", ")}`
-                          : title
-                      }
-                      aria-pressed={selected}
-                      fill={wards.fill(code)}
-                      stroke={selected ? "#000000" : WARD_BORDER}
-                      strokeWidth={selected ? 2.2 : 0.9}
-                      strokeLinejoin="round"
-                      className="cursor-pointer outline-none transition-[fill] duration-300 hover:opacity-85 focus-visible:stroke-[#000000] focus-visible:[stroke-width:2.5]"
-                      onClick={() => wards.onSelect?.(code)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          wards.onSelect?.(code);
+                {/* Ward and LGA shapes come from different surveys; keep wards inside the LGA. */}
+                <defs>
+                  <clipPath id={`ward-clip-${wardLga}`}>
+                    {shapes.features
+                      .filter((f) => f.properties?.slug === wardLga)
+                      .map((f) => (
+                        <path key="clip" d={path(f) ?? undefined} />
+                      ))}
+                  </clipPath>
+                </defs>
+                <g clipPath={`url(#ward-clip-${wardLga})`}>
+                  {wardFeatures.map((feature) => {
+                    const code = feature.properties?.inec_code ?? "";
+                    const name = feature.properties?.name ?? code;
+                    const detail = wards.detail?.(code) ?? [];
+                    const selected = wards.selected === code;
+                    const title = `${name} ward`;
+                    return (
+                      <path
+                        key={code || name}
+                        d={path(feature) ?? undefined}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={
+                          detail.length
+                            ? `${title} — ${detail.join(", ")}`
+                            : title
                         }
-                      }}
-                      onMouseMove={(e) =>
-                        showTip(e.clientX, e.clientY, title, detail)
-                      }
-                      onFocus={(e) => focusTip(e.currentTarget, title, detail)}
-                      onBlur={() => setTip(null)}
-                    />
-                  );
-                })}
+                        aria-pressed={selected}
+                        fill={wards.fill(code)}
+                        stroke={selected ? "#000000" : WARD_BORDER}
+                        strokeWidth={selected ? 2.2 : 1.2}
+                        strokeLinejoin="round"
+                        className="cursor-pointer outline-none transition-[fill] duration-300 hover:opacity-85 focus-visible:stroke-[#000000] focus-visible:[stroke-width:2.5]"
+                        onClick={() => wards.onSelect?.(code)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            wards.onSelect?.(code);
+                          }
+                        }}
+                        onMouseMove={(e) =>
+                          showTip(e.clientX, e.clientY, title, detail)
+                        }
+                        onFocus={(e) =>
+                          focusTip(e.currentTarget, title, detail)
+                        }
+                        onBlur={() => setTip(null)}
+                      />
+                    );
+                  })}
+                </g>
                 {shapes.features
                   .filter((f) => f.properties?.slug === wardLga)
                   .map((f) => (
