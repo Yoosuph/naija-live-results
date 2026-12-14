@@ -2,7 +2,7 @@
 
 Each call advances a few random demo agents by one step (check-in, opening, accreditation,
 close, then a result for every race on their ballot), now and then raising an incident or
-checking in away from the unit. Reports go through `submit_report`, so every check runs.
+spending the day away from its unit. Reports go through `submit_report`, so every check runs.
 
 Only for a day in rehearsal, and only for demo agents: full name starts "TEST " and phone
 starts +234700000. An agent someone is logged in as (device bound), a reserve or an
@@ -113,22 +113,30 @@ def _figures(unit_code: str, rng: random.Random, parties: list[str], lean: float
     }
 
 
+def stays_away(agent: Agent, unit: PollingUnit | None) -> bool:
+    """A few demo agents spend the whole day away from their unit (a fixed choice per agent),
+    so the room's "agents away" view has something to show."""
+    return (
+        unit is not None
+        and unit.location_tier in PRECISE_LOCATION_TIERS
+        and random.Random(f"away-{agent.id}").random() < AWAY_CHANCE
+    )
+
+
 def _position(
-    rng: random.Random, unit: PollingUnit | None, away: bool
+    rng: random.Random, agent: Agent, unit: PollingUnit | None
 ) -> tuple[float | None, float | None, float | None]:
     if unit is None or unit.lat is None or unit.lon is None:
         return None, None, None
-    if away:
-        dist = rng.uniform(2000, 6000)
-        bearing = rng.uniform(0, 2 * math.pi)
+    jitter_lat, jitter_lon = rng.uniform(-0.0006, 0.0006), rng.uniform(-0.0006, 0.0006)
+    if stays_away(agent, unit):
+        spot = random.Random(f"spot-{agent.id}")  # the same wrong place all day
+        dist = spot.uniform(2000, 6000)
+        bearing = spot.uniform(0, 2 * math.pi)
         dlat = dist * math.cos(bearing) / 111_320
         dlon = dist * math.sin(bearing) / (111_320 * math.cos(math.radians(unit.lat)))
-        return unit.lat + dlat, unit.lon + dlon, rng.uniform(10, 40)
-    return (
-        unit.lat + rng.uniform(-0.0006, 0.0006),
-        unit.lon + rng.uniform(-0.0006, 0.0006),
-        rng.uniform(5, 30),
-    )
+        return unit.lat + dlat + jitter_lat, unit.lon + dlon + jitter_lon, rng.uniform(10, 40)
+    return unit.lat + jitter_lat, unit.lon + jitter_lon, rng.uniform(5, 30)
 
 
 def demo_step(
@@ -260,13 +268,7 @@ def demo_step(
                 agent.assignment_code, rng, parties_by_race[race.id], lga_lean(agent.lga_slug)
             )
 
-        away = (
-            kind == "checkin"
-            and unit is not None
-            and unit.location_tier in PRECISE_LOCATION_TIERS
-            and rng.random() < AWAY_CHANCE
-        )
-        lat, lon, accuracy = _position(rng, unit, away)
+        lat, lon, accuracy = _position(rng, agent, unit)
         body = ReportIn(
             uuid=uuid.uuid4(),
             type=kind,

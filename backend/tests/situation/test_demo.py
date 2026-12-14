@@ -176,3 +176,27 @@ def test_engine_refuses_a_live_day(jigawa_session: Session, client, admin_header
     day = jigawa_session.exec(select(ElectionDay)).one()
     with pytest.raises(DemoError):
         demo_step(jigawa_session, day, rng=random.Random(1), count=1)
+
+
+def test_a_few_agents_stay_away_from_their_unit_all_day(
+    jigawa_session: Session, client: TestClient, admin_headers: dict
+):
+    from app.situation.room.agents_away import agents_away
+
+    make_day(client, admin_headers)
+    precise = jigawa_session.exec(
+        select(PollingUnit.code).where(col(PollingUnit.location_tier) == "verified").limit(400)
+    ).all()
+    for n, code in enumerate(precise[::4], start=1):
+        add_agent(jigawa_session, code, n)
+    day = jigawa_session.exec(select(ElectionDay)).one()
+    rng = random.Random(11)
+    while demo_step(jigawa_session, day, rng=rng, count=40)["remaining"]:
+        pass
+    reports = list(jigawa_session.exec(select(Report)).all())
+    listed = agents_away(jigawa_session, reports, far_metres=1000, live=False)
+    assert 1 <= len(listed) <= 15
+    for row in listed:
+        mine = [r for r in reports if r.agent_id == row["agent_id"]]
+        assert "far_from_unit" in next(r for r in mine if r.report_type == "checkin").flags
+        assert row["report_type"] == "result"  # still away at the end of the day
