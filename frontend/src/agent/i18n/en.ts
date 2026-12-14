@@ -18,26 +18,20 @@ export const en = {
 
   "login.title": "Agent sign in",
   "login.phone": "Phone number",
-  "login.phoneHint":
-    "The number your coordinator registered, e.g. 0803 000 0000",
+  "login.phoneHint": "The number your coordinator registered, e.g. 0803 000 0000",
   "login.pin": "6-digit PIN",
   "login.submit": "Sign in",
   "login.signingIn": "Signing in…",
   "login.wrong": "Wrong phone number or PIN.",
-  "login.locked":
-    "Too many wrong tries. Try again in {minutes} minutes or call your coordinator.",
-  "login.offline":
-    "No connection. You must be online to sign in the first time.",
+  "login.locked": "Too many wrong tries. Try again in {minutes} minutes or call your coordinator.",
+  "login.offline": "No connection. You must be online to sign in the first time.",
   "login.signOut": "Sign out",
-  "login.signOutConfirm":
-    "Sign out? Reports still waiting to send will stay on this phone.",
-  "login.expired":
-    "Your sign-in has expired. Sign in again to send your reports.",
+  "login.signOutConfirm": "Sign out? Reports still waiting to send will stay on this phone.",
+  "login.expired": "Your sign-in has expired. Sign in again to send your reports.",
 
   "home.greeting": "Hello, {name}",
   "home.unit": "Your unit",
-  "home.noDay":
-    "Reporting is not open yet. Your coordinator will tell you when.",
+  "home.noDay": "Reporting is not open yet. Your coordinator will tell you when.",
   "home.closedDay": "Reporting has closed for {day}.",
   "home.reports": "My reports",
   "home.team": "My team",
@@ -53,8 +47,7 @@ export const en = {
   "home.next": "Next: {step}",
   "home.nextHint": "Tap to fill it in.",
   "home.allDone": "All your reports for today are in.",
-  "home.incidentHint":
-    "Violence, vote buying, missing materials, anything wrong — report it now.",
+  "home.incidentHint": "Violence, vote buying, missing materials, anything wrong — report it now.",
 
   "status.rehearsal": "Rehearsal",
   "status.live": "Live",
@@ -71,8 +64,7 @@ export const en = {
   "outbox.allSent": "All sent",
   "outbox.sending": "Sending…",
   "outbox.failed": "{n} could not be sent — tap to see why",
-  "outbox.offline":
-    "Offline — reports are saved on this phone and will send when you have network.",
+  "outbox.offline": "Offline — reports are saved on this phone and will send when you have network.",
   "outbox.sendNow": "Send now",
 
   "report.title": "{type}",
@@ -87,8 +79,7 @@ export const en = {
   "form.fillRequired": "Fill in every required box.",
   "form.time": "Time (HH:MM)",
 
-  "checkin.explain":
-    "Confirm you are at {unit}. Your phone's location is recorded with this report.",
+  "checkin.explain": "Confirm you are at {unit}. Your phone's location is recorded with this report.",
   "checkin.submit": "I am at the polling unit",
   "checkin.submitSupervisor": "I am at my post",
 
@@ -143,10 +134,8 @@ export const en = {
   "media.photo": "Take a photo",
   "media.video": "Record a video",
   "media.audio": "Record a voice note",
-  "media.tooLarge":
-    "{name} is too large to send ({size}). The limit is {max}. Record a shorter one.",
-  "media.badType":
-    "{name} cannot be sent. Use the camera or recorder button here.",
+  "media.tooLarge": "{name} is too large to send ({size}). The limit is {max}. Record a shorter one.",
+  "media.badType": "{name} cannot be sent. Use the camera or recorder button here.",
   "media.remove": "Remove",
   "media.required": "(required)",
 
@@ -187,8 +176,7 @@ export const en = {
   "reports.forUnit": "Entered for {unit}",
   "reports.forTeamMember": "Entered for a team member",
   "reports.correction": "Correction",
-  "reports.offline":
-    "Showing reports saved on this phone. Connect to the network to see everything.",
+  "reports.offline": "Showing reports saved on this phone. Connect to the network to see everything.",
 
   "team.title": "My team",
   "team.empty": "No agents in your team yet.",
@@ -200,13 +188,11 @@ export const en = {
   "team.cached": "Saved list — connect to the network to refresh.",
   "team.enteringFor": "Entering for {name} — {unit}",
   "team.notInTeam": "This agent is not in your team.",
-  "team.ballotOffline":
-    "Connect to the network once to load this agent's ballot.",
+  "team.ballotOffline": "Connect to the network once to load this agent's ballot.",
   "team.typeNotAllowed": "This report is not available for this agent.",
 
   "flag.over_voting": "More votes used than voters accredited",
-  "flag.accredited_exceeds_registered":
-    "More voters accredited than registered",
+  "flag.accredited_exceeds_registered": "More voters accredited than registered",
   "flag.party_sum_mismatch": "Party votes do not add up to total valid votes",
   "flag.total_mismatch": "Valid + rejected does not equal total used",
   "flag.high_turnout": "Turnout is above 90%",
