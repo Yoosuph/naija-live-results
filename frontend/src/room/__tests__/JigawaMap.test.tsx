@@ -261,12 +261,14 @@ describe("JigawaMap", () => {
       within(map).getByRole("button", { name: /^Hadejia/ }),
     ).toHaveAttribute("data-faded", "true");
     expect(within(map).getByText("Abaya")).toBeInTheDocument();
-    // Ward and LGA shapes come from different surveys: wards are clipped to the LGA outline.
+    // LGA outlines are coarser than ward shapes: wards are never clipped away; they draw
+    // their own heavy outer edge, and the coarse LGA shape underneath fades.
     const wardGroup = map.querySelector("[data-wards-of='dutse']")!;
-    const clip = wardGroup.querySelector("[clip-path]")!;
-    const id = clip.getAttribute("clip-path")!.match(/url\(#(.+)\)/)![1]!;
-    expect(map.querySelector(`clipPath[id='${id}'] path`)).not.toBeNull();
-    expect(abaya.closest("[clip-path]")).toBe(clip);
+    expect(wardGroup.querySelector("[clip-path]")).toBeNull();
+    expect(wardGroup.querySelector("[data-ward-edge]")).not.toBeNull();
+    const coarse = within(map).getByRole("button", { name: /^Dutse/ });
+    expect(coarse).toHaveAttribute("data-faded", "true");
+    expect(coarse).toHaveAttribute("stroke", "none");
 
     fireEvent.mouseMove(abaya, { clientX: 5, clientY: 5 });
     expect(screen.getByRole("tooltip")).toHaveTextContent("Abaya ward");

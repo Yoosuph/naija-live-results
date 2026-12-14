@@ -291,7 +291,10 @@ export function JigawaMap({
                 const label = lgaLabel?.(slug);
                 const detail = lgaDetail?.(slug) ?? (label ? [label] : []);
                 const selected = selectedLga === slug;
-                const faded = focusLga !== null && slug !== focusLga;
+                // Once its wards are drawn they carry its border; the coarser LGA shape goes quiet.
+                const underWards = slug === focusLga && wardFeatures.length > 0;
+                const faded =
+                  focusLga !== null && (slug !== focusLga || underWards);
                 const aria = label
                   ? `${name} — ${label}`
                   : detail.length
@@ -308,7 +311,13 @@ export function JigawaMap({
                     data-faded={faded ? "true" : undefined}
                     fill={faded ? FADED_FILL : lgaFill(slug)}
                     stroke={
-                      selected ? "#000000" : faded ? FADED_BORDER : LGA_BORDER
+                      underWards
+                        ? "none"
+                        : selected
+                          ? "#000000"
+                          : faded
+                            ? FADED_BORDER
+                            : LGA_BORDER
                     }
                     strokeWidth={selected ? 2.5 : faded ? 1 : 1.3}
                     strokeLinejoin="round"
@@ -326,17 +335,24 @@ export function JigawaMap({
             </g>
             {wards && wardFeatures.length > 0 && (
               <g data-wards-of={wardLga ?? undefined}>
-                {/* Ward and LGA shapes come from different surveys; keep wards inside the LGA. */}
-                <defs>
-                  <clipPath id={`ward-clip-${wardLga}`}>
-                    {shapes.features
-                      .filter((f) => f.properties?.slug === wardLga)
-                      .map((f) => (
-                        <path key="clip" d={path(f) ?? undefined} />
-                      ))}
-                  </clipPath>
-                </defs>
-                <g clipPath={`url(#ward-clip-${wardLga})`}>
+                {/* LGA outlines are coarser than ward shapes, so the wards draw the LGA's border:
+                    a heavy edge under every ward, whose inner half each neighbour's fill covers. */}
+                <g data-ward-edge="" aria-hidden="true" pointerEvents="none">
+                  {wardFeatures.map((feature) => (
+                    <path
+                      key={
+                        feature.properties?.inec_code ??
+                        feature.properties?.name
+                      }
+                      d={path(feature) ?? undefined}
+                      fill="none"
+                      stroke={FOCUS_OUTLINE}
+                      strokeWidth={4.4}
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                </g>
+                <g>
                   {wardFeatures.map((feature) => {
                     const code = feature.properties?.inec_code ?? "";
                     const name = feature.properties?.name ?? code;
@@ -378,19 +394,6 @@ export function JigawaMap({
                     );
                   })}
                 </g>
-                {shapes.features
-                  .filter((f) => f.properties?.slug === wardLga)
-                  .map((f) => (
-                    <path
-                      key="outline"
-                      d={path(f) ?? undefined}
-                      fill="none"
-                      stroke={FOCUS_OUTLINE}
-                      strokeWidth={2.2}
-                      strokeLinejoin="round"
-                      pointerEvents="none"
-                    />
-                  ))}
                 <g aria-hidden="true" pointerEvents="none">
                   {wardFeatures.map((feature) => {
                     const [x, y] = path.centroid(feature);
