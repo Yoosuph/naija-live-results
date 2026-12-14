@@ -87,6 +87,7 @@ def test_results_drilldown_state_lga_ward_pu(
     dutse = next(c for c in state["children"] if c["slug"] == "dutse")
     assert dutse["totals"]["votes"]["PDP"] == 300
     lga = client.get(f"/api/room/results?race_id={day}&level=lga&code=17/06", headers=h).json()
+    assert (lga["name"], lga["slug"]) == ("Dutse", "dutse")
     ward = next(c for c in lga["children"] if c["code"] == "17/06/01")
     assert ward["totals"]["pus_reported"] == 1
     pus = client.get(f"/api/room/results?race_id={day}&level=ward&code=17/06/01", headers=h).json()[

@@ -51,7 +51,8 @@ export interface RoomTotals {
 export interface LgaRuleRow {
   lga_slug: string;
   share: number | null;
-  met: boolean;
+  /** null while the LGA has no counted results. */
+  met: boolean | null;
   provisional: boolean;
 }
 

@@ -48,7 +48,7 @@ export function coverageFill(t: RoomTotals | undefined): string {
   return COVERAGE_STEPS[step]!;
 }
 
-function useParties(): Record<string, string> {
+export function useParties(): Record<string, string> {
   const [colours, setColours] = useState<Record<string, string>>({});
   useEffect(() => {
     let active = true;
@@ -91,7 +91,7 @@ function governorshipFirst(races: RoomRace[]): RoomRace[] {
   );
 }
 
-function RaceSwitcher({
+export function RaceSwitcher({
   races,
   value,
   onChange,

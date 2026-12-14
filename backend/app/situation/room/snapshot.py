@@ -187,6 +187,7 @@ def _scope_label(race: Race) -> str:
 _CACHE: OrderedDict[str, Snapshot] = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 _CACHE_SIZE = 8
+_BUILDING: dict[str, threading.Lock] = {}
 
 
 def clear_cache() -> None:
@@ -203,11 +204,25 @@ def load_snapshot(
         if cached is not None:
             _CACHE.move_to_end(mark)
             return cached
-    snap = _build(session, day, mark, now=now, settings=settings)
-    with _CACHE_LOCK:
-        _CACHE[mark] = snap
-        while len(_CACHE) > _CACHE_SIZE:
-            _CACHE.popitem(last=False)
+        # Single flight: screens polling at the same moment wait for one build.
+        building = _BUILDING.setdefault(mark, threading.Lock())
+    with building:
+        with _CACHE_LOCK:
+            cached = _CACHE.get(mark)
+            if cached is not None:
+                return cached
+        try:
+            snap = _build(session, day, mark, now=now, settings=settings)
+        except BaseException:
+            with _CACHE_LOCK:
+                _BUILDING.pop(mark, None)
+            raise
+        # Publish and release together so no request slips in between and builds again.
+        with _CACHE_LOCK:
+            _CACHE[mark] = snap
+            _BUILDING.pop(mark, None)
+            while len(_CACHE) > _CACHE_SIZE:
+                _CACHE.popitem(last=False)
     return snap
 
 

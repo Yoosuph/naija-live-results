@@ -246,12 +246,15 @@ function RoomFrame({
   );
 }
 
-/**
- * The frame of every room page: staff sign-in, the room tabs, the unofficial and rehearsal
- * labels, and the "Updated … WAT" line. Children read the session with `useRoom()` and poll
- * with `useRoomPoll()`.
- */
-export function RoomShell({ children }: { children: ReactNode }) {
+export interface RoomStatus {
+  session: StaffSession;
+  signedOut: boolean;
+  updatedAt: Date | null;
+  fetching: boolean;
+}
+
+/** The room's polling session: staff token, "signed out" state, last update, refresh signal. */
+export function useRoomStatus(): RoomStatus & { value: RoomSessionValue } {
   const session = useStaffSession();
   const [signedOut, setSignedOut] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -281,6 +284,18 @@ export function RoomShell({ children }: { children: ReactNode }) {
     }),
     [session.token, onSignedOut, onUpdated, onFetching, refreshTick, refresh],
   );
+  return { session, signedOut, updatedAt, fetching: inFlight > 0, value };
+}
+
+export { SignedOutBar };
+
+/**
+ * The frame of every room page: staff sign-in, the room tabs, the unofficial and rehearsal
+ * labels, and the "Updated … WAT" line. Children read the session with `useRoom()` and poll
+ * with `useRoomPoll()`.
+ */
+export function RoomShell({ children }: { children: ReactNode }) {
+  const { session, signedOut, updatedAt, fetching, value } = useRoomStatus();
 
   if (!session.hydrated) {
     return (
@@ -307,7 +322,7 @@ export function RoomShell({ children }: { children: ReactNode }) {
         session={session}
         signedOut={signedOut}
         updatedAt={updatedAt}
-        fetching={inFlight > 0}
+        fetching={fetching}
       >
         {children}
       </RoomFrame>

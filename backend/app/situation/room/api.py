@@ -383,6 +383,7 @@ def room_results(
         body.update(
             {
                 "code": lga.code,
+                "slug": lga.slug,
                 "name": lga.name,
                 "totals": totals_json(totals(units, pus_expected=len(in_race)), party),
                 "children": [
