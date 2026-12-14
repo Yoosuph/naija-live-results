@@ -1,5 +1,6 @@
 "use client";
 
+import { PartyLogo } from "@/components/PartyLogo";
 import { type FigureInput, resultFlags } from "../checks";
 import { type MessageKey, t } from "../i18n";
 import { NumberField, inputClass } from "./fields";
@@ -66,12 +67,13 @@ export function FiguresForm({ parties, value, onChange }: {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-[16px] font-bold text-[#000000]">{t("figures.partyHeading")}</legend>
         {ordered.map((party) => (
-          <div key={party} className="grid grid-cols-[80px_1fr] items-center gap-3">
+          <div key={party} className="grid grid-cols-[112px_1fr] items-center gap-3">
             <label
               htmlFor={`votes-${party}`}
               data-testid="party-row"
-              className="text-[16px] font-semibold text-[#333333]"
+              className="flex items-center gap-2 text-[16px] font-semibold text-[#333333]"
             >
+              <PartyLogo code={party} size={28} />
               {party}
             </label>
             <input

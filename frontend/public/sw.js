@@ -1,4 +1,4 @@
-const CACHE_VERSION = "pdp-shell-v2";
+const CACHE_VERSION = "pdp-shell-v3";
 
 const PRECACHE_URLS = [
   "/",
@@ -7,6 +7,20 @@ const PRECACHE_URLS = [
   "/brand/logo.webp",
   "/manifest.webmanifest",
   "/agent.webmanifest",
+  // Party logos beside the vote boxes on the result form.
+  "/parties/aa.png",
+  "/parties/adc.png",
+  "/parties/adp.png",
+  "/parties/apc.png",
+  "/parties/apga.png",
+  "/parties/apm.png",
+  "/parties/app.png",
+  "/parties/lp.png",
+  "/parties/ndc.png",
+  "/parties/nrm.png",
+  "/parties/pdp.png",
+  "/parties/prp.png",
+  "/parties/sdp.png",
 ];
 
 // The whole agent app is this one page; it and every script/style it references are
@@ -26,6 +40,7 @@ function isStaticOrGeoPath(pathname) {
     pathname.startsWith("/geo/") ||
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/brand/") ||
+    pathname.startsWith("/parties/") ||
     pathname.startsWith("/agent-icon/") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/agent.webmanifest" ||

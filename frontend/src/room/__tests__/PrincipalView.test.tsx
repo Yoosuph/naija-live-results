@@ -156,6 +156,14 @@ describe("PrincipalView", () => {
     expect(rows[0]).toHaveTextContent("43.2%");
     expect(rows[1]).toHaveTextContent("APC");
     expect(rows[2]).toHaveTextContent("NNPP");
+    // Each party's logo sits beside its name; a party without one keeps its colour.
+    expect(rows[0]!.querySelector("img")?.getAttribute("src")).toBe(
+      "/parties/pdp.png",
+    );
+    expect(rows[1]!.querySelector("img")?.getAttribute("src")).toBe(
+      "/parties/apc.png",
+    );
+    expect(rows[2]!.querySelector("[data-party-swatch]")).not.toBeNull();
     expect(
       screen.getAllByText(/20\.0% of PUs reported/).length,
     ).toBeGreaterThan(0);

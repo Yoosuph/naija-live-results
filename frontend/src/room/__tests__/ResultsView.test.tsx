@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { LgaRuleTracker } from "../LgaRuleTracker";
-import { ResultsView } from "../ResultsView";
+import { PartyBar, ResultsView } from "../ResultsView";
 import { RoomShell } from "../RoomShell";
 import type { LgaRuleRow, RoomTotals } from "../types";
 import { DAY, json, settle, signInAs, stubFetch } from "./room-test-utils";
@@ -315,5 +315,36 @@ describe("LgaRuleTracker", () => {
     expect(states.filter((s) => s === "not-met")).toHaveLength(7);
     expect(states.filter((s) => s === "no-reports")).toHaveLength(7);
     expect(cells[0]).toHaveAccessibleName(/LGA 0: 40\.0%, met/);
+  });
+});
+
+describe("PartyBar", () => {
+  it("lists each party with its logo", () => {
+    const { container } = render(
+      <PartyBar
+        colours={{ PDP: "#3E8A55", APC: "#2F6EA6" }}
+        totals={{
+          pus_reported: 2,
+          pus_expected: 10,
+          reported_share: 0.2,
+          registered: 900,
+          accredited: 500,
+          rejected: 10,
+          total_valid: 490,
+          total_used: 500,
+          votes: { PDP: 300, APC: 190 },
+          turnout: 0.55,
+          leader: "PDP",
+          our_share: 300 / 490,
+        }}
+      />,
+    );
+    const items = container.querySelectorAll("li");
+    expect(items[0]!.querySelector("img")?.getAttribute("src")).toBe(
+      "/parties/pdp.png",
+    );
+    expect(items[1]!.querySelector("img")?.getAttribute("src")).toBe(
+      "/parties/apc.png",
+    );
   });
 });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
+import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { formatWatShortTime } from "@/lib/format";
 import { roomUrl } from "./api";
@@ -68,7 +69,10 @@ function Figures({ payload }: { payload: Record<string, unknown> }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-[12px]">
         {Object.entries(votes).map(([party, n]) => (
           <div key={party} className="contents">
-            <dt className="text-[#666666]">{party}</dt>
+            <dt className="flex items-center gap-1.5 text-[#666666]">
+              <PartyLogo code={party} size={16} />
+              {party}
+            </dt>
             <dd className="font-semibold">
               {Number(n).toLocaleString("en-GB")}
             </dd>

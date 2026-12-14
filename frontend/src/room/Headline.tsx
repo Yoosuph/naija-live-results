@@ -1,5 +1,6 @@
 "use client";
 
+import { PartyLogo } from "@/components/PartyLogo";
 import { count, leaderText, pct, reportedText, votesFor } from "./format";
 import type { RoomOverview, Severity } from "./types";
 
@@ -46,16 +47,22 @@ export function Headline({ overview: o }: { overview: RoomOverview }) {
       className="grid grid-cols-2 lg:grid-cols-4 gap-3"
     >
       <Stat label="Leading">
-        <p
-          data-stat="leader"
-          className="text-[28px] font-bold leading-none text-[#333333]"
-        >
-          {leaderText(o.totals.leader)}
+        <p className="flex items-center gap-2">
+          {o.totals.leader && o.totals.leader !== "tie" && (
+            <PartyLogo code={o.totals.leader} size={32} />
+          )}
+          <span
+            data-stat="leader"
+            className="text-[28px] font-bold leading-none text-[#333333]"
+          >
+            {leaderText(o.totals.leader)}
+          </span>
         </p>
         <Reported o={o} />
       </Stat>
       <Stat label={`${party} votes`}>
-        <p className="flex items-baseline gap-2">
+        <p className="flex items-center gap-2">
+          <PartyLogo code={party} size={32} />
           <span className="text-[28px] font-bold leading-none text-[#007A33]">
             {votesFor(o.totals, party)}
           </span>

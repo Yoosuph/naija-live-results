@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { count, DASH, leaderText, pct, reportedText } from "./format";
 import { JigawaMap } from "./JigawaMap";
@@ -125,7 +126,8 @@ export function PartyBar({
       </div>
       <ul className="flex flex-wrap gap-x-4 text-[12px] text-[#333333]">
         {parties.map(([party, votes]) => (
-          <li key={party}>
+          <li key={party} className="inline-flex items-center gap-1">
+            <PartyLogo code={party} colour={colours[party]} size={16} />
             <span className="font-bold">{party}</span> {count(votes)} (
             {pct(votes / totals.total_valid)})
           </li>
@@ -210,7 +212,10 @@ function PuTable({ rows, party }: { rows: PuRow[]; party: string }) {
             <th className="px-3 py-2">Status</th>
             {parties.map((p) => (
               <th key={p} className="px-3 py-2">
-                {p}
+                <span className="inline-flex items-center gap-1">
+                  <PartyLogo code={p} size={16} />
+                  {p}
+                </span>
               </th>
             ))}
             <th className="px-3 py-2">Total valid</th>

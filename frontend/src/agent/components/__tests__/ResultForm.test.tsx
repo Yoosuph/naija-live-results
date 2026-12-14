@@ -65,6 +65,9 @@ describe("ResultForm", () => {
     // PDP first, then ballot order.
     const partyLabels = screen.getAllByTestId("party-row").map((row) => row.textContent);
     expect(partyLabels).toEqual(["PDP", "APC", "NNPP"]);
+    // Logos help agents match the rows to the EC8A sheet.
+    const firstRow = screen.getAllByTestId("party-row")[0]!;
+    expect(firstRow.querySelector("img")?.getAttribute("src")).toBe("/parties/pdp.png");
 
     fill("Registered voters", "500");
     fill("Accredited voters", "300");

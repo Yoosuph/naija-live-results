@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { formatWatShortTime } from "@/lib/format";
 import { StaffSignInForm } from "@/lib/staff-session";
@@ -121,6 +122,12 @@ function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
                       aria-hidden="true"
                       className="inline-block h-10 w-3 self-center"
                       style={{ backgroundColor: colours[p] ?? "#999999" }}
+                    />
+                    <PartyLogo
+                      code={p}
+                      colour={colours[p]}
+                      size={48}
+                      className="self-center"
                     />
                     <span
                       className={`w-28 text-[40px] font-bold ${p === party ? "text-[#007A33]" : "text-[#333333]"}`}

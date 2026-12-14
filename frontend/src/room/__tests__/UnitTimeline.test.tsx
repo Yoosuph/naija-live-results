@@ -103,6 +103,9 @@ describe("UnitTimeline", () => {
     expect(items[1]).toHaveTextContent("Correction");
     expect(items[1]).toHaveTextContent("Counted");
     expect(items[1]).toHaveTextContent("310");
+    expect(
+      items[1]!.querySelector("img[src='/parties/pdp.png']"),
+    ).not.toBeNull();
     expect(items[1]).toHaveTextContent("sum_mismatch");
     expect(items[2]).toHaveTextContent("Set aside");
     expect(items[2]).toHaveTextContent(/different election day/);

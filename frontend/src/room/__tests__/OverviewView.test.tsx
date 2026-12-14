@@ -298,6 +298,9 @@ describe("OverviewView", () => {
       within(headline).getAllByText(/16\.0% of PUs reported/).length,
     ).toBeGreaterThanOrEqual(3);
     expect(within(headline).getByText("2,200")).toBeInTheDocument();
+    expect(
+      headline.querySelector("img[src='/parties/pdp.png']"),
+    ).not.toBeNull();
     expect(within(headline).getByText("51.2%")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "LGAs" });
     const dutse = within(table).getByRole("row", { name: /Dutse/ });
