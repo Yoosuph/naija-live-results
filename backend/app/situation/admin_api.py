@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import re
 from typing import Annotated, Any, Literal
 
@@ -24,6 +25,7 @@ from app.situation.ballot import (
     race_payload,
 )
 from app.situation.codes import STATE_SLUG
+from app.situation.demo import DemoError, demo_step
 from app.situation.evidence import EvidenceStore, get_evidence_store, wipe_rehearsal
 
 
@@ -278,4 +280,18 @@ def wipe_rehearsal_data(
 
 
 # Agent administration routes share this router's prefix and no-store header.
+class DemoTickIn(BaseModel):
+    count: int = Field(default=3, ge=1, le=60)
+
+
+@router.post("/election-days/{slug}/demo-tick")
+def demo_tick(slug: str, body: DemoTickIn, session: SessionDep, _user: DeskDep) -> dict[str, int]:
+    """Live demo: advance a few demo agents by one report. Rehearsal days only."""
+    day = _get_day(session, slug)
+    try:
+        return demo_step(session, day, rng=random.Random(), count=body.count)
+    except DemoError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
 router.include_router(admin_agents.router)
