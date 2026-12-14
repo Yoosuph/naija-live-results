@@ -553,4 +553,3 @@ async def test_redis_cache_ratelimit_readyz_and_pubsub_fanout(
     finally:
         get_settings.cache_clear()
         r_cli.close()
-

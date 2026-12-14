@@ -141,4 +141,3 @@ def test_select_winning_observation_conflict_rule_variants() -> None:
     )
     assert w_verified is not None and w_verified.id == 30
     assert select_winning_observation([obs_retracted, obs_superseded]) is None
-

@@ -82,6 +82,7 @@ class IncidentInfo:
     server_time: datetime
     status: str
     assignee: str | None
+    set_aside: bool = False  # waiting for the desk: never counted, but still an alarm
 
 
 @dataclass
@@ -318,7 +319,14 @@ def _build(
     incidents: list[IncidentInfo] = []
     events: dict[str, list[UnitEvent]] = defaultdict(list)
     for r in reports:
-        if not is_eligible(r, review, live=live):
+        set_aside_alarm = (
+            r.report_type == "incident"
+            and r.quarantine_reason is not None
+            and review.get(r.uuid) not in ("reject", "release", "verify", "flag")
+            and not (live and r.is_rehearsal)
+        )
+        # Quarantine protects totals; an incident arriving now about a unit is still news.
+        if not set_aside_alarm and not is_eligible(r, review, live=live):
             continue
         status, assignee = "open", None
         if r.report_type == "incident":
@@ -335,6 +343,7 @@ def _build(
                     server_time=r.server_time,
                     status=status,
                     assignee=assignee,
+                    set_aside=set_aside_alarm,
                 )
             )
         if r.level == "pu":

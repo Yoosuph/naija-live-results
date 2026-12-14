@@ -90,6 +90,7 @@ const OVERVIEW: RoomOverview & { latest_critical: unknown[] } = {
 
 let overviewCalls = 0;
 let expire = false;
+let noSpreadRule = false;
 
 function stub() {
   overviewCalls = 0;
@@ -112,7 +113,7 @@ function stub() {
         overviewCalls += 1;
         return expire && overviewCalls > 1
           ? json({ detail: "expired" }, 401)
-          : json(OVERVIEW);
+          : json(noSpreadRule ? { ...OVERVIEW, lga_rule: null } : OVERVIEW);
       },
     ],
   ]);
@@ -123,6 +124,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.sessionStorage.clear();
   expire = false;
+  noSpreadRule = false;
 });
 
 describe("PrincipalView", () => {
@@ -158,6 +160,20 @@ describe("PrincipalView", () => {
     expect(container.textContent).not.toMatch(/\+234|08031234567|Musa Ibrahim/);
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
     expect(container.querySelector('a[href^="/room/units"]')).toBeNull();
+  });
+
+  it("shows no 18-of-27 tracker for a race without the spread rule", async () => {
+    noSpreadRule = true;
+    stub();
+    render(<PrincipalView />);
+    await settle(6);
+    expect(
+      screen.getByRole("list", { name: "Leader board" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "25% in two-thirds of LGAs" }),
+    ).toBeNull();
+    expect(screen.queryByText(/needs 18/)).toBeNull();
   });
 
   it("principal keeps figures and shows sign-in bar on 401", async () => {

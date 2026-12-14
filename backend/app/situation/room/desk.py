@@ -25,6 +25,7 @@ from app.situation.room.api import (
     _polled,
     _respond,
     _unit_names,
+    is_desk,
 )
 from app.situation.room.snapshot import latest_review
 
@@ -46,14 +47,15 @@ class IncidentActionIn(BaseModel):
     note: Note | None = None
 
 
-def _action_json(a: DeskAction) -> dict[str, Any]:
+def _action_json(a: DeskAction, *, desk: bool = True) -> dict[str, Any]:
+    """A desk action; its free text (assignee, note) goes to desk roles only."""
     return {
         "id": a.id,
         "report_uuid": a.report_uuid,
         "kind": a.kind,
         "action": a.action,
-        "assignee": a.assignee,
-        "note": a.note,
+        "assignee": a.assignee if desk else None,
+        "note": a.note if desk else None,
         "actor": a.actor,
         "actor_role": a.actor_role,
         "created_at": a.created_at,
@@ -179,9 +181,10 @@ def list_incidents(
     picked = snap.incidents if which == "all" else snap.open_incidents()
     items = []
     for inc in picked:
-        item = _incident_json(snap, inc)
+        desk = is_desk(user)
+        item = _incident_json(snap, inc, desk=desk)
         acts = snap.actions.get(inc.uuid, [])
-        item["actions"] = [_action_json(a) for a in acts if a.kind == "incident"]
+        item["actions"] = [_action_json(a, desk=desk) for a in acts if a.kind == "incident"]
         items.append(item)
     return _respond({"items": items, "watermark": snap.watermark}, etag)
 

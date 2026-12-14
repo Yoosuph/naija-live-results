@@ -230,4 +230,3 @@ def test_delimitation_csv_import_export_roundtrip(
             import_delimitation_csv(session, bad_csv)
 
     dispose_engines()
-

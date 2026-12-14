@@ -33,9 +33,7 @@ def test_ensure_demo_seed_reseeds_legacy_demo_wards_and_matches_inec_registry(
 ) -> None:
     monkeypatch.setenv("SEED_PROFILE", "lite")
     # Fixture DB starts with legacy demo-ward-01 slugs
-    legacy = db_session.exec(
-        select(Ward).where(col(Ward.slug).startswith("demo-ward-"))
-    ).first()
+    legacy = db_session.exec(select(Ward).where(col(Ward.slug).startswith("demo-ward-"))).first()
     assert legacy is not None
 
     stats = bootstrap.ensure_demo_seed()
@@ -54,10 +52,7 @@ def test_ensure_demo_seed_reseeds_legacy_demo_wards_and_matches_inec_registry(
     bebeji_pu_codes = {row[0]: row[1] for row in bebeji_pu_json["rows"]}
 
     with Session(get_engine()) as s:
-        assert (
-            s.exec(select(Ward).where(col(Ward.slug).startswith("demo-ward-"))).first()
-            is None
-        )
+        assert s.exec(select(Ward).where(col(Ward.slug).startswith("demo-ward-"))).first() is None
         bebeji_wards = list(
             s.exec(
                 select(Ward)

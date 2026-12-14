@@ -147,7 +147,8 @@ def _expected_by(snap: Snapshot, codes: frozenset[str], key) -> dict[str, int]:
     return out
 
 
-def _incident_json(snap: Snapshot, i: IncidentInfo) -> dict[str, Any]:
+def _incident_json(snap: Snapshot, i: IncidentInfo, *, desk: bool) -> dict[str, Any]:
+    """An incident for the room; the assignee (desk free text) goes to desk roles only."""
     pu = snap.pus.get(i.unit_code)
     lga = next((lg for lg in snap.lgas if pu is not None and lg.slug == pu.lga_slug), None)
     return {
@@ -161,7 +162,8 @@ def _incident_json(snap: Snapshot, i: IncidentInfo) -> dict[str, Any]:
         "ongoing": i.ongoing,
         "server_time": i.server_time,
         "status": i.status,
-        "assignee": i.assignee,
+        "assignee": i.assignee if desk else None,
+        "set_aside": i.set_aside,
     }
 
 
@@ -226,11 +228,15 @@ def room_overview(
     codes = race.pu_codes if race else frozenset()
     lga_expected = _expected_by(snap, codes, lambda pu: pu.lga_slug)
     lga_totals = by_lga(counted, {lg.slug: lga_expected.get(lg.slug, 0) for lg in snap.lgas})
-    rule = lga_rule(
-        lga_totals,
-        party,
-        lgas=[lg.slug for lg in snap.lgas],
-        provisional_below=settings.LGA_PROVISIONAL_BELOW,
+    rule = (
+        lga_rule(
+            lga_totals,
+            party,
+            lgas=[lg.slug for lg in snap.lgas],
+            provisional_below=settings.LGA_PROVISIONAL_BELOW,
+        )
+        if race is not None and race.office == "governorship"
+        else None
     )
     open_incidents = snap.open_incidents()
     by_severity = {s: 0 for s in ("critical", "high", "medium", "low")}
@@ -240,7 +246,10 @@ def room_overview(
         {
             "totals": totals_json(totals(counted, pus_expected=len(codes)), party),
             "by_lga": {slug: totals_json(t, party) for slug, t in lga_totals.items()},
-            "lga_rule": {
+            # The 25%-in-two-thirds spread rule belongs to the governorship only.
+            "lga_rule": None
+            if rule is None
+            else {
                 "rows": [
                     {
                         "lga_slug": r.lga_slug,
@@ -258,7 +267,7 @@ def room_overview(
             "coverage_counts": coverage_counts(snap.coverage.values()),
             "incidents_open": by_severity,
             "latest_critical": [
-                _incident_json(snap, i)
+                _incident_json(snap, i, desk=is_desk(user))
                 for i in sorted(
                     (i for i in open_incidents if i.severity == "critical"),
                     key=lambda i: i.report_id,
@@ -553,16 +562,21 @@ def room_unit(
             "entered_by_proxy": r.entered_by_agent_id is not None,
             "review": latest_review(acts),
             "incident": (
-                dict(zip(("status", "assignee"), incident_state(acts), strict=True))
+                {
+                    "status": incident_state(acts)[0],
+                    "assignee": incident_state(acts)[1] if desk else None,
+                }
                 if r.report_type == "incident"
                 else None
             ),
+            # Desk notes and assignees are free text staff may fill with names and numbers:
+            # desk roles only.
             "actions": [
                 {
                     "kind": a.kind,
                     "action": a.action,
-                    "assignee": a.assignee,
-                    "note": a.note,
+                    "assignee": a.assignee if desk else None,
+                    "note": a.note if desk else None,
                     "actor": a.actor,
                     "created_at": a.created_at,
                 }

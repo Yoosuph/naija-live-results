@@ -402,7 +402,7 @@ export function ResultsView() {
         <PartyBar totals={data.totals} colours={colours} />
       </section>
 
-      {data.level === "state" && overview && (
+      {data.level === "state" && overview?.lga_rule && (
         <LgaRuleTracker
           rule={overview.lga_rule}
           party={party}

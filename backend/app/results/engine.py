@@ -302,9 +302,7 @@ def compute_presidential_25pct_rule(
     )
 
 
-EXCLUDED_OBSERVATION_STATUSES = frozenset(
-    {"rejected", "quarantined", "retracted", "superseded"}
-)
+EXCLUDED_OBSERVATION_STATUSES = frozenset({"rejected", "quarantined", "retracted", "superseded"})
 VALID_CONFLICT_CRITERIA = ("official", "confidence", "recent")
 
 

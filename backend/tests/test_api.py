@@ -74,4 +74,3 @@ def test_production_starts_with_strong_secret_key_and_hsts(
             assert strong_secret not in resp.text
     finally:
         get_settings.cache_clear()
-

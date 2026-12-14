@@ -215,6 +215,33 @@ describe("ResultsView", () => {
 });
 
 describe("LgaRuleTracker", () => {
+  it("shows a dash, not 0, before any LGA has results", () => {
+    const rows: LgaRuleRow[] = Array.from({ length: 27 }, (_, i) => ({
+      lga_slug: `lga-${i}`,
+      share: null,
+      met: null,
+      provisional: false,
+    }));
+    render(
+      <LgaRuleTracker
+        party="PDP"
+        lgaNames={{}}
+        rule={{
+          rows,
+          met_count: 0,
+          provisional_met_count: 0,
+          needed: 18,
+          total_lgas: 27,
+        }}
+      />,
+    );
+    const region = screen.getByRole("region", {
+      name: "25% in two-thirds of LGAs",
+    });
+    expect(region).toHaveTextContent("PDP ≥ 25% in — of 27 LGAs · needs 18");
+    expect(region).not.toHaveTextContent(/in 0 of 27/);
+  });
+
   it("tracker counts met and provisional separately and shows needs 18", () => {
     const names: Record<string, string> = {};
     const rows: LgaRuleRow[] = Array.from({ length: 27 }, (_, i) => {

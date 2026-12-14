@@ -1,9 +1,9 @@
 "use client";
 
-import { pct } from "./format";
+import { DASH, pct } from "./format";
 import type { RoomOverview } from "./types";
 
-type Rule = RoomOverview["lga_rule"];
+type Rule = NonNullable<RoomOverview["lga_rule"]>;
 type CellState = "met" | "provisional" | "not-met" | "no-reports";
 
 const CELL_CLASS: Record<CellState, string> = {
@@ -52,8 +52,9 @@ export function LgaRuleTracker({
       <p
         className={`${large ? "text-[24px]" : "text-[15px]"} font-bold text-[#333333]`}
       >
-        {party} ≥ 25% in {rule.met_count} of {rule.total_lgas} LGAs · needs{" "}
-        {rule.needed}
+        {party} ≥ 25% in{" "}
+        {rule.rows.some((r) => r.share !== null) ? rule.met_count : DASH} of{" "}
+        {rule.total_lgas} LGAs · needs {rule.needed}
         {rule.provisional_met_count > 0 && (
           <span className="font-normal text-[#007A33]">
             {" "}

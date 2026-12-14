@@ -138,12 +138,14 @@ function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
             <Figure label="Turnout" value={pct(t.turnout)} sub={reported} />
           </section>
 
-          <LgaRuleTracker
-            rule={o.lga_rule}
-            party={party}
-            lgaNames={lgaNames}
-            large
-          />
+          {o.lga_rule && (
+            <LgaRuleTracker
+              rule={o.lga_rule}
+              party={party}
+              lgaNames={lgaNames}
+              large
+            />
+          )}
         </div>
 
         <div className="space-y-6 min-w-0">

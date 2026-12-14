@@ -72,9 +72,7 @@ class NormalisedResult(BaseModel):
 
     @field_validator("party_percentages")
     @classmethod
-    def _validate_party_percentages(
-        cls, value: dict[str, float] | None
-    ) -> dict[str, float] | None:
+    def _validate_party_percentages(cls, value: dict[str, float] | None) -> dict[str, float] | None:
         if value is None:
             return None
         cleaned: dict[str, float] = {}

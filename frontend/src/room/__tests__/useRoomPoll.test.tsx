@@ -158,6 +158,44 @@ describe("useRoomPoll", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("stops polling with a token the server refused, and resumes with a new one", async () => {
+    const fetchMock = vi.fn(async () =>
+      json({ detail: "expired" }, { status: 401 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    let current = session();
+    const { result, rerender } = renderHook(
+      () => useRoomPoll<{ n: number }>("/api/room/feed"),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <RoomSessionContext.Provider value={current}>
+            {children}
+          </RoomSessionContext.Provider>
+        ),
+      },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.signedOut).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Expired wall screens must not keep spending the office's shared request budget.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockImplementation(async () => json({ n: 7 }, { etag: 'W/"a"' }));
+    current = session({ token: "fresh" });
+    rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.data).toEqual({ n: 7 });
+  });
+
   it("keeps last data and shows sign-in bar on 401", async () => {
     window.sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, "tok");
     window.sessionStorage.setItem(

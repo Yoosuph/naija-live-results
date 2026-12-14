@@ -263,9 +263,7 @@ def test_ingest_conflicts_wait_when_auto_publish_disabled(
         ingest_normalised_results(
             db_session, adapter=partner, items=[item_p], normaliser=normaliser
         )
-        ingest_normalised_results(
-            db_session, adapter=media, items=[item_m], normaliser=normaliser
-        )
+        ingest_normalised_results(db_session, adapter=media, items=[item_m], normaliser=normaliser)
         pu2_dps = db_session.exec(
             select(DataPoint).where(
                 DataPoint.state_slug == "lagos",

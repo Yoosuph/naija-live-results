@@ -68,6 +68,8 @@ export interface RoomIncident {
   server_time: string;
   status: "open" | "acknowledged" | "escalated" | "resolved";
   assignee: string | null;
+  /** Waiting for the desk's review (made for another day, …): an alarm, never counted. */
+  set_aside?: boolean;
 }
 
 export interface RoomOverview {
@@ -78,13 +80,14 @@ export interface RoomOverview {
   lgas: RoomLga[];
   totals: RoomTotals;
   by_lga: Record<string, RoomTotals>;
+  /** The 25%-in-two-thirds spread rule; null for races it does not apply to. */
   lga_rule: {
     rows: LgaRuleRow[];
     met_count: number;
     provisional_met_count: number;
     needed: number;
     total_lgas: number;
-  };
+  } | null;
   coverage_counts: Record<string, number>;
   incidents_open: Record<Severity, number>;
   latest_critical: RoomIncident[];

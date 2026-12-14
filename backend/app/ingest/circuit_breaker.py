@@ -90,9 +90,7 @@ class SourceCircuitBreaker:
         if row.circuit_state == "open":
             next_retry = ensure_utc(row.next_retry_at)
             if next_retry is not None and now < next_retry:
-                INGEST_CIRCUIT_STATE.labels(source_id=source_id).set(
-                    CIRCUIT_STATE_NUMERIC["open"]
-                )
+                INGEST_CIRCUIT_STATE.labels(source_id=source_id).set(CIRCUIT_STATE_NUMERIC["open"])
                 return False, "open"
             row.circuit_state = "half_open"
             row.updated_at = now

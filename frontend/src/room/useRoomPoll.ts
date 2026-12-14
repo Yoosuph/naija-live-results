@@ -63,6 +63,9 @@ export function useRoomPoll<T>(
   const inFlightRef = useRef(false);
   const pendingRef = useRef(false);
   const signalRef = useRef<AbortSignal | null>(null);
+  // The token the server last refused: polling stops until a new one arrives, so expired
+  // screens do not keep spending the office's shared request budget.
+  const refusedTokenRef = useRef<string | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
 
@@ -80,7 +83,8 @@ export function useRoomPoll<T>(
 
   const poll = useCallback(
     async (signal: AbortSignal) => {
-      if (!path || !token || isHidden()) return;
+      if (!path || !token || isHidden() || refusedTokenRef.current === token)
+        return;
       if (inFlightRef.current) {
         // A refresh asked for while a poll is running: run again once it finishes.
         pendingRef.current = true;
@@ -112,6 +116,7 @@ export function useRoomPoll<T>(
           }));
           sessionRef.current?.onUpdated(now);
         } else if (result.kind === "signed-out") {
+          refusedTokenRef.current = token;
           setState((s) => ({ ...s, signedOut: true, loading: false }));
           sessionRef.current?.onSignedOut();
         } else {

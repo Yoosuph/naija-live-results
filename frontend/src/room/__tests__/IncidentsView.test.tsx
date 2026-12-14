@@ -40,7 +40,7 @@ function incident(
 }
 
 const ITEMS = [
-  incident("m1", "medium", "2027-03-06T10:00:00Z"),
+  incident("m1", "medium", "2027-03-06T10:00:00Z", { set_aside: true }),
   incident("c1", "critical", "2027-03-06T09:00:00Z"),
   incident("c2", "critical", "2027-03-06T09:30:00Z", {
     status: "acknowledged",
@@ -126,6 +126,19 @@ describe("IncidentsView", () => {
     expect(within(cards[0]!).getByText("critical")).toHaveStyle({
       backgroundColor: "#E0221E",
     });
+  });
+
+  it("marks an incident that is set aside for review", async () => {
+    await renderQueue("desk");
+    const cards = within(
+      screen.getByRole("list", { name: "Incidents" }),
+    ).getAllByRole("article");
+    const setAside = cards.find((c) => c.getAttribute("data-uuid") === "m1")!;
+    expect(setAside).toHaveTextContent(
+      /Set aside — release it from the overview/,
+    );
+    const counted = cards.find((c) => c.getAttribute("data-uuid") === "c1")!;
+    expect(counted).not.toHaveTextContent(/Set aside/);
   });
 
   it("principal sees no action buttons", async () => {

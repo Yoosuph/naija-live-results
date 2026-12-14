@@ -126,4 +126,3 @@ def test_summary_matches_pu_page_in_all_four_cases(db_session: Session, tmp_path
 
     quiet = _check(db_session, race, tmp_path, "fct", "abuja-municipal", "37/06/02/001")
     assert quiet["has_result"] is False and quiet["is_generated_demo"] is False
-

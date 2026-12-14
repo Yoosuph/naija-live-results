@@ -131,6 +131,11 @@ function IncidentCard({
         {item.ongoing && !resolved && (
           <span className="text-[#B5443B] font-semibold">ongoing</span>
         )}
+        {item.set_aside && (
+          <span className="border border-[#8A5A00] px-1.5 text-[11px] font-bold text-[#8A5A00]">
+            Set aside — release it from the overview
+          </span>
+        )}
         <span className="ml-auto text-[#666666]">
           {formatWatShortTime(item.server_time)}
         </span>
