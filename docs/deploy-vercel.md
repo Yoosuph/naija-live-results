@@ -47,6 +47,8 @@ If you must start on Hobby, set `EVIDENCE_MAX_BYTES=4400000` (API) and `NEXT_PUB
      | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `2` / `3` (serverless: keep pools small) |
      | `SEED_DEMO_IF_EMPTY` | `0` |
      | `TRUSTED_PROXY_HOPS` | `1` |
+     | `RATE_LIMIT_ROOM_PER_MINUTE` | `600` (per staff user; raise it if many room screens share one account) |
+     | `PRINCIPAL_JWT_EXPIRE_HOURS` | `16` (the candidate's screen stays signed in all day) |
 
 3. **Web project:**
    ```bash
@@ -60,6 +62,7 @@ If you must start on Hobby, set `EVIDENCE_MAX_BYTES=4400000` (API) and `NEXT_PUB
    | `NEXT_PUBLIC_API_URL` | the API project's URL, e.g. `https://pdp-situation-room-api.vercel.app` |
    | `NEXT_PUBLIC_SITE_URL` | the web project's URL |
    | `NEXT_PUBLIC_EVIDENCE_MAX_BYTES` | `15728640` (Pro) or `4400000` (Hobby) |
+   | `NEXT_PUBLIC_ROOM_POLL_MS` | `15000` (how often room screens poll; every open screen costs the database a few queries per poll) |
 
 ## Deploying
 
@@ -70,10 +73,11 @@ cd frontend && vercel deploy --prod
 
 On a **production** API deploy the build step (`scripts/vercel_build.py`) runs `alembic upgrade head` and `python -m app.bootstrap` (Jigawa geography, first admin). Preview deploys never touch the database. Set `MIGRATE_ON_BUILD=0` to skip it.
 
-After the first deploy, open `<web URL>/admin`, sign in with the bootstrap admin, then follow the README's "Situation room (Jigawa)" steps (election day, races, agent import). Agents install the app from `<web URL>/agent` in Chrome on Android (HTTPS is required for install, offline use and location).
+After the first deploy, open `<web URL>/admin`, sign in with the bootstrap admin, create the `desk` and `principal` accounts with `python -m app.admin create-user` (run locally against the production `DATABASE_URL`), then follow the README's "Situation room (Jigawa)" steps (election day, races, agent import). Agents install the app from `<web URL>/agent` in Chrome on Android (HTTPS is required for install, offline use and location).
 
 ## Checks after deploying
 
 - `<api URL>/healthz` → `{"status":"ok"}`; `<api URL>/readyz` → database `ok`.
-- Sign in as a test agent on a phone, send a check-in, take a sheet photo, and confirm the report appears in `/admin`.
+- Sign in as a test agent on a phone, send a check-in, take a sheet photo, and confirm the report appears in the live feed at `/room` within about 15 s.
+- Open `/principal` signed in as the principal account and confirm it shows "PDP agent reports — unofficial" and no agent names or phone numbers.
 - Upload a photo over 4.5 MB to confirm the large-body opt-in is active (a 413 means it is not).

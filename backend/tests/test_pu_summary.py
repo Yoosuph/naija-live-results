@@ -10,7 +10,6 @@ from app.results.service import (
     build_polling_unit_summary,
     get_or_generate_polling_unit_result,
 )
-from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 
@@ -128,11 +127,3 @@ def test_summary_matches_pu_page_in_all_four_cases(db_session: Session, tmp_path
     quiet = _check(db_session, race, tmp_path, "fct", "abuja-municipal", "37/06/02/001")
     assert quiet["has_result"] is False and quiet["is_generated_demo"] is False
 
-
-def test_summary_endpoint(client: TestClient, db_session: Session) -> None:
-    race = db_session.exec(select(Race)).one()
-    r = client.get(f"/api/results/polling-units/summary?race_id={race.id}&state=lagos&lga=ikeja")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["count"] == len(body["units"]) >= 1
-    assert {"code", "status", "party_pcts", "valid_votes", "has_result"} <= set(body["units"][0])

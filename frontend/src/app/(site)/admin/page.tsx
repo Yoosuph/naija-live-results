@@ -1,12 +1,6 @@
-import type { Metadata } from "next";
-import { AdminAnalyticsClient } from "@/components/AdminAnalyticsClient";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Admin Analytics & Health",
-};
-
-export default function AdminHomePage() {
-  return <AdminAnalyticsClient />;
+/** The staff console opens on election days; the room is the live view. */
+export default function AdminPage() {
+  redirect("/admin/election-days");
 }

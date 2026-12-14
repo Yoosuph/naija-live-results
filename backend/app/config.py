@@ -89,11 +89,8 @@ class Settings(BaseSettings):
     AUTO_PUBLISH: bool = True
     CONFLICT_RULE: str = "official,confidence,recent"
 
-    # Privacy-friendly first-party analytics
-    ANALYTICS_RESPECT_DNT: bool = True
-    ANALYTICS_RAW_RETENTION_DAYS: int = 30
+    # Client IP resolution behind proxies (rate limiting)
     TRUSTED_PROXY_HOPS: int = 2
-    ANALYTICS_INTERNAL_HOSTS: str = "results-web-um9l.onrender.com"
 
     # Situation room: field agents
     AGENT_TOKEN_HOURS: int = 168

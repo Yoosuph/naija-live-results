@@ -9,7 +9,7 @@ import { LoadingBlock, Skeleton } from "./Skeleton";
 export { ADMIN_SESSION_TOKEN_KEY, ADMIN_SESSION_USER_KEY } from "@/lib/staff-session";
 
 interface AdminAuthShellProps {
-  activeTab: "analytics" | "data-health" | "agents" | "election-days";
+  activeTab: "agents" | "election-days";
   title: string;
   subtitle: string;
   headerActions?: (ctx: {
@@ -50,24 +50,14 @@ export function AdminAuthShell({
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEEEEE]">
             <nav aria-label="Admin sections" className="flex items-center gap-5 text-[13px]">
               <Link
-                href="/admin"
+                href="/admin/election-days"
                 className={`py-1 ${
-                  activeTab === "analytics"
+                  activeTab === "election-days"
                     ? "font-bold text-[#000000] border-b-2 border-[#333333]"
                     : "text-[#4774CC] hover:underline"
                 }`}
               >
-                Analytics
-              </Link>
-              <Link
-                href="/admin/data-health"
-                className={`py-1 ${
-                  activeTab === "data-health"
-                    ? "font-bold text-[#000000] border-b-2 border-[#333333]"
-                    : "text-[#4774CC] hover:underline"
-                }`}
-              >
-                Data health
+                Election days
               </Link>
               <Link
                 href="/admin/agents"
@@ -79,15 +69,8 @@ export function AdminAuthShell({
               >
                 Agents
               </Link>
-              <Link
-                href="/admin/election-days"
-                className={`py-1 ${
-                  activeTab === "election-days"
-                    ? "font-bold text-[#000000] border-b-2 border-[#333333]"
-                    : "text-[#4774CC] hover:underline"
-                }`}
-              >
-                Election days
+              <Link href="/room" className="py-1 text-[#4774CC] hover:underline">
+                Room ↗
               </Link>
             </nav>
 

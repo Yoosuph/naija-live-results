@@ -83,12 +83,14 @@ export default defineConfig({
     {
       command: `npx next build && npx next start -H 127.0.0.1 -p ${webPort}`,
       cwd: __dirname,
-      url: `${webUrl}/about`,
+      url: `${webUrl}/agent`,
       reuseExistingServer: false,
       timeout: 180_000,
       env: {
         ...process.env,
         NEXT_PUBLIC_API_URL: apiUrl,
+        // Poll the room every 2 s so the room specs see agent reports quickly.
+        NEXT_PUBLIC_ROOM_POLL_MS: "2000",
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

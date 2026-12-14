@@ -41,6 +41,21 @@ describe("AdminAuthShell", () => {
     expect(screen.getByText(`canMutate ${String(expected)}`)).toBeInTheDocument();
   });
 
+  it("has election days, agents and the room as its only sections", async () => {
+    signIn("admin");
+    render(shell());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const nav = screen.getByRole("navigation", { name: "Admin sections" });
+    const links = Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(links).toEqual([
+      ["Election days", "/admin/election-days"],
+      ["Agents", "/admin/agents"],
+      ["Room ↗", "/room"],
+    ]);
+  });
+
   it("points agents to the agent app from the sign-in card", () => {
     render(shell());
     const link = screen.getByRole("link", { name: /open the agent app/i });

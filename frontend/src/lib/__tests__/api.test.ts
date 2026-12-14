@@ -3,7 +3,7 @@ import {
   ApiRequestError,
   apiFetchWithMeta,
   clearApiMemoryCache,
-  fetchResultsResilient,
+  fetchPartiesResilient,
 } from "../api";
 import { clearPersistentCache, readPersistentEntrySync } from "../persistent-cache";
 
@@ -156,23 +156,20 @@ describe("resilient API client", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const live = await fetchResultsResilient({ race: 1, level: "national" });
+    const live = await fetchPartiesResilient();
     expect(live.isStale).toBe(false);
 
-    const persisted = readPersistentEntrySync("http://localhost:8000/api/results?race=1&level=national");
+    const persisted = readPersistentEntrySync("http://localhost:8000/api/parties");
     expect(persisted?.etag).toBe('"res-1"');
 
     // Simulate reload with empty memory cache and API down
     clearApiMemoryCache();
     failNetwork = true;
 
-    const stale = await fetchResultsResilient(
-      { race: 1, level: "national" },
-      { retries: 1, retryBaseDelayMs: 5 }
-    );
+    const stale = await fetchPartiesResilient({ retries: 1, retryBaseDelayMs: 5 });
     expect(stale.fromCache).toBe(true);
     expect(stale.isStale).toBe(true);
-    expect(stale.data.race.id).toBe(1);
+    expect(stale.data).toEqual(samplePayload);
     expect(stale.error).toBeDefined();
   });
 
