@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PartyLogo } from "@/components/PartyLogo";
+import { LeaderCell, ShareCell } from "./AreaCells";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import {
   count,
@@ -118,7 +119,7 @@ export function PartyBar({
   return (
     <div className="space-y-1">
       <div
-        className="flex h-4 w-full overflow-hidden bg-[#EEEEEE]"
+        className="flex h-5 w-full overflow-hidden bg-[#EEEEEE]"
         aria-hidden="true"
       >
         {parties.map(([party, votes]) => (
@@ -131,15 +132,38 @@ export function PartyBar({
           />
         ))}
       </div>
-      <ul className="flex flex-wrap gap-x-4 text-[12px] text-[#333333]">
-        {parties.map(([party, votes]) => (
-          <li key={party} className="inline-flex items-center gap-1">
-            <PartyLogo code={party} colour={colours[party]} size={16} />
-            <span className="font-bold">{party}</span> {count(votes)} (
-            {pct(votes / totals.total_valid)})
-          </li>
-        ))}
-      </ul>
+      <ol
+        aria-label="Votes by party"
+        className="grid gap-x-6 gap-y-2 pt-2 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {parties.map(([party, votes]) => {
+          const share = votes / totals.total_valid;
+          return (
+            <li
+              key={party}
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto_3.5rem] items-center gap-x-2 text-[14px] text-[#333333] tabular-nums"
+            >
+              <PartyLogo code={party} colour={colours[party]} size={22} />
+              <span className="font-bold">{party}</span>
+              <span className="text-right font-semibold">{count(votes)}</span>
+              <span className="text-right text-[#666666]">{pct(share)}</span>
+              <span
+                aria-hidden="true"
+                data-share-bar
+                className="col-span-4 block h-1.5 bg-[#F4F4F4]"
+              >
+                <span
+                  className="block h-full"
+                  style={{
+                    width: `${share * 100}%`,
+                    backgroundColor: colours[party] ?? "#999999",
+                  }}
+                />
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -148,11 +172,13 @@ function AreaTable({
   label,
   rows,
   party,
+  colours,
   onOpen,
 }: {
   label: string;
   rows: AreaRow[];
   party: string;
+  colours: Record<string, string>;
   onOpen: (row: AreaRow) => void;
 }) {
   return (
@@ -191,8 +217,15 @@ function AreaTable({
                     {reportedText(t)}
                   </span>
                 </td>
-                <td className="px-3 py-2">{leaderText(t.leader)}</td>
-                <td className="px-3 py-2">{pct(t.our_share)}</td>
+                <td className="px-3 py-2">
+                  <LeaderCell leader={t.leader} colours={colours} />
+                </td>
+                <td className="px-3 py-2">
+                  <ShareCell
+                    share={t.our_share}
+                    colour={colours[party] ?? "#007A33"}
+                  />
+                </td>
                 <td className="px-3 py-2">{pct(t.turnout)}</td>
               </tr>
             );
@@ -519,6 +552,7 @@ export function ResultsView() {
             }
             rows={children}
             party={party}
+            colours={colours}
             onOpen={(row) =>
               go({
                 level: data.level === "state" ? "lga" : "ward",

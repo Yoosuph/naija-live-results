@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { getApiBaseUrl } from "@/lib/api";
 import type { PartyMeta } from "@/lib/types";
 import { count, DASH, leaderText, pct, reportedText } from "./format";
+import { LeaderCell, ShareCell } from "./AreaCells";
 import { Headline } from "./Headline";
 import {
   JigawaMap,
@@ -174,34 +174,13 @@ function LgaTable({
                   </span>
                 </td>
                 <td className="px-3 py-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    {t?.leader && t.leader !== "tie" && (
-                      <PartyLogo
-                        code={t.leader}
-                        colour={colours[t.leader]}
-                        size={18}
-                      />
-                    )}
-                    {leaderText(t?.leader ?? null)}
-                  </span>
+                  <LeaderCell leader={t?.leader} colours={colours} />
                 </td>
                 <td className="px-3 py-2">
-                  <span className="tabular-nums">{pct(t?.our_share)}</span>
-                  {t?.our_share != null && (
-                    <span
-                      aria-hidden="true"
-                      data-share-bar
-                      className="mt-1 block h-1.5 w-24 bg-[#EEEEEE]"
-                    >
-                      <span
-                        className="block h-full"
-                        style={{
-                          width: `${t.our_share * 100}%`,
-                          backgroundColor: colours[party] ?? "#007A33",
-                        }}
-                      />
-                    </span>
-                  )}
+                  <ShareCell
+                    share={t?.our_share}
+                    colour={colours[party] ?? "#007A33"}
+                  />
                 </td>
                 <td className="px-3 py-2">
                   {incidents === undefined ? DASH : incidents}

@@ -200,9 +200,12 @@ describe("ResultsView", () => {
       0,
     );
     const table = screen.getByRole("table", { name: "Results by LGA" });
-    expect(
-      within(table).getByRole("row", { name: /Hadejia/ }),
-    ).toHaveTextContent("—");
+    const hadejia = within(table).getByRole("row", { name: /Hadejia/ });
+    expect(hadejia).toHaveTextContent("—");
+    expect(hadejia.querySelector("[data-share-bar]")).toBeNull();
+    const dutse = within(table).getByRole("row", { name: /Dutse/ });
+    expect(dutse.querySelector("img[src^='/parties/']")).not.toBeNull();
+    expect(dutse.querySelector("[data-share-bar]")).not.toBeNull();
 
     fireEvent.click(within(table).getByRole("button", { name: "Dutse" }));
     await settle(4);
@@ -348,5 +351,36 @@ describe("PartyBar", () => {
     expect(items[1]!.querySelector("img")?.getAttribute("src")).toBe(
       "/parties/apc.png",
     );
+  });
+
+  it("ranks parties in a list with votes, share and a bar each", () => {
+    render(
+      <PartyBar
+        colours={{ PDP: "#3E8A55", APC: "#2F6EA6" }}
+        totals={{
+          pus_reported: 2,
+          pus_expected: 10,
+          reported_share: 0.2,
+          registered: 900,
+          accredited: 500,
+          rejected: 10,
+          total_valid: 490,
+          total_used: 500,
+          votes: { APC: 190, PDP: 300 },
+          turnout: 0.55,
+          leader: "PDP",
+          our_share: 300 / 490,
+        }}
+      />,
+    );
+    const rows = within(
+      screen.getByRole("list", { name: "Votes by party" }),
+    ).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent(/PDP\s*300\s*61\.2%/);
+    expect(rows[1]).toHaveTextContent(/APC\s*190\s*38\.8%/);
+    const bar = rows[1]!.querySelector(
+      "[data-share-bar] > span",
+    ) as HTMLElement;
+    expect(parseFloat(bar.style.width)).toBeCloseTo(38.78, 1);
   });
 });
