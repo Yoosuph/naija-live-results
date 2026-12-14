@@ -1,0 +1,134 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { JigawaMap, STATUS_COLOURS } from "../JigawaMap";
+import { loadLgaShapes, loadPuPoints } from "../jigawa-geo";
+
+const PUBLIC = path.resolve(__dirname, "../../../public");
+const read = (p: string) => readFileSync(path.join(PUBLIC, p), "utf8");
+
+function stubGeo() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const rel = url.replace(/^.*?\/geo\//, "geo/");
+      return new Response(read(rel), { status: 200, headers: { "Content-Type": "application/json" } });
+    })
+  );
+}
+
+async function settle() {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+beforeEach(stubGeo);
+afterEach(() => vi.unstubAllGlobals());
+
+describe("jigawa-geo", () => {
+  it("loads the 27 LGA shapes keyed by slug", async () => {
+    const fc = await loadLgaShapes();
+    expect(fc.features).toHaveLength(27);
+    expect(fc.features.map((f) => f.properties?.slug)).toContain("dutse");
+  });
+
+  it("loads polling-unit points for the asked LGAs, skipping rows without coordinates", async () => {
+    const points = await loadPuPoints(["dutse"]);
+    expect(points.length).toBeGreaterThan(50);
+    const first = points[0];
+    expect(first.code).toMatch(/^17\/\d\d\/\d\d\/\d\d\d$/);
+    expect(first.lat).toBeGreaterThan(10);
+    expect(first.lat).toBeLessThan(14);
+    expect(first.lon).toBeGreaterThan(7);
+    expect(first.lon).toBeLessThan(11);
+    expect(points.every((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))).toBe(true);
+  });
+});
+
+describe("JigawaMap", () => {
+  it("renders 27 LGA shapes with names", async () => {
+    render(<JigawaMap ariaLabel="Jigawa map" lgaFill={() => "#CCCCCC"} lgaLabel={(s) => `label for ${s}`} />);
+    await settle();
+    const map = screen.getByRole("group", { name: "Jigawa map" });
+    const shapes = within(map).getAllByRole("button");
+    expect(shapes).toHaveLength(27);
+    expect(within(map).getByRole("button", { name: "Dutse — label for dutse" })).toBeInTheDocument();
+  });
+
+  it("fills each LGA from lgaFill", async () => {
+    render(
+      <JigawaMap ariaLabel="Jigawa map" lgaFill={(slug) => (slug === "dutse" ? "#007A33" : "#CCCCCC")} />
+    );
+    await settle();
+    expect(screen.getByRole("button", { name: /^Dutse/ })).toHaveAttribute("fill", "#007A33");
+    expect(screen.getByRole("button", { name: /^Hadejia/ })).toHaveAttribute("fill", "#CCCCCC");
+  });
+
+  it("clicking or pressing Enter on an LGA calls onSelectLga", async () => {
+    const onSelectLga = vi.fn();
+    render(<JigawaMap ariaLabel="Jigawa map" lgaFill={() => "#CCCCCC"} onSelectLga={onSelectLga} />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: /^Dutse/ }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Hadejia/ }), { key: "Enter" });
+    expect(onSelectLga.mock.calls).toEqual([["dutse"], ["hadejia"]]);
+  });
+
+  it("marks the selected LGA", async () => {
+    render(<JigawaMap ariaLabel="Jigawa map" lgaFill={() => "#CCCCCC"} selectedLga="dutse" />);
+    await settle();
+    expect(screen.getByRole("button", { name: /^Dutse/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Hadejia/ })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("draws points grouped by colour", async () => {
+    const points = [
+      { code: "17/06/01/001", lat: 11.7, lon: 9.35, color: STATUS_COLOURS.result_in },
+      { code: "17/06/01/002", lat: 11.69, lon: 9.34, color: STATUS_COLOURS.result_in },
+      { code: "17/06/01/003", lat: 11.9, lon: 9.38, color: STATUS_COLOURS.incident },
+    ];
+    const { container } = render(
+      <JigawaMap ariaLabel="Jigawa map" lgaFill={() => "#CCCCCC"} points={points} />
+    );
+    await settle();
+    const groups = container.querySelectorAll("path[data-dot-colour]");
+    expect(groups).toHaveLength(2);
+    expect([...groups].map((g) => g.getAttribute("data-dot-colour")).sort()).toEqual(
+      [STATUS_COLOURS.incident, STATUS_COLOURS.result_in].sort()
+    );
+    expect(container.querySelector(`path[data-dot-colour="${STATUS_COLOURS.result_in}"]`)).toHaveAttribute(
+      "data-count",
+      "2"
+    );
+  });
+
+  it("shows the legend", async () => {
+    render(
+      <JigawaMap
+        ariaLabel="Jigawa map"
+        lgaFill={() => "#CCCCCC"}
+        legend={[
+          { label: "Result in", color: STATUS_COLOURS.result_in },
+          { label: "Silent", color: STATUS_COLOURS.silent },
+        ]}
+      />
+    );
+    await settle();
+    const legend = screen.getByRole("list", { name: "Map legend" });
+    expect(within(legend).getByText("Result in")).toBeInTheDocument();
+    expect(within(legend).getByText("Silent")).toBeInTheDocument();
+  });
+
+  it("uses the agreed status colours", () => {
+    expect(STATUS_COLOURS).toEqual({
+      none: "#CCCCCC",
+      checked_in: "#9DC3E6",
+      opened: "#4774CC",
+      closed: "#8A5A00",
+      result_in: "#007A33",
+      silent: "#333333",
+      incident: "#E0221E",
+    });
+  });
+});
