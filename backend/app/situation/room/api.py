@@ -268,6 +268,10 @@ def room_overview(
             },
             "coverage_counts": coverage_counts(snap.coverage.values()),
             "incidents_open": by_severity,
+            # Critical and still untouched by the desk: the room's red banner stays loud for these.
+            "critical_unacknowledged": sum(
+                1 for i in open_incidents if i.severity == "critical" and i.status == "open"
+            ),
             "latest_critical": [
                 _incident_json(snap, i, desk=is_desk(user))
                 for i in sorted(

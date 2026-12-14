@@ -196,3 +196,27 @@ def test_actions_are_append_only_and_audited(
     assert len(audit) == 1
     assert audit[0].actor == "room-desk"
     assert inc["uuid"] in audit[0].details
+
+
+def test_overview_counts_critical_incidents_nobody_has_acknowledged(
+    day: int, client: TestClient, jigawa_session: Session, agent_headers, make_agent, fixed_now
+) -> None:
+    h = staff(jigawa_session, "desk")
+    first = send(client, agent_headers, "incident")
+    _, _, other = make_agent(code=OTHER_PU, phone="+2348030000009", device_id="dev-9")
+    second = send(client, other, "incident")
+
+    def counts() -> tuple[int, int]:
+        o = client.get("/api/room/overview", headers=h).json()
+        return o["incidents_open"]["critical"], o["critical_unacknowledged"]
+
+    assert counts() == (2, 2)
+    assert incident_action(client, h, first["uuid"], "acknowledge").status_code == 201
+    assert counts() == (2, 1)
+    # Escalating without acknowledging first still means the desk has picked it up.
+    assert (
+        incident_action(client, h, second["uuid"], "escalate", note="Security").status_code == 201
+    )
+    assert counts() == (2, 0)
+    assert incident_action(client, h, first["uuid"], "resolve").status_code == 201
+    assert counts() == (1, 0)

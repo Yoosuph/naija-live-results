@@ -62,7 +62,7 @@ const ITEMS = [
 
 const posts: { url: string; body: unknown }[] = [];
 
-function stubRoom(role: string, critical = 2) {
+function stubRoom(role: string, critical = 2, unacknowledged = critical) {
   posts.length = 0;
   const routes = signInAs(role);
   stubFetch([
@@ -73,6 +73,7 @@ function stubRoom(role: string, critical = 2) {
       () =>
         json({
           incidents_open: { critical, high: 0, medium: 1, low: 0 },
+          critical_unacknowledged: unacknowledged,
           latest_critical: critical
             ? [
                 {
@@ -210,6 +211,37 @@ describe("IncidentsView", () => {
 });
 
 describe("CriticalBanner", () => {
+  it("stays loud while any critical incident is unacknowledged", async () => {
+    stubRoom("desk", 2, 1);
+    render(
+      <RoomSession>
+        <CriticalBanner />
+      </RoomSession>,
+    );
+    await settle(5);
+    const banner = screen.getByRole("region", { name: "Critical incidents" });
+    expect(banner).toHaveTextContent("1 critical incident needs acknowledging");
+    expect(banner).toHaveTextContent("2 open");
+    expect(banner.getAttribute("data-tone")).toBe("alarm");
+  });
+
+  it("calms to a slim bar once the desk has picked up every critical incident", async () => {
+    stubRoom("desk", 2, 0);
+    render(
+      <RoomSession>
+        <CriticalBanner />
+      </RoomSession>,
+    );
+    await settle(5);
+    const banner = screen.getByRole("region", { name: "Critical incidents" });
+    expect(banner).toHaveTextContent("2 critical incidents being handled");
+    expect(banner).not.toHaveTextContent("need acknowledging");
+    expect(banner.getAttribute("data-tone")).toBe("calm");
+    expect(within(banner).getByRole("link").getAttribute("href")).toBe(
+      "/room/incidents",
+    );
+  });
+
   it("critical banner shows on every room page and hides when none", async () => {
     stubRoom("principal", 2);
     const { unmount } = render(
@@ -219,7 +251,8 @@ describe("CriticalBanner", () => {
     );
     await settle(5);
     const banner = screen.getByRole("region", { name: "Critical incidents" });
-    expect(banner).toHaveTextContent("2 critical incidents open");
+    expect(banner).toHaveTextContent("2 critical incidents need acknowledging");
+    expect(banner.getAttribute("data-tone")).toBe("alarm");
     expect(banner).toHaveTextContent("Gida Dubu");
     expect(banner).toHaveTextContent("Dutse");
     expect(within(banner).getByRole("link").getAttribute("href")).toBe(

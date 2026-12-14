@@ -91,6 +91,8 @@ export interface RoomOverview {
   coverage_counts: Record<string, number>;
   incidents_open: Record<Severity, number>;
   latest_critical: RoomIncident[];
+  /** Critical incidents still "open": nobody at the desk has acknowledged or escalated them. */
+  critical_unacknowledged?: number;
   conflicts: number;
   set_aside: number;
 }
