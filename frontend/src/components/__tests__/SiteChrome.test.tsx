@@ -25,8 +25,9 @@ describe("site header (Jigawa only)", () => {
     expect(hrefs(container).filter((h) => NATIONAL.test(h))).toEqual([]);
   });
 
-  it("links to the agent app and the desk", () => {
+  it("links to the room, the agent app and the desk", () => {
     render(<SiteHeader />);
+    expect(screen.getByRole("link", { name: /^room$/i }).getAttribute("href")).toBe("/room");
     expect(screen.getByRole("link", { name: /agent app/i }).getAttribute("href")).toBe("/agent");
     expect(screen.getByRole("link", { name: /desk/i }).getAttribute("href")).toBe("/admin");
   });

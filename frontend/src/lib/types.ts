@@ -421,7 +421,7 @@ export interface AdminDataPoint {
 export interface AdminUserInfo {
   id: number;
   username: string;
-  role: "viewer" | "reviewer" | "admin";
+  role: "viewer" | "principal" | "reviewer" | "desk" | "admin";
   is_active?: boolean;
 }
 

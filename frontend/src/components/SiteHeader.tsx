@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { brand } from "@/lib/brand";
 import { PdpMark, PdpTricolour } from "./PdpBrand";
 
-/** Jigawa-only header: the PDP mark and the two ways in (agent app and the desk). */
+/** Jigawa-only header: the PDP mark and the ways in (the room, the agent app, the desk). */
 export function SiteHeader() {
   const pathname = usePathname();
   const links = [
+    { href: "/room", label: "Room", active: pathname.startsWith("/room") },
     { href: "/agent", label: "Agent app", active: pathname.startsWith("/agent") },
     { href: "/admin", label: "Desk", active: pathname.startsWith("/admin") },
   ];
