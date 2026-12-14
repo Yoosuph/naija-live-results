@@ -3,11 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/room/coverage" }));
 
-import { ADMIN_SESSION_TOKEN_KEY, ADMIN_SESSION_USER_KEY } from "@/lib/staff-session";
+import {
+  ADMIN_SESSION_TOKEN_KEY,
+  ADMIN_SESSION_USER_KEY,
+} from "@/lib/staff-session";
 import { RoomShell, useRoom } from "../RoomShell";
 
 function json(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 function signIn(role: string, status = "live") {
@@ -19,10 +25,13 @@ function signIn(role: string, status = "live") {
     vi.fn(async (url: string) => {
       if (url.endsWith("/api/auth/me")) return json(user);
       if (url.includes("/api/room/day")) {
-        return json({ day: { slug: "d", name: "Governorship", date: "2027-03-06", status }, races: [] });
+        return json({
+          day: { slug: "d", name: "Governorship", date: "2027-03-06", status },
+          races: [],
+        });
       }
       return json({});
-    })
+    }),
   );
 }
 
@@ -48,10 +57,12 @@ describe("RoomShell", () => {
     render(
       <RoomShell>
         <Probe />
-      </RoomShell>
+      </RoomShell>,
     );
     await settle();
-    expect(screen.getByText("PDP agent reports — unofficial")).toBeInTheDocument();
+    expect(
+      screen.getByText("PDP agent reports — unofficial"),
+    ).toBeInTheDocument();
     expect(screen.getByText("REHEARSAL — simulated data")).toBeInTheDocument();
     expect(screen.getByText(/Updated .* WAT/)).toBeInTheDocument();
   });
@@ -61,10 +72,12 @@ describe("RoomShell", () => {
     render(
       <RoomShell>
         <Probe />
-      </RoomShell>
+      </RoomShell>,
     );
     await settle();
-    expect(screen.getByText("PDP agent reports — unofficial")).toBeInTheDocument();
+    expect(
+      screen.getByText("PDP agent reports — unofficial"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("REHEARSAL — simulated data")).toBeNull();
   });
 
@@ -73,18 +86,22 @@ describe("RoomShell", () => {
     render(
       <RoomShell>
         <Probe />
-      </RoomShell>
+      </RoomShell>,
     );
     await settle();
     const tabs = screen.getByRole("navigation", { name: "Room sections" });
-    const href = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    const href = (name: string) =>
+      screen.getByRole("link", { name }).getAttribute("href");
     expect(tabs).toBeInTheDocument();
     expect(href("Overview")).toBe("/room");
     expect(href("Coverage")).toBe("/room/coverage");
     expect(href("Results")).toBe("/room/results");
     expect(href("Incidents")).toBe("/room/incidents");
     expect(href("Principal view")).toBe("/principal");
-    expect(screen.getByRole("link", { name: "Coverage" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Coverage" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("desk can act, principal cannot", async () => {
@@ -92,7 +109,7 @@ describe("RoomShell", () => {
     const { unmount } = render(
       <RoomShell>
         <Probe />
-      </RoomShell>
+      </RoomShell>,
     );
     await settle();
     expect(screen.getByText("role desk canAct true")).toBeInTheDocument();
@@ -103,7 +120,7 @@ describe("RoomShell", () => {
     render(
       <RoomShell>
         <Probe />
-      </RoomShell>
+      </RoomShell>,
     );
     await settle();
     expect(screen.getByText("role principal canAct false")).toBeInTheDocument();
@@ -114,7 +131,7 @@ describe("RoomShell", () => {
     render(
       <RoomShell>
         <Probe />
-      </RoomShell>
+      </RoomShell>,
     );
     await settle();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();

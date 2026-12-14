@@ -74,7 +74,7 @@ export interface RoomOverview {
   race: RoomRace | null;
   our_party: string;
   watermark: string;
-  lgas: { slug: string; code: string; name: string }[];
+  lgas: RoomLga[];
   totals: RoomTotals;
   by_lga: Record<string, RoomTotals>;
   lga_rule: {
@@ -92,10 +92,23 @@ export interface RoomOverview {
 }
 
 /** [code, map status, furthest stage, silent, open incident severity] */
-export type CoverageUnitRow = [string, MapStatus, string | null, boolean, Severity | null];
+export type CoverageUnitRow = [
+  string,
+  MapStatus,
+  string | null,
+  boolean,
+  Severity | null,
+];
+
+export interface RoomLga {
+  slug: string;
+  code: string;
+  name: string;
+}
 
 export interface RoomCoverage {
   day: RoomDayInfo;
+  lgas: RoomLga[];
   units: CoverageUnitRow[];
   stages: string[];
   by_lga: Record<string, Record<string, number>>;
@@ -118,5 +131,64 @@ export interface RoomFeedItem {
 
 export interface RoomFeed {
   items: RoomFeedItem[];
+  watermark: string;
+}
+
+export interface RoomEvidence {
+  uuid: string;
+  kind: string;
+  variant: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  capture_time: string | null;
+  server_time: string;
+}
+
+export interface RoomDeskAction {
+  kind: string;
+  action: string;
+  assignee: string | null;
+  note: string | null;
+  actor: string;
+  created_at: string;
+}
+
+export interface RoomUnitReport {
+  id: number;
+  uuid: string;
+  type: string;
+  race_id: number | null;
+  server_time: string;
+  device_time: string | null;
+  payload: Record<string, unknown>;
+  flags: string[];
+  supersedes_uuid: string | null;
+  superseded: boolean;
+  counted: boolean;
+  quarantine_reason: string | null;
+  is_rehearsal: boolean;
+  entered_by_proxy: boolean;
+  review: string | null;
+  incident: { status: string; assignee: string | null } | null;
+  actions: RoomDeskAction[];
+  evidence: RoomEvidence[];
+  /** Present for desk and admin only; never sent to the Principal. */
+  agent?: { name: string; phone: string } | null;
+}
+
+export interface RoomUnit {
+  day: RoomDayInfo;
+  unit: {
+    code: string;
+    level: "lga" | "ward" | "pu";
+    name: string;
+    lga_name: string | null;
+    ward_name: string | null;
+    lat: number | null;
+    lon: number | null;
+  };
+  coverage: { status: MapStatus; stage: string; silent: boolean } | null;
+  reports: RoomUnitReport[];
   watermark: string;
 }

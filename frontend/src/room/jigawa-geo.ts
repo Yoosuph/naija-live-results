@@ -15,10 +15,18 @@ export interface PuPoint {
   lon: number;
 }
 
-type PuRow = [string, string, string, number | null, number | null, string, string];
+type PuRow = [
+  string,
+  string,
+  string,
+  number | null,
+  number | null,
+  string,
+  string,
+];
 
 let shapes: Promise<FeatureCollection<Geometry, LgaProps>> | null = null;
-const points = new Map<string, Promise<PuPoint[]>>();
+const entries = new Map<string, Promise<PuEntry[]>>();
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -27,9 +35,13 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 /** The 27 LGA outlines, rewound for d3-geo. `properties.slug` is the LGA slug. */
-export function loadLgaShapes(): Promise<FeatureCollection<Geometry, LgaProps>> {
+export function loadLgaShapes(): Promise<
+  FeatureCollection<Geometry, LgaProps>
+> {
   if (!shapes) {
-    shapes = getJson<FeatureCollection<Geometry, LgaProps>>("/geo/states/jigawa.geojson")
+    shapes = getJson<FeatureCollection<Geometry, LgaProps>>(
+      "/geo/states/jigawa.geojson",
+    )
       .then((fc) => rewindGeoJsonForD3(fc))
       .catch((err) => {
         shapes = null;
@@ -39,28 +51,49 @@ export function loadLgaShapes(): Promise<FeatureCollection<Geometry, LgaProps>> 
   return shapes;
 }
 
-function loadLgaPoints(slug: string): Promise<PuPoint[]> {
-  let pending = points.get(slug);
+/** Every polling unit of an LGA, with or without coordinates. */
+export interface PuEntry {
+  code: string;
+  name: string;
+  lgaSlug: string;
+  lat: number | null;
+  lon: number | null;
+}
+
+function loadLgaEntries(slug: string): Promise<PuEntry[]> {
+  let pending = entries.get(slug);
   if (!pending) {
     pending = getJson<{ rows: PuRow[] }>(`/geo/pus/jigawa/${slug}.json`)
       .then((body) =>
-        body.rows.flatMap(([code, name, , lat, lon]) =>
-          typeof lat === "number" && typeof lon === "number" && Number.isFinite(lat) && Number.isFinite(lon)
-            ? [{ code, name, lat, lon }]
-            : []
-        )
+        body.rows.map(([code, name, , lat, lon]) => ({
+          code,
+          name,
+          lgaSlug: slug,
+          lat: typeof lat === "number" && Number.isFinite(lat) ? lat : null,
+          lon: typeof lon === "number" && Number.isFinite(lon) ? lon : null,
+        })),
       )
       .catch((err) => {
-        points.delete(slug);
+        entries.delete(slug);
         throw err;
       });
-    points.set(slug, pending);
+    entries.set(slug, pending);
   }
   return pending;
 }
 
+/** The polling-unit directory (names and codes) for the given LGAs. */
+export async function loadPuDirectory(lgaSlugs: string[]): Promise<PuEntry[]> {
+  const perLga = await Promise.all(lgaSlugs.map(loadLgaEntries));
+  return perLga.flat();
+}
+
 /** Polling-unit points for the given LGAs; units with no known coordinates are skipped. */
 export async function loadPuPoints(lgaSlugs: string[]): Promise<PuPoint[]> {
-  const perLga = await Promise.all(lgaSlugs.map(loadLgaPoints));
-  return perLga.flat();
+  const all = await loadPuDirectory(lgaSlugs);
+  return all.flatMap((e) =>
+    e.lat !== null && e.lon !== null
+      ? [{ code: e.code, name: e.name, lat: e.lat, lon: e.lon }]
+      : [],
+  );
 }

@@ -301,6 +301,7 @@ def room_coverage(
     return _respond(
         {
             "day": _day_json(snap),
+            "lgas": [{"slug": lg.slug, "code": lg.code, "name": lg.name} for lg in snap.lgas],
             "units": units,
             "stages": list(STAGE_KEYS),
             "by_lga": by_lga_counts,

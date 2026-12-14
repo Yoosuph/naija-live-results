@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/room" }));
 
-import { ADMIN_SESSION_TOKEN_KEY, ADMIN_SESSION_USER_KEY } from "@/lib/staff-session";
+import {
+  ADMIN_SESSION_TOKEN_KEY,
+  ADMIN_SESSION_USER_KEY,
+} from "@/lib/staff-session";
 import { OverviewView } from "../OverviewView";
 import { RoomShell } from "../RoomShell";
 import type { RoomFeedItem, RoomOverview, RoomTotals } from "../types";
@@ -31,10 +34,27 @@ function totals(over: Partial<RoomTotals> = {}): RoomTotals {
   };
 }
 
-const DAY = { slug: "gov-2027", name: "Governorship 2027", date: "2027-03-06", status: "live" as const };
+const DAY = {
+  slug: "gov-2027",
+  name: "Governorship 2027",
+  date: "2027-03-06",
+  status: "live" as const,
+};
 const RACES = [
-  { id: 2, name: "Jigawa State House of Assembly — Dutse", office: "state_assembly", scope_label: "Dutse", pus_expected: 40 },
-  { id: 1, name: "Jigawa Governorship", office: "governorship", scope_label: "Jigawa State", pus_expected: 100 },
+  {
+    id: 2,
+    name: "Jigawa State House of Assembly — Dutse",
+    office: "state_assembly",
+    scope_label: "Dutse",
+    pus_expected: 40,
+  },
+  {
+    id: 1,
+    name: "Jigawa Governorship",
+    office: "governorship",
+    scope_label: "Jigawa State",
+    pus_expected: 100,
+  },
 ];
 
 function overview(withResults: boolean, raceId = 1): RoomOverview {
@@ -53,7 +73,18 @@ function overview(withResults: boolean, raceId = 1): RoomOverview {
       })
     : totals({ pus_expected: 60 });
   const hadejia = withResults
-    ? totals({ pus_expected: 40, pus_reported: 4, reported_share: 0.1, votes: { APC: 900, PDP: 500 }, total_valid: 1400, leader: "APC", our_share: 500 / 1400, registered: 2000, accredited: 1450, turnout: 0.725 })
+    ? totals({
+        pus_expected: 40,
+        pus_reported: 4,
+        reported_share: 0.1,
+        votes: { APC: 900, PDP: 500 },
+        total_valid: 1400,
+        leader: "APC",
+        our_share: 500 / 1400,
+        registered: 2000,
+        accredited: 1450,
+        turnout: 0.725,
+      })
     : totals({ pus_expected: 40 });
   return {
     day: DAY,
@@ -78,16 +109,31 @@ function overview(withResults: boolean, raceId = 1): RoomOverview {
         })
       : totals(),
     by_lga: { dutse, hadejia },
-    lga_rule: { rows: [], met_count: 0, provisional_met_count: 0, needed: 2, total_lgas: 2 },
+    lga_rule: {
+      rows: [],
+      met_count: 0,
+      provisional_met_count: 0,
+      needed: 2,
+      total_lgas: 2,
+    },
     coverage_counts: { none: 90, result_in: withResults ? 10 : 0 },
-    incidents_open: { critical: withResults ? 1 : 0, high: 0, medium: 0, low: 0 },
+    incidents_open: {
+      critical: withResults ? 1 : 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+    },
     latest_critical: [],
     conflicts: withResults ? 2 : 0,
     set_aside: withResults ? 3 : 0,
   };
 }
 
-function feedItem(id: number, unit: string, extra: Partial<RoomFeedItem> = {}): RoomFeedItem {
+function feedItem(
+  id: number,
+  unit: string,
+  extra: Partial<RoomFeedItem> = {},
+): RoomFeedItem {
   return {
     id,
     uuid: `u${id}`,
@@ -109,35 +155,65 @@ let feedPages: RoomFeedItem[][] = [];
 let withResults = true;
 
 function respond(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 beforeEach(() => {
   calls = [];
-  feedPages = [[feedItem(2, "Kudai Pri. School"), feedItem(1, "Abaya Pri. Sch")]];
+  feedPages = [
+    [feedItem(2, "Kudai Pri. School"), feedItem(1, "Abaya Pri. Sch")],
+  ];
   withResults = true;
   window.sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, "tok");
-  window.sessionStorage.setItem(ADMIN_SESSION_USER_KEY, JSON.stringify({ id: 1, username: "desk", role: "desk" }));
+  window.sessionStorage.setItem(
+    ADMIN_SESSION_USER_KEY,
+    JSON.stringify({ id: 1, username: "desk", role: "desk" }),
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
       calls.push(url);
       if (url.includes("/geo/")) {
-        return new Response(readFileSync(path.join(PUBLIC, url.replace(/^.*?\/geo\//, "geo/")), "utf8"), { status: 200 });
+        return new Response(
+          readFileSync(
+            path.join(PUBLIC, url.replace(/^.*?\/geo\//, "geo/")),
+            "utf8",
+          ),
+          { status: 200 },
+        );
       }
-      if (url.endsWith("/api/auth/me")) return respond({ id: 1, username: "desk", role: "desk" });
+      if (url.endsWith("/api/auth/me"))
+        return respond({ id: 1, username: "desk", role: "desk" });
       if (url.endsWith("/api/parties")) {
         return respond({
           note: "",
           parties: [
-            { code: "PDP", name: "PDP", color: "#3E8A55", tint: "#D9EBDD", text_color: "#FFFFFF" },
-            { code: "APC", name: "APC", color: "#2F6EA6", tint: "#D6E3F0", text_color: "#FFFFFF" },
+            {
+              code: "PDP",
+              name: "PDP",
+              color: "#3E8A55",
+              tint: "#D9EBDD",
+              text_color: "#FFFFFF",
+            },
+            {
+              code: "APC",
+              name: "APC",
+              color: "#2F6EA6",
+              tint: "#D6E3F0",
+              text_color: "#FFFFFF",
+            },
           ],
         });
       }
-      if (url.includes("/api/room/day")) return respond({ day: DAY, races: RACES, our_party: "PDP" });
+      if (url.includes("/api/room/day"))
+        return respond({ day: DAY, races: RACES, our_party: "PDP" });
       if (url.includes("/api/room/overview")) {
-        const race = Number(new URL(url, "http://x").searchParams.get("race_id") ?? 1);
+        const race = Number(
+          new URL(url, "http://x").searchParams.get("race_id") ?? 1,
+        );
         return respond(overview(withResults, race));
       }
       if (url.includes("/api/room/coverage")) {
@@ -145,7 +221,10 @@ beforeEach(() => {
           day: DAY,
           units: [["17/06/01/001", "result_in", "result", false, null]],
           stages: [],
-          by_lga: { dutse: { incident: 1, total: 60 }, hadejia: { incident: 0, total: 40 } },
+          by_lga: {
+            dutse: { incident: 1, total: 60 },
+            hadejia: { incident: 0, total: 40 },
+          },
           watermark: "w",
         });
       }
@@ -154,7 +233,7 @@ beforeEach(() => {
         return respond({ items: page, watermark: "w" });
       }
       return respond({});
-    })
+    }),
   );
 });
 
@@ -183,8 +262,12 @@ describe("OverviewView", () => {
     renderOverview();
     await settle();
     const headline = screen.getByRole("region", { name: "Headline" });
-    expect(within(headline).getByText("PDP", { selector: "[data-stat='leader']" })).toBeInTheDocument();
-    expect(within(headline).getAllByText(/16\.0% of PUs reported/).length).toBeGreaterThanOrEqual(3);
+    expect(
+      within(headline).getByText("PDP", { selector: "[data-stat='leader']" }),
+    ).toBeInTheDocument();
+    expect(
+      within(headline).getAllByText(/16\.0% of PUs reported/).length,
+    ).toBeGreaterThanOrEqual(3);
     expect(within(headline).getByText("2,200")).toBeInTheDocument();
     expect(within(headline).getByText("51.2%")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "LGAs" });
@@ -198,10 +281,17 @@ describe("OverviewView", () => {
     renderOverview();
     await settle();
     const headline = screen.getByRole("region", { name: "Headline" });
-    expect(within(headline).getByText("—", { selector: "[data-stat='leader']" })).toBeInTheDocument();
+    expect(
+      within(headline).getByText("—", { selector: "[data-stat='leader']" }),
+    ).toBeInTheDocument();
     expect(within(headline).queryByText(/0\.0%/)).toBeNull();
-    expect(within(headline).getAllByText(/—% of PUs reported/).length).toBeGreaterThanOrEqual(1);
-    const row = within(screen.getByRole("table", { name: "LGAs" })).getByRole("row", { name: /Dutse/ });
+    expect(
+      within(headline).getAllByText(/—% of PUs reported/).length,
+    ).toBeGreaterThanOrEqual(1);
+    const row = within(screen.getByRole("table", { name: "LGAs" })).getByRole(
+      "row",
+      { name: /Dutse/ },
+    );
     expect(row).not.toHaveTextContent("0.0%");
     expect(row).toHaveTextContent("—");
   });
@@ -212,13 +302,27 @@ describe("OverviewView", () => {
     const map = screen.getByRole("group", { name: /Jigawa map/ });
     const dutse = () => within(map).getByRole("button", { name: /^Dutse/ });
     const coverageFill = dutse().getAttribute("fill");
-    expect(screen.getByRole("button", { name: "Coverage" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Coverage" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Leader" }));
-    expect(screen.getByRole("button", { name: "Leader" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Leader" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(dutse().getAttribute("fill")).toBe("#3E8A55");
-    expect(within(map).getByRole("button", { name: /^Hadejia/ }).getAttribute("fill")).toBe("#2F6EA6");
-    expect(within(map).getByRole("button", { name: /^Ringim/ }).getAttribute("fill")).toBe("#CCCCCC");
+    expect(
+      within(map)
+        .getByRole("button", { name: /^Hadejia/ })
+        .getAttribute("fill"),
+    ).toBe("#2F6EA6");
+    expect(
+      within(map)
+        .getByRole("button", { name: /^Ringim/ })
+        .getAttribute("fill"),
+    ).toBe("#CCCCCC");
     expect(coverageFill).not.toBe("#3E8A55");
   });
 
@@ -227,7 +331,11 @@ describe("OverviewView", () => {
     feedPages = [
       [feedItem(2, "Kudai Pri. School"), feedItem(1, "Abaya Pri. Sch")],
       [
-        feedItem(3, "Gida Dubu", { type: "incident", severity: "critical", quarantined: true }),
+        feedItem(3, "Gida Dubu", {
+          type: "incident",
+          severity: "critical",
+          quarantined: true,
+        }),
         feedItem(2, "Kudai Pri. School"),
         feedItem(1, "Abaya Pri. Sch"),
       ],
@@ -235,7 +343,9 @@ describe("OverviewView", () => {
     renderOverview();
     await settle();
     const feed = () => screen.getByRole("list", { name: "Live updates" });
-    expect(within(feed()).getAllByRole("listitem")[0]).toHaveTextContent("Kudai Pri. School");
+    expect(within(feed()).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Kudai Pri. School",
+    );
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15000);
@@ -247,16 +357,22 @@ describe("OverviewView", () => {
     expect(first).toHaveTextContent("Set aside");
     expect(first).toHaveTextContent("WAT");
     expect(first.className).toContain("notice-enter");
-    expect(within(first).getByRole("link").getAttribute("href")).toBe("/room/units/17/06/01/003");
+    expect(within(first).getByRole("link").getAttribute("href")).toBe(
+      "/room/units/17/06/01/003",
+    );
   });
 
   it("race switcher changes the race_id polled", async () => {
     renderOverview();
     await settle();
     const switcher = screen.getByRole("combobox", { name: "Race" });
-    expect((switcher as HTMLSelectElement).options[0]!.textContent).toMatch(/Governorship/);
+    expect((switcher as HTMLSelectElement).options[0]!.textContent).toMatch(
+      /Governorship/,
+    );
     fireEvent.change(switcher, { target: { value: "2" } });
     await settle();
-    expect(calls.some((u) => u.includes("/api/room/overview?race_id=2"))).toBe(true);
+    expect(calls.some((u) => u.includes("/api/room/overview?race_id=2"))).toBe(
+      true,
+    );
   });
 });

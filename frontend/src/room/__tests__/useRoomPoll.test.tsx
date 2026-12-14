@@ -4,28 +4,54 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/room" }));
 
-import { ADMIN_SESSION_TOKEN_KEY, ADMIN_SESSION_USER_KEY } from "@/lib/staff-session";
+import {
+  ADMIN_SESSION_TOKEN_KEY,
+  ADMIN_SESSION_USER_KEY,
+} from "@/lib/staff-session";
 import { RoomShell } from "../RoomShell";
-import { RoomSessionContext, type RoomSessionValue, useRoomPoll } from "../useRoomPoll";
+import {
+  RoomSessionContext,
+  type RoomSessionValue,
+  useRoomPoll,
+} from "../useRoomPoll";
 
-function json(body: unknown, init: { status?: number; etag?: string } = {}): Response {
+function json(
+  body: unknown,
+  init: { status?: number; etag?: string } = {},
+): Response {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (init.etag) headers.set("ETag", init.etag);
-  return new Response(JSON.stringify(body), { status: init.status ?? 200, headers });
+  return new Response(JSON.stringify(body), {
+    status: init.status ?? 200,
+    headers,
+  });
 }
 
 function session(over: Partial<RoomSessionValue> = {}): RoomSessionValue {
-  return { token: "tok", onSignedOut: vi.fn(), onUpdated: vi.fn(), onFetching: vi.fn(), ...over };
+  return {
+    token: "tok",
+    onSignedOut: vi.fn(),
+    onUpdated: vi.fn(),
+    onFetching: vi.fn(),
+    ...over,
+  };
 }
 
 function wrapperFor(value: RoomSessionValue) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <RoomSessionContext.Provider value={value}>{children}</RoomSessionContext.Provider>;
+    return (
+      <RoomSessionContext.Provider value={value}>
+        {children}
+      </RoomSessionContext.Provider>
+    );
   };
 }
 
 function setHidden(hidden: boolean) {
-  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => hidden,
+  });
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
@@ -44,15 +70,20 @@ describe("useRoomPoll", () => {
   it("polls on interval and sends If-None-Match", async () => {
     const fetchMock = vi.fn(async () => json({ n: 1 }, { etag: 'W/"a"' }));
     vi.stubGlobal("fetch", fetchMock);
-    const { result } = renderHook(() => useRoomPoll<{ n: number }>("/api/room/overview"), {
-      wrapper: wrapperFor(session()),
-    });
+    const { result } = renderHook(
+      () => useRoomPoll<{ n: number }>("/api/room/overview"),
+      {
+        wrapper: wrapperFor(session()),
+      },
+    );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(result.current.data).toEqual({ n: 1 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const first = new Headers((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers);
+    const first = new Headers(
+      (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers,
+    );
     expect(first.get("Authorization")).toBe("Bearer tok");
     expect(first.get("If-None-Match")).toBeNull();
 
@@ -60,7 +91,9 @@ describe("useRoomPoll", () => {
       await vi.advanceTimersByTimeAsync(15000);
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const second = new Headers((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].headers);
+    const second = new Headers(
+      (fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].headers,
+    );
     expect(second.get("If-None-Match")).toBe('W/"a"');
   });
 
@@ -68,11 +101,16 @@ describe("useRoomPoll", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ n: 1 }, { etag: 'W/"a"' }))
-      .mockResolvedValue(new Response(null, { status: 304, headers: { ETag: 'W/"a"' } }));
+      .mockResolvedValue(
+        new Response(null, { status: 304, headers: { ETag: 'W/"a"' } }),
+      );
     vi.stubGlobal("fetch", fetchMock);
-    const { result } = renderHook(() => useRoomPoll<{ n: number }>("/api/room/overview"), {
-      wrapper: wrapperFor(session()),
-    });
+    const { result } = renderHook(
+      () => useRoomPoll<{ n: number }>("/api/room/overview"),
+      {
+        wrapper: wrapperFor(session()),
+      },
+    );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -89,7 +127,9 @@ describe("useRoomPoll", () => {
   it("pauses while hidden and refetches on visible", async () => {
     const fetchMock = vi.fn(async () => json({ n: 1 }, { etag: 'W/"a"' }));
     vi.stubGlobal("fetch", fetchMock);
-    renderHook(() => useRoomPoll("/api/room/feed"), { wrapper: wrapperFor(session()) });
+    renderHook(() => useRoomPoll("/api/room/feed"), {
+      wrapper: wrapperFor(session()),
+    });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -122,22 +162,35 @@ describe("useRoomPoll", () => {
     window.sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, "tok");
     window.sessionStorage.setItem(
       ADMIN_SESSION_USER_KEY,
-      JSON.stringify({ id: 1, username: "screen", role: "principal" })
+      JSON.stringify({ id: 1, username: "screen", role: "principal" }),
     );
     let roomCalls = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url.endsWith("/api/auth/me")) return json({ id: 1, username: "screen", role: "principal" });
+        if (url.endsWith("/api/auth/me"))
+          return json({ id: 1, username: "screen", role: "principal" });
         if (url.includes("/api/room/day")) {
-          return json({ day: { slug: "gov", name: "Governorship", date: "2027-03-06", status: "live" }, races: [] });
+          return json({
+            day: {
+              slug: "gov",
+              name: "Governorship",
+              date: "2027-03-06",
+              status: "live",
+            },
+            races: [],
+          });
         }
         roomCalls += 1;
-        return roomCalls === 1 ? json({ n: 42 }, { etag: 'W/"x"' }) : json({ detail: "expired" }, { status: 401 });
-      })
+        return roomCalls === 1
+          ? json({ n: 42 }, { etag: 'W/"x"' })
+          : json({ detail: "expired" }, { status: 401 });
+      }),
     );
     function Tally() {
-      const { data, signedOut } = useRoomPoll<{ n: number }>("/api/room/overview");
+      const { data, signedOut } = useRoomPoll<{ n: number }>(
+        "/api/room/overview",
+      );
       return (
         <p>
           Tally {data?.n ?? "none"} {signedOut ? "(stale)" : ""}
@@ -147,7 +200,7 @@ describe("useRoomPoll", () => {
     render(
       <RoomShell>
         <Tally />
-      </RoomShell>
+      </RoomShell>,
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -158,7 +211,9 @@ describe("useRoomPoll", () => {
       await vi.advanceTimersByTimeAsync(15000);
     });
     expect(screen.getByText(/Tally 42/)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Signed out — sign in again");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Signed out — sign in again",
+    );
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
 });

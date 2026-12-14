@@ -7,7 +7,12 @@ import { getApiBaseUrl } from "@/lib/api";
 import type { PartyMeta } from "@/lib/types";
 import { count, DASH, leaderText, pct, reportedText } from "./format";
 import { Headline } from "./Headline";
-import { JigawaMap, STATUS_COLOURS, type MapPoint } from "./JigawaMap";
+import {
+  JigawaMap,
+  STATUS_COLOURS,
+  STATUS_LABELS,
+  type MapPoint,
+} from "./JigawaMap";
 import { loadPuPoints, type PuPoint } from "./jigawa-geo";
 import { LiveFeed } from "./LiveFeed";
 import { useRoom } from "./RoomShell";
@@ -32,16 +37,6 @@ export const COVERAGE_STEPS = [
 const NO_DATA = "#EEEEEE";
 const NO_LEADER = "#CCCCCC";
 const TIE = "#999999";
-
-export const STATUS_LABELS: Record<MapStatus, string> = {
-  none: "No report yet",
-  checked_in: "Checked in",
-  opened: "Opened",
-  closed: "Closed",
-  result_in: "Result in",
-  silent: "Silent",
-  incident: "Open incident",
-};
 
 export function coverageFill(t: RoomTotals | undefined): string {
   if (!t || t.pus_reported === 0 || t.reported_share === null) return NO_DATA;

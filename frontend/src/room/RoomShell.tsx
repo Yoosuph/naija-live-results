@@ -2,12 +2,30 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { formatWatShortTime } from "@/lib/format";
-import { canActAs, StaffSignInForm, useStaffSession, type StaffSession } from "@/lib/staff-session";
+import {
+  canActAs,
+  StaffSignInForm,
+  useStaffSession,
+  type StaffSession,
+} from "@/lib/staff-session";
 import type { RoomDayResponse } from "./types";
-import { RoomSessionContext, type RoomSessionValue, useRoomPoll } from "./useRoomPoll";
+import { UnitSearch } from "./UnitSearch";
+import {
+  RoomSessionContext,
+  type RoomSessionValue,
+  useRoomPoll,
+} from "./useRoomPoll";
 
 export interface RoomContextValue {
   token: string;
@@ -33,31 +51,49 @@ const TABS = [
 ] as const;
 
 function activeTab(pathname: string): string {
-  const match = TABS.slice(1).find((t) => pathname === t.href || pathname.startsWith(`${t.href}/`));
+  const match = TABS.slice(1).find(
+    (t) => pathname === t.href || pathname.startsWith(`${t.href}/`),
+  );
   if (match) return match.key;
   return pathname === "/room" ? "overview" : "";
 }
 
 /** How long ago, in words that fit a status line. */
 export function agoText(updatedAt: Date, now: Date): string {
-  const seconds = Math.max(0, Math.round((now.getTime() - updatedAt.getTime()) / 1000));
+  const seconds = Math.max(
+    0,
+    Math.round((now.getTime() - updatedAt.getTime()) / 1000),
+  );
   if (seconds < 60) return `${seconds} s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
   return "over an hour ago";
 }
 
-export function UpdatedIndicator({ updatedAt, fetching }: { updatedAt: Date | null; fetching: boolean }) {
+export function UpdatedIndicator({
+  updatedAt,
+  fetching,
+}: {
+  updatedAt: Date | null;
+  fetching: boolean;
+}) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] text-[#666666]" aria-live="off">
+    <span
+      className="inline-flex items-center gap-1.5 text-[12px] text-[#666666]"
+      aria-live="off"
+    >
       <span
         aria-hidden="true"
-        className={fetching ? "status-dot bg-[#007A33]" : "inline-block w-2 h-2 rounded-full bg-[#CCCCCC]"}
+        className={
+          fetching
+            ? "status-dot bg-[#007A33]"
+            : "inline-block w-2 h-2 rounded-full bg-[#CCCCCC]"
+        }
       />
       {updatedAt
         ? `Updated ${agoText(updatedAt, now)} · ${formatWatShortTime(updatedAt)}`
@@ -88,7 +124,8 @@ function SignedOutBar({ session }: { session: StaffSession }) {
         Signed out — sign in again
       </p>
       <p className="text-[13px] text-[#666666]">
-        The figures below are the last ones received. They will update again once you sign in.
+        The figures below are the last ones received. They will update again
+        once you sign in.
       </p>
       <div className="max-w-md">
         <StaffSignInForm session={session} title="Sign in again" compact />
@@ -115,8 +152,13 @@ function RoomFrame({
   const dayPoll = useRoomPoll<RoomDayResponse>("/api/room/day");
   const role = session.user?.role ?? "";
   const room = useMemo<RoomContextValue>(
-    () => ({ token: session.token, role, canAct: canActAs(role), day: dayPoll.data }),
-    [session.token, role, dayPoll.data]
+    () => ({
+      token: session.token,
+      role,
+      canAct: canActAs(role),
+      day: dayPoll.data,
+    }),
+    [session.token, role, dayPoll.data],
   );
   const day = dayPoll.data?.day ?? null;
 
@@ -128,15 +170,24 @@ function RoomFrame({
             <div className="space-y-1">
               <h1 className="text-[24px] sm:text-[30px] leading-[1.1] font-bold text-[#333333]">
                 Situation room
-                {day && <span className="font-normal text-[#666666]"> · {day.name}</span>}
+                {day && (
+                  <span className="font-normal text-[#666666]">
+                    {" "}
+                    · {day.name}
+                  </span>
+                )}
               </h1>
               <RoomLabels rehearsal={day?.status === "rehearsal"} />
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[12px]">
+              <UnitSearch />
               <UpdatedIndicator updatedAt={updatedAt} fetching={fetching} />
               {session.user && (
                 <span className="text-[#666666]">
-                  <strong className="text-[#333333]">{session.user.username}</strong> ({role})
+                  <strong className="text-[#333333]">
+                    {session.user.username}
+                  </strong>{" "}
+                  ({role})
                 </span>
               )}
               <button
@@ -148,7 +199,10 @@ function RoomFrame({
               </button>
             </div>
           </div>
-          <nav aria-label="Room sections" className="flex flex-wrap items-center gap-5 text-[13px]">
+          <nav
+            aria-label="Room sections"
+            className="flex flex-wrap items-center gap-5 text-[13px]"
+          >
             {TABS.map((tab) => (
               <Link
                 key={tab.key}
@@ -163,7 +217,10 @@ function RoomFrame({
                 {tab.label}
               </Link>
             ))}
-            <Link href="/principal" className="press py-1 ml-auto text-[#4774CC] hover:underline">
+            <Link
+              href="/principal"
+              className="press py-1 ml-auto text-[#4774CC] hover:underline"
+            >
               Principal view
             </Link>
           </nav>
@@ -172,7 +229,8 @@ function RoomFrame({
         {signedOut && <SignedOutBar session={session} />}
         {!day && dayPoll.data && (
           <p className="border border-[#EEEEEE] bg-[#F9F9F9] p-4 text-[14px] text-[#666666]">
-            No election day has been set up yet. The desk creates one under Desk → Election days.
+            No election day has been set up yet. The desk creates one under Desk
+            → Election days.
           </p>
         )}
         <div className="view-enter">{children}</div>
@@ -199,15 +257,21 @@ export function RoomShell({ children }: { children: ReactNode }) {
 
   const onSignedOut = useCallback(() => setSignedOut(true), []);
   const onUpdated = useCallback((at: Date) => setUpdatedAt(at), []);
-  const onFetching = useCallback((delta: 1 | -1) => setInFlight((n) => Math.max(0, n + delta)), []);
+  const onFetching = useCallback(
+    (delta: 1 | -1) => setInFlight((n) => Math.max(0, n + delta)),
+    [],
+  );
   const value = useMemo<RoomSessionValue>(
     () => ({ token: session.token, onSignedOut, onUpdated, onFetching }),
-    [session.token, onSignedOut, onUpdated, onFetching]
+    [session.token, onSignedOut, onUpdated, onFetching],
   );
 
   if (!session.hydrated) {
     return (
-      <LoadingBlock label="Loading the situation room" className="max-w-[1400px] mx-auto px-4 sm:px-6 space-y-4">
+      <LoadingBlock
+        label="Loading the situation room"
+        className="max-w-[1400px] mx-auto px-4 sm:px-6 space-y-4"
+      >
         <Skeleton className="h-8 w-1/3" />
         <Skeleton className="h-5 w-1/2" />
         <Skeleton className="h-64 w-full" />
@@ -223,7 +287,12 @@ export function RoomShell({ children }: { children: ReactNode }) {
   }
   return (
     <RoomSessionContext.Provider value={value}>
-      <RoomFrame session={session} signedOut={signedOut} updatedAt={updatedAt} fetching={inFlight > 0}>
+      <RoomFrame
+        session={session}
+        signedOut={signedOut}
+        updatedAt={updatedAt}
+        fetching={inFlight > 0}
+      >
         {children}
       </RoomFrame>
     </RoomSessionContext.Provider>

@@ -2,7 +2,14 @@
 
 import { geoMercator, geoPath } from "d3-geo";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { Skeleton } from "@/components/Skeleton";
 import { placeTooltip } from "@/lib/tooltip-position";
 import { loadLgaShapes, type LgaProps } from "./jigawa-geo";
@@ -17,6 +24,16 @@ export const STATUS_COLOURS: Record<MapStatus, string> = {
   result_in: "#007A33",
   silent: "#333333",
   incident: "#E0221E",
+};
+
+export const STATUS_LABELS: Record<MapStatus, string> = {
+  none: "No report yet",
+  checked_in: "Checked in",
+  opened: "Opened",
+  closed: "Closed",
+  result_in: "Result in",
+  silent: "Silent",
+  incident: "Open incident",
 };
 
 export interface MapPoint {
@@ -34,6 +51,8 @@ export interface JigawaMapProps {
   onSelectLga?: (slug: string) => void;
   onSelectPoint?: (code: string) => void;
   selectedLga?: string | null;
+  /** Zoom the map to this LGA. */
+  focusLga?: string | null;
   height?: number;
   legend?: { label: string; color: string }[];
   ariaLabel: string;
@@ -68,11 +87,15 @@ export function JigawaMap({
   onSelectLga,
   onSelectPoint,
   selectedLga = null,
+  focusLga = null,
   height = 560,
   legend,
   ariaLabel,
 }: JigawaMapProps) {
-  const [shapes, setShapes] = useState<FeatureCollection<Geometry, LgaProps> | null>(null);
+  const [shapes, setShapes] = useState<FeatureCollection<
+    Geometry,
+    LgaProps
+  > | null>(null);
   const [failed, setFailed] = useState(false);
   const [tip, setTip] = useState<Tip | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -88,11 +111,17 @@ export function JigawaMap({
     };
   }, []);
 
-  const projection = useMemo(
-    () => (shapes ? geoMercator().fitSize([WIDTH, height], shapes) : null),
-    [shapes, height]
+  const projection = useMemo(() => {
+    if (!shapes) return null;
+    const focus = focusLga
+      ? shapes.features.find((f) => f.properties?.slug === focusLga)
+      : undefined;
+    return geoMercator().fitSize([WIDTH, height], focus ?? shapes);
+  }, [shapes, height, focusLga]);
+  const path = useMemo(
+    () => (projection ? geoPath(projection) : null),
+    [projection],
   );
-  const path = useMemo(() => (projection ? geoPath(projection) : null), [projection]);
 
   const projected = useMemo(() => {
     if (!projection || !points) return [];
@@ -113,13 +142,21 @@ export function JigawaMap({
     return [...groups.entries()];
   }, [projected]);
 
-  function showTip(clientX: number, clientY: number, title: string, body?: string) {
+  function showTip(
+    clientX: number,
+    clientY: number,
+    title: string,
+    body?: string,
+  ) {
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
     setTip({ x: clientX - rect.left, y: clientY - rect.top, title, body });
   }
 
-  function svgCoords(clientX: number, clientY: number): { x: number; y: number } | null {
+  function svgCoords(
+    clientX: number,
+    clientY: number,
+  ): { x: number; y: number } | null {
     const svg = svgRef.current;
     const ctm = svg?.getScreenCTM?.();
     if (!svg || !ctm) return null;
@@ -144,7 +181,13 @@ export function JigawaMap({
 
   function onDotsMove(e: MouseEvent<SVGGElement>) {
     const p = nearestPoint(e.clientX, e.clientY);
-    if (p) showTip(e.clientX, e.clientY, p.label ?? p.code, p.label ? p.code : undefined);
+    if (p)
+      showTip(
+        e.clientX,
+        e.clientY,
+        p.label ?? p.code,
+        p.label ? p.code : undefined,
+      );
   }
 
   function onDotsClick(e: MouseEvent<SVGGElement>) {
@@ -179,7 +222,12 @@ export function JigawaMap({
 
   return (
     <div className="space-y-2">
-      <div ref={wrapRef} role="group" aria-label={ariaLabel} className="relative w-full">
+      <div
+        ref={wrapRef}
+        role="group"
+        aria-label={ariaLabel}
+        className="relative w-full"
+      >
         {failed ? (
           <p className="border border-[#EEEEEE] p-6 text-[14px] text-[#666666]">
             The map could not load. The figures beside it are still current.
@@ -189,6 +237,7 @@ export function JigawaMap({
         ) : (
           <svg
             ref={svgRef}
+            data-focus={focusLga ?? undefined}
             viewBox={`0 0 ${WIDTH} ${height}`}
             className="map-canvas-enter block w-full h-auto"
             onMouseLeave={() => setTip(null)}
@@ -213,10 +262,17 @@ export function JigawaMap({
                     className="cursor-pointer outline-none transition-[fill] duration-300 hover:opacity-85 focus-visible:stroke-[#000000] focus-visible:[stroke-width:3]"
                     onClick={() => onSelectLga?.(slug)}
                     onKeyDown={(e) => onLgaKey(e, slug)}
-                    onMouseMove={(e) => showTip(e.clientX, e.clientY, name, label)}
+                    onMouseMove={(e) =>
+                      showTip(e.clientX, e.clientY, name, label)
+                    }
                     onFocus={(e) => {
                       const box = e.currentTarget.getBoundingClientRect();
-                      showTip(box.left + box.width / 2, box.top + box.height / 2, name, label);
+                      showTip(
+                        box.left + box.width / 2,
+                        box.top + box.height / 2,
+                        name,
+                        label,
+                      );
                     }}
                     onBlur={() => setTip(null)}
                   />
@@ -249,7 +305,11 @@ export function JigawaMap({
           <div
             role="tooltip"
             className="map-tooltip pointer-events-none absolute z-10 border border-[#333333] bg-white px-2.5 py-1.5 text-[12px] shadow-sm"
-            style={{ left: placement.left, top: placement.top, maxWidth: TIP_W }}
+            style={{
+              left: placement.left,
+              top: placement.top,
+              maxWidth: TIP_W,
+            }}
           >
             <p className="font-bold text-[#333333]">{tip.title}</p>
             {tip.body && <p className="text-[#666666]">{tip.body}</p>}
@@ -257,7 +317,10 @@ export function JigawaMap({
         )}
       </div>
       {legend && legend.length > 0 && (
-        <ul aria-label="Map legend" className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#333333]">
+        <ul
+          aria-label="Map legend"
+          className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#333333]"
+        >
           {legend.map((item) => (
             <li key={item.label} className="inline-flex items-center gap-1.5">
               <span

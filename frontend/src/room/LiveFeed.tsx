@@ -20,7 +20,8 @@ export function LiveFeed({ items }: { items: RoomFeedItem[] | null }) {
   const firstLoad = seen.current === null;
   const fresh = new Set<number>();
   if (items && !firstLoad) {
-    for (const item of items) if (!seen.current!.has(item.id)) fresh.add(item.id);
+    for (const item of items)
+      if (!seen.current!.has(item.id)) fresh.add(item.id);
   }
 
   useEffect(() => {
@@ -42,9 +43,15 @@ export function LiveFeed({ items }: { items: RoomFeedItem[] | null }) {
       ) : items.length === 0 ? (
         <p className="p-3 text-[13px] text-[#666666]">No reports yet today.</p>
       ) : (
-        <ul aria-label="Live updates" className="divide-y divide-[#EEEEEE] max-h-[720px] overflow-y-auto">
+        <ul
+          aria-label="Live updates"
+          className="divide-y divide-[#EEEEEE] max-h-[720px] overflow-y-auto"
+        >
           {items.map((item) => (
-            <li key={item.id} className={fresh.has(item.id) ? "notice-enter" : undefined}>
+            <li
+              key={item.id}
+              className={fresh.has(item.id) ? "notice-enter" : undefined}
+            >
               <Link
                 href={`/room/units/${item.unit_code}`}
                 className="press block px-3 py-2 hover:bg-[#F9F9F9] focus-visible:bg-[#F4F4F4] outline-none"
@@ -55,7 +62,9 @@ export function LiveFeed({ items }: { items: RoomFeedItem[] | null }) {
                     {REPORT_TYPE_LABELS[item.type] ?? item.type}
                   </span>
                   {item.severity && (
-                    <span className={`px-1.5 text-[11px] font-bold uppercase ${SEVERITY_CLASS[item.severity] ?? ""}`}>
+                    <span
+                      className={`px-1.5 text-[11px] font-bold uppercase ${SEVERITY_CLASS[item.severity] ?? ""}`}
+                    >
                       {item.severity}
                     </span>
                   )}
@@ -67,9 +76,13 @@ export function LiveFeed({ items }: { items: RoomFeedItem[] | null }) {
                 </p>
                 <p className="text-[13px] text-[#333333]">
                   {item.unit_name}
-                  {item.lga_name && <span className="text-[#666666]"> · {item.lga_name}</span>}
+                  {item.lga_name && (
+                    <span className="text-[#666666]"> · {item.lga_name}</span>
+                  )}
                 </p>
-                {item.summary && <p className="text-[12px] text-[#666666]">{item.summary}</p>}
+                {item.summary && (
+                  <p className="text-[12px] text-[#666666]">{item.summary}</p>
+                )}
               </Link>
             </li>
           ))}

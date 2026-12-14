@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { roomFetch } from "./api";
 
 /** Provided by RoomShell (and the Principal screen): the staff token and status callbacks. */
@@ -36,7 +43,7 @@ function isHidden(): boolean {
  */
 export function useRoomPoll<T>(
   path: string | null,
-  opts: { intervalMs?: number } = {}
+  opts: { intervalMs?: number } = {},
 ): RoomPoll<T> {
   const session = useContext(RoomSessionContext);
   const token = session?.token ?? "";
@@ -56,7 +63,13 @@ export function useRoomPoll<T>(
   // A new path is a new resource: forget the old data and validator.
   useEffect(() => {
     etagRef.current = null;
-    setState({ data: null, error: null, signedOut: false, updatedAt: null, loading: path !== null });
+    setState({
+      data: null,
+      error: null,
+      signedOut: false,
+      updatedAt: null,
+      loading: path !== null,
+    });
   }, [path]);
 
   const poll = useCallback(
@@ -70,10 +83,22 @@ export function useRoomPoll<T>(
         const now = new Date();
         if (result.kind === "data") {
           etagRef.current = result.etag;
-          setState({ data: result.data, error: null, signedOut: false, updatedAt: now, loading: false });
+          setState({
+            data: result.data,
+            error: null,
+            signedOut: false,
+            updatedAt: now,
+            loading: false,
+          });
           sessionRef.current?.onUpdated(now);
         } else if (result.kind === "unchanged") {
-          setState((s) => ({ ...s, error: null, signedOut: false, updatedAt: now, loading: false }));
+          setState((s) => ({
+            ...s,
+            error: null,
+            signedOut: false,
+            updatedAt: now,
+            loading: false,
+          }));
           sessionRef.current?.onUpdated(now);
         } else if (result.kind === "signed-out") {
           setState((s) => ({ ...s, signedOut: true, loading: false }));
@@ -88,14 +113,17 @@ export function useRoomPoll<T>(
         sessionRef.current?.onFetching(-1);
       }
     },
-    [path, token]
+    [path, token],
   );
 
   useEffect(() => {
     if (!path || !token) return;
     const controller = new AbortController();
     void poll(controller.signal);
-    const timer = window.setInterval(() => void poll(controller.signal), intervalMs);
+    const timer = window.setInterval(
+      () => void poll(controller.signal),
+      intervalMs,
+    );
     const onVisibility = () => {
       if (!isHidden()) void poll(controller.signal);
     };

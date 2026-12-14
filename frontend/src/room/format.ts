@@ -9,11 +9,15 @@ export function count(n: number | null | undefined): string {
 }
 
 export function pct(share: number | null | undefined): string {
-  return share === null || share === undefined ? DASH : `${(share * 100).toFixed(1)}%`;
+  return share === null || share === undefined
+    ? DASH
+    : `${(share * 100).toFixed(1)}%`;
 }
 
 /** "16.0% of PUs reported", or "—% of PUs reported" before any unit has reported. */
-export function reportedText(t: Pick<RoomTotals, "pus_reported" | "reported_share">): string {
+export function reportedText(
+  t: Pick<RoomTotals, "pus_reported" | "reported_share">,
+): string {
   const share = t.pus_reported > 0 ? pct(t.reported_share) : `${DASH}%`;
   return `${share} of PUs reported`;
 }

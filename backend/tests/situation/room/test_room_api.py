@@ -161,6 +161,7 @@ def test_coverage_lists_all_jigawa_units(
     assert row[1:3] == ["checked_in", "checked_in"]
     # 12:00 WAT: every unit without a check-in is silent.
     assert body["by_lga"]["dutse"]["silent"] >= 1
+    assert {"slug": "dutse", "code": "17/06", "name": "Dutse"} in body["lgas"]
 
 
 def test_results_drilldown_state_lga_ward_pu(

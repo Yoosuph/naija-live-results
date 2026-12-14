@@ -16,9 +16,12 @@ export async function roomFetch<T>(
   path: string,
   token: string,
   etag: string | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<RoomFetchResult<T>> {
-  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${token}` });
+  const headers = new Headers({
+    Accept: "application/json",
+    Authorization: `Bearer ${token}`,
+  });
   if (etag) headers.set("If-None-Match", etag);
   let res: Response;
   try {
@@ -39,5 +42,9 @@ export async function roomFetch<T>(
     }
     return { kind: "error", message };
   }
-  return { kind: "data", data: (await res.json()) as T, etag: res.headers.get("ETag") };
+  return {
+    kind: "data",
+    data: (await res.json()) as T,
+    etag: res.headers.get("ETag"),
+  };
 }

@@ -14,15 +14,24 @@ const SEVERITY_COLOURS: Record<Severity, string> = {
 function Reported({ o }: { o: RoomOverview }) {
   return (
     <p className="text-[12px] text-[#666666]">
-      {reportedText(o.totals)} ({count(o.totals.pus_reported)} of {count(o.totals.pus_expected)})
+      {reportedText(o.totals)} ({count(o.totals.pus_reported)} of{" "}
+      {count(o.totals.pus_expected)})
     </p>
   );
 }
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+function Stat({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="border border-[#EEEEEE] bg-white p-3 space-y-1 min-w-0">
-      <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#666666]">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#666666]">
+        {label}
+      </p>
       {children}
     </div>
   );
@@ -32,22 +41,34 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 export function Headline({ overview: o }: { overview: RoomOverview }) {
   const party = o.our_party;
   return (
-    <section aria-label="Headline" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <section
+      aria-label="Headline"
+      className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+    >
       <Stat label="Leading">
-        <p data-stat="leader" className="text-[28px] font-bold leading-none text-[#333333]">
+        <p
+          data-stat="leader"
+          className="text-[28px] font-bold leading-none text-[#333333]"
+        >
           {leaderText(o.totals.leader)}
         </p>
         <Reported o={o} />
       </Stat>
       <Stat label={`${party} votes`}>
         <p className="flex items-baseline gap-2">
-          <span className="text-[28px] font-bold leading-none text-[#007A33]">{votesFor(o.totals, party)}</span>
-          <span className="text-[16px] font-bold text-[#333333]">{pct(o.totals.our_share)}</span>
+          <span className="text-[28px] font-bold leading-none text-[#007A33]">
+            {votesFor(o.totals, party)}
+          </span>
+          <span className="text-[16px] font-bold text-[#333333]">
+            {pct(o.totals.our_share)}
+          </span>
         </p>
         <Reported o={o} />
       </Stat>
       <Stat label="Turnout">
-        <p className="text-[28px] font-bold leading-none text-[#333333]">{pct(o.totals.turnout)}</p>
+        <p className="text-[28px] font-bold leading-none text-[#333333]">
+          {pct(o.totals.turnout)}
+        </p>
         <Reported o={o} />
       </Stat>
       <Stat label="Needs attention">
@@ -61,10 +82,12 @@ export function Headline({ overview: o }: { overview: RoomOverview }) {
             ))}
           </li>
           <li>
-            <span className="font-semibold">Conflicting results:</span> {o.conflicts}
+            <span className="font-semibold">Conflicting results:</span>{" "}
+            {o.conflicts}
           </li>
           <li>
-            <span className="font-semibold">Set aside for review:</span> {o.set_aside}
+            <span className="font-semibold">Set aside for review:</span>{" "}
+            {o.set_aside}
           </li>
         </ul>
       </Stat>
