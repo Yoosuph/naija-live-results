@@ -45,6 +45,12 @@ export function sortIncidents<
 
 const BUTTON =
   "press border px-3 py-1 text-[12px] font-semibold bg-white disabled:opacity-50";
+/** Main actions: filled, so the desk's next step stands out. */
+const MAIN =
+  "press border px-3 py-1.5 text-[13px] font-bold text-white disabled:opacity-50";
+/** Less frequent actions: quiet text buttons. */
+const QUIET =
+  "press px-2 py-1 text-[12px] font-semibold underline-offset-2 hover:underline disabled:opacity-50";
 
 function IncidentCard({
   item,
@@ -112,7 +118,7 @@ function IncidentCard({
   return (
     <article
       data-uuid={item.uuid}
-      className="border border-[#EEEEEE] border-l-4 bg-white p-3 space-y-2"
+      className="h-full border border-[#EEEEEE] border-l-4 bg-white p-3 space-y-2"
       style={{ borderLeftColor: colour }}
     >
       <header className="flex flex-wrap items-center gap-2 text-[12px]">
@@ -178,13 +184,13 @@ function IncidentCard({
 
       {canAct && (
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {!resolved && item.status === "open" && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void send({ action: "acknowledge" })}
-                className={`${BUTTON} border-[#333333] text-[#333333]`}
+                className={`${MAIN} border-[#333333] bg-[#333333] hover:bg-[#000000]`}
               >
                 Acknowledge
               </button>
@@ -194,8 +200,16 @@ function IncidentCard({
                 <button
                   type="button"
                   disabled={busy}
+                  onClick={() => void send({ action: "resolve" })}
+                  className={`${MAIN} border-[#007A33] bg-[#007A33] hover:bg-[#00602A]`}
+                >
+                  Resolve
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
                   onClick={() => setForm("assign")}
-                  className={`${BUTTON} border-[#333333] text-[#333333]`}
+                  className={`${QUIET} text-[#333333]`}
                 >
                   Assign…
                 </button>
@@ -203,17 +217,9 @@ function IncidentCard({
                   type="button"
                   disabled={busy}
                   onClick={() => setForm("escalate")}
-                  className={`${BUTTON} border-[#B5443B] text-[#B5443B]`}
+                  className={`${QUIET} text-[#B5443B]`}
                 >
                   Escalate…
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void send({ action: "resolve" })}
-                  className={`${BUTTON} border-[#007A33] text-[#007A33]`}
-                >
-                  Resolve
                 </button>
               </>
             )}
@@ -221,7 +227,7 @@ function IncidentCard({
               type="button"
               disabled={busy}
               onClick={() => setForm("note")}
-              className={`${BUTTON} border-[#CCCCCC] text-[#333333]`}
+              className={`${QUIET} text-[#4774CC]`}
             >
               Note
             </button>
@@ -298,18 +304,53 @@ function IncidentCard({
   );
 }
 
+const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
+const NO_LGA = "No LGA";
+
 /** The incident queue: critical first; the desk acknowledges, assigns, escalates and resolves. */
 export function IncidentsView() {
   const { canAct } = useRoom();
   const [which, setWhich] = useState<"open" | "all">("open");
+  const [severity, setSeverity] = useState<Severity | null>(null);
+  const [lga, setLga] = useState("");
   const { data } = useRoomPoll<{ items: RoomIncidentItem[] }>(
     `/api/room/incidents?status=${which}`,
   );
+  const items = data?.items ?? [];
+  const bySeverity = Object.fromEntries(
+    SEVERITIES.map((s) => [s, items.filter((i) => i.severity === s).length]),
+  ) as Record<Severity, number>;
+  const lgaOf = (i: RoomIncidentItem) => i.lga_name ?? NO_LGA;
+  const lgaCounts = new Map<string, number>();
+  for (const i of items)
+    lgaCounts.set(lgaOf(i), (lgaCounts.get(lgaOf(i)) ?? 0) + 1);
+  // Keep the chosen LGA listed even after its last incident is resolved.
+  if (lga && !lgaCounts.has(lga)) lgaCounts.set(lga, 0);
+  const lgaNames = [...lgaCounts.keys()].sort((a, b) => a.localeCompare(b));
+  const shown = sortIncidents(
+    items.filter(
+      (i) =>
+        (severity === null || i.severity === severity) &&
+        (!lga || lgaOf(i) === lga),
+    ),
+  );
+
+  const chip = (pressed: boolean) =>
+    `press inline-flex items-center gap-1.5 border px-2.5 py-1 text-[12px] font-semibold disabled:opacity-40 ${pressed ? "border-[#333333] bg-[#333333] text-white" : "border-[#CCCCCC] bg-white text-[#333333] hover:border-[#333333]"}`;
 
   return (
-    <div className="space-y-3 max-w-4xl">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[18px] font-bold text-[#333333]">Incidents</h2>
+        <h2 className="text-[18px] font-bold text-[#333333]">
+          Incidents
+          {data && (
+            <span className="ml-2 text-[14px] font-normal text-[#666666]">
+              {shown.length === items.length
+                ? `${items.length} ${which === "open" ? "open" : "in all"}`
+                : `${shown.length} of ${items.length} shown`}
+            </span>
+          )}
+        </h2>
         <div
           role="group"
           aria-label="Which incidents"
@@ -328,18 +369,74 @@ export function IncidentsView() {
           ))}
         </div>
       </div>
+
+      {data && items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-[#EEEEEE] bg-[#F9F9F9] px-3 py-2">
+          <div
+            role="group"
+            aria-label="Severity"
+            className="flex flex-wrap gap-1.5"
+          >
+            <button
+              type="button"
+              aria-pressed={severity === null}
+              onClick={() => setSeverity(null)}
+              className={chip(severity === null)}
+            >
+              All severities <span>{items.length}</span>
+            </button>
+            {SEVERITIES.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={severity === s}
+                disabled={bySeverity[s] === 0 && severity !== s}
+                onClick={() => setSeverity(s)}
+                className={chip(severity === s)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-2.5 w-2.5"
+                  style={{ backgroundColor: SEVERITY_COLOURS[s] }}
+                />
+                {s[0]!.toUpperCase() + s.slice(1)} <span>{bySeverity[s]}</span>
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-[12px] font-semibold text-[#333333]">
+            LGA
+            <select
+              value={lga}
+              onChange={(e) => setLga(e.target.value)}
+              className="border border-[#CCCCCC] bg-white px-2 py-1 text-[13px] font-normal"
+            >
+              <option value="">All LGAs</option>
+              {lgaNames.map((name) => (
+                <option key={name} value={name}>
+                  {name} ({lgaCounts.get(name)})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
       {!data ? (
         <ListSkeleton />
-      ) : data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         <p className="border border-[#EEEEEE] p-4 text-[14px] text-[#666666]">
           {which === "open"
             ? "No open incidents."
             : "No incidents reported today."}
         </p>
+      ) : shown.length === 0 ? (
+        <p className="border border-[#EEEEEE] p-4 text-[14px] text-[#666666]">
+          No incidents match these filters.
+        </p>
       ) : (
-        <ul aria-label="Incidents" className="space-y-3">
-          {sortIncidents(data.items).map((item) => (
-            <li key={item.uuid}>
+        <ul aria-label="Incidents" className="grid gap-3 xl:grid-cols-2">
+          {shown.map((item) => (
+            <li key={item.uuid} className="min-w-0">
               <IncidentCard item={item} canAct={canAct} />
             </li>
           ))}

@@ -40,7 +40,10 @@ function incident(
 }
 
 const ITEMS = [
-  incident("m1", "medium", "2027-03-06T10:00:00Z", { set_aside: true }),
+  incident("m1", "medium", "2027-03-06T10:00:00Z", {
+    set_aside: true,
+    lga_name: "Kazaure",
+  }),
   incident("c1", "critical", "2027-03-06T09:00:00Z"),
   incident("c2", "critical", "2027-03-06T09:30:00Z", {
     status: "acknowledged",
@@ -195,6 +198,43 @@ describe("IncidentsView", () => {
       action: "escalate",
       note: "Security: Thugs still there",
     });
+  });
+
+  it("filters by severity, with a count on each choice", async () => {
+    await renderQueue("desk");
+    const group = screen.getByRole("group", { name: "Severity" });
+    expect(
+      within(group).getByRole("button", { name: "All severities 3" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(group).getByRole("button", { name: "High 0" }),
+    ).toBeDisabled();
+    fireEvent.click(within(group).getByRole("button", { name: "Critical 2" }));
+    const cards = within(
+      screen.getByRole("list", { name: "Incidents" }),
+    ).getAllByRole("article");
+    expect(cards.map((c) => c.getAttribute("data-uuid"))).toEqual(["c2", "c1"]);
+  });
+
+  it("filters by LGA and says so when nothing matches", async () => {
+    await renderQueue("desk");
+    const lga = screen.getByLabelText("LGA");
+    expect(
+      within(lga)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["All LGAs", "Dutse (2)", "Kazaure (1)"]);
+    fireEvent.change(lga, { target: { value: "Kazaure" } });
+    expect(
+      within(screen.getByRole("list", { name: "Incidents" }))
+        .getAllByRole("article")
+        .map((c) => c.getAttribute("data-uuid")),
+    ).toEqual(["m1"]);
+    fireEvent.click(screen.getByRole("button", { name: "Critical 2" }));
+    expect(screen.queryByRole("list", { name: "Incidents" })).toBeNull();
+    expect(
+      screen.getByText("No incidents match these filters."),
+    ).toBeInTheDocument();
   });
 
   it("filters open and all", async () => {
