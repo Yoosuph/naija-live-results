@@ -220,6 +220,7 @@ def room_overview(
         "race": _race_json(snap, race.id if race else None),
         "our_party": party,
         "watermark": snap.watermark,
+        "lgas": [{"slug": lg.slug, "code": lg.code, "name": lg.name} for lg in snap.lgas],
     }
     counted = list(snap.counted.get(race.id, {}).values()) if race else []
     codes = race.pu_codes if race else frozenset()

@@ -74,6 +74,7 @@ export interface RoomOverview {
   race: RoomRace | null;
   our_party: string;
   watermark: string;
+  lgas: { slug: string; code: string; name: string }[];
   totals: RoomTotals;
   by_lga: Record<string, RoomTotals>;
   lga_rule: {

@@ -143,6 +143,9 @@ def test_overview_counts_only_counted_reports_and_shows_coverage(
     assert body["set_aside"] == 1
     assert body["coverage_counts"]["result_in"] == 1
     assert body["by_lga"]["dutse"]["pus_reported"] == 1
+    lgas = {lg["slug"]: lg for lg in body["lgas"]}
+    assert lgas["dutse"]["name"] == "Dutse"
+    assert lgas["dutse"]["code"].startswith("17/")
 
 
 def test_coverage_lists_all_jigawa_units(
