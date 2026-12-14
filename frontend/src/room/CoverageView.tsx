@@ -10,6 +10,7 @@ import {
   type MapPoint,
 } from "./JigawaMap";
 import { loadPuDirectory, type PuEntry } from "./jigawa-geo";
+import { coverageTip, statusCountsByWard } from "./map-tips";
 import type { CoverageUnitRow, MapStatus, RoomCoverage } from "./types";
 import { useRoomPoll } from "./useRoomPoll";
 
@@ -88,6 +89,10 @@ export function CoverageView() {
     return counts;
   }, [coverage]);
 
+  const wardCounts = useMemo(
+    () => statusCountsByWard(coverage?.units),
+    [coverage?.units],
+  );
   const points = useMemo<MapPoint[]>(
     () =>
       directory.flatMap((e) => {
@@ -216,6 +221,15 @@ export function CoverageView() {
                 ? `${c.silent ?? 0} silent, ${c.result_in ?? 0} results in`
                 : "";
             }}
+            lgaDetail={(slug) => coverageTip(coverage.by_lga[slug])}
+            wards={
+              selected
+                ? {
+                    fill: () => "#EEF5F0",
+                    detail: (code) => coverageTip(wardCounts.get(code)),
+                  }
+                : undefined
+            }
             points={points}
             selectedLga={selected}
             focusLga={selected}

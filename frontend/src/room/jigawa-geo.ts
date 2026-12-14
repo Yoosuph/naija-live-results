@@ -51,6 +51,37 @@ export function loadLgaShapes(): Promise<
   return shapes;
 }
 
+export interface WardProps {
+  name: string;
+  slug: string;
+  /** INEC ward code, e.g. "17/06/01". */
+  inec_code: string;
+}
+
+const wardShapes = new Map<
+  string,
+  Promise<FeatureCollection<Geometry, WardProps>>
+>();
+
+/** One LGA's ward outlines, rewound for d3-geo. `properties.inec_code` is the ward code. */
+export function loadWardShapes(
+  lgaSlug: string,
+): Promise<FeatureCollection<Geometry, WardProps>> {
+  let entry = wardShapes.get(lgaSlug);
+  if (!entry) {
+    entry = getJson<FeatureCollection<Geometry, WardProps>>(
+      `/geo/wards/jigawa/${lgaSlug}.geojson`,
+    )
+      .then((fc) => rewindGeoJsonForD3(fc))
+      .catch((err) => {
+        wardShapes.delete(lgaSlug);
+        throw err;
+      });
+    wardShapes.set(lgaSlug, entry);
+  }
+  return entry;
+}
+
 /** Every polling unit of an LGA, with or without coordinates. */
 export interface PuEntry {
   code: string;

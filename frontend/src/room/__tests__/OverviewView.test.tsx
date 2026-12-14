@@ -228,6 +228,35 @@ beforeEach(() => {
           watermark: "w",
         });
       }
+      if (url.includes("/api/room/results")) {
+        return respond({
+          day: DAY,
+          race: RACES[1],
+          level: "lga",
+          our_party: "PDP",
+          code: "17/06",
+          slug: "dutse",
+          name: "Dutse",
+          totals: overview(withResults).by_lga.dutse,
+          children: [
+            {
+              code: "17/06/01",
+              slug: "abaya",
+              name: "Abaya",
+              totals: totals({
+                pus_expected: 9,
+                pus_reported: 2,
+                reported_share: 2 / 9,
+                total_valid: 500,
+                votes: { APC: 300, PDP: 200 },
+                leader: "APC",
+                our_share: 0.4,
+                turnout: 0.5,
+              }),
+            },
+          ],
+        });
+      }
       if (url.includes("/api/room/feed")) {
         const page = feedPages.length > 1 ? feedPages.shift()! : feedPages[0]!;
         return respond({ items: page, watermark: "w" });
@@ -296,18 +325,11 @@ describe("OverviewView", () => {
     expect(row).toHaveTextContent("—");
   });
 
-  it("toggles map between coverage and leader", async () => {
+  it("opens on the leader map once results are in, and toggles to coverage", async () => {
     renderOverview();
     await settle();
     const map = screen.getByRole("group", { name: /Jigawa map/ });
     const dutse = () => within(map).getByRole("button", { name: /^Dutse/ });
-    const coverageFill = dutse().getAttribute("fill");
-    expect(screen.getByRole("button", { name: "Coverage" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Leader" }));
     expect(screen.getByRole("button", { name: "Leader" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -323,7 +345,76 @@ describe("OverviewView", () => {
         .getByRole("button", { name: /^Ringim/ })
         .getAttribute("fill"),
     ).toBe("#CCCCCC");
-    expect(coverageFill).not.toBe("#3E8A55");
+
+    fireEvent.click(screen.getByRole("button", { name: "Coverage" }));
+    expect(screen.getByRole("button", { name: "Coverage" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(dutse().getAttribute("fill")).not.toBe("#3E8A55");
+  });
+
+  it("opens on the coverage map before any result is in", async () => {
+    withResults = false;
+    renderOverview();
+    await settle();
+    expect(screen.getByRole("button", { name: "Coverage" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("hides polling-unit dots until asked, so LGA borders stay clear", async () => {
+    renderOverview();
+    await settle();
+    await settle();
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    expect(map.querySelector("[data-dot-colour]")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Show polling units" }),
+    );
+    await settle();
+    expect(map.querySelector("[data-dot-colour]")).not.toBeNull();
+  });
+
+  it("LGA tooltip gives reported share, leader, turnout and open incidents", async () => {
+    renderOverview();
+    await settle();
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    fireEvent.mouseMove(within(map).getByRole("button", { name: /^Dutse/ }), {
+      clientX: 10,
+      clientY: 10,
+    });
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("12 of 60 PUs reported (20.0%)");
+    expect(tip).toHaveTextContent("Leading: PDP 58.6% · APC 41.4%");
+    expect(tip).toHaveTextContent("Turnout 50.0%");
+    expect(tip).toHaveTextContent("Open incidents: 1");
+  });
+
+  it("clicking an LGA isolates it with its wards; back returns to Jigawa", async () => {
+    renderOverview();
+    await settle();
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    fireEvent.click(within(map).getByRole("button", { name: /^Dutse/ }));
+    await settle();
+    await settle();
+    expect(
+      calls.some((u) => u.includes("/api/room/results?level=lga&code=17%2F06")),
+    ).toBe(true);
+    const abaya = within(map).getByRole("button", { name: /^Abaya ward/ });
+    expect(abaya).toHaveAttribute("fill", "#2F6EA6");
+    fireEvent.mouseMove(abaya, { clientX: 5, clientY: 5 });
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "2 of 9 PUs reported (22.2%)",
+    );
+    expect(map.querySelector("[data-dot-colour]")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Jigawa" }));
+    await settle();
+    expect(
+      within(map).queryByRole("button", { name: /^Abaya ward/ }),
+    ).toBeNull();
   });
 
   it("new feed items appear at the top", async () => {

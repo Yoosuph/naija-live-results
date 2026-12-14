@@ -2,14 +2,20 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { count, DASH, leaderText, pct, reportedText } from "./format";
 import { JigawaMap } from "./JigawaMap";
 import { LgaRuleTracker } from "./LgaRuleTracker";
 import { RaceSwitcher, useParties } from "./OverviewView";
 import { useRoom } from "./RoomShell";
-import type { CountState, RoomOverview, RoomTotals } from "./types";
+import { areaTip, incidentsByWard } from "./map-tips";
+import type {
+  CountState,
+  RoomCoverage,
+  RoomOverview,
+  RoomTotals,
+} from "./types";
 import { useRoomPoll } from "./useRoomPoll";
 
 type Level = "state" | "lga" | "ward";
@@ -294,6 +300,13 @@ export function ResultsView() {
   const { data } = useRoomPoll<ResultsBody>(
     day?.day ? `/api/room/results?${queryFor(place, raceId)}` : null,
   );
+  const { data: coverage } = useRoomPoll<RoomCoverage>(
+    day?.day ? "/api/room/coverage" : null,
+  );
+  const wardIncidents = useMemo(
+    () => (coverage ? incidentsByWard(coverage.units) : null),
+    [coverage],
+  );
   const { data: overview } = useRoomPoll<RoomOverview>(
     day?.day && place.level === "state"
       ? `/api/room/overview${raceId ? `?race_id=${raceId}` : ""}`
@@ -314,6 +327,7 @@ export function ResultsView() {
   const party = data.our_party;
   const children = data.children ?? [];
   const bySlug = new Map(children.map((c) => [c.slug, c]));
+  const byCode = new Map(children.map((c) => [c.code, c]));
   const lgaCrumb =
     data.level === "ward"
       ? data.lga
@@ -438,10 +452,52 @@ export function ResultsView() {
                   ? `leader ${leaderText(t.leader)}, ${reportedText(t)}`
                   : "";
               }}
+              lgaDetail={(slug) =>
+                data.level === "state"
+                  ? areaTip(
+                      bySlug.get(slug)?.totals,
+                      party,
+                      coverage
+                        ? (coverage.by_lga[slug]?.incident ?? 0)
+                        : undefined,
+                    )
+                  : slug === data.slug
+                    ? areaTip(
+                        data.totals,
+                        party,
+                        coverage
+                          ? (coverage.by_lga[slug]?.incident ?? 0)
+                          : undefined,
+                      )
+                    : ["Click to open this LGA"]
+              }
+              wards={
+                data.level === "lga"
+                  ? {
+                      fill: (code) => leaderFill(byCode.get(code)?.totals),
+                      detail: (code) =>
+                        areaTip(
+                          byCode.get(code)?.totals,
+                          party,
+                          wardIncidents
+                            ? (wardIncidents.get(code) ?? 0)
+                            : undefined,
+                        ),
+                      onSelect: (code) => go({ level: "ward", code }),
+                    }
+                  : undefined
+              }
               onSelectLga={(slug) => {
                 const row = bySlug.get(slug);
                 if (data.level === "state" && row)
                   go({ level: "lga", code: row.code });
+                else if (data.level === "lga" && slug !== data.slug && overview)
+                  go({
+                    level: "lga",
+                    code:
+                      overview.lgas.find((l) => l.slug === slug)?.code ??
+                      data.code,
+                  });
               }}
             />
           </section>

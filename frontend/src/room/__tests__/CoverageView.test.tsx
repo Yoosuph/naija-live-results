@@ -112,4 +112,25 @@ describe("CoverageView", () => {
       screen.getByRole("group", { name: /Jigawa map/ }).querySelector("svg"),
     ).toHaveAttribute("data-focus", "dutse");
   });
+
+  it("LGA and ward tooltips count units at each stage; a selected LGA shows its wards", async () => {
+    renderCoverage();
+    await settle(6);
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    fireEvent.mouseMove(within(map).getByRole("button", { name: /^Dutse/ }), {
+      clientX: 5,
+      clientY: 5,
+    });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("267 polling units");
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "Silent 40 · Open incidents 1",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Show Dutse" }));
+    await settle(4);
+    const abaya = within(map).getByRole("button", { name: /^Abaya ward/ });
+    fireEvent.mouseMove(abaya, { clientX: 5, clientY: 5 });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("4 polling units");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Results in 1");
+  });
 });

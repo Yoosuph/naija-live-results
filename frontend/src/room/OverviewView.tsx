@@ -15,6 +15,7 @@ import {
 } from "./JigawaMap";
 import { loadPuPoints, type PuPoint } from "./jigawa-geo";
 import { LiveFeed } from "./LiveFeed";
+import { areaTip, incidentsByWard } from "./map-tips";
 import { SetAsideList } from "./ReviewBar";
 import { useRoom } from "./RoomShell";
 import type {
@@ -186,7 +187,9 @@ function LgaTable({
 export function OverviewView() {
   const { day, canAct } = useRoom();
   const [raceId, setRaceId] = useState<number | null>(null);
-  const [mode, setMode] = useState<"coverage" | "leader">("coverage");
+  // Until someone picks, the map shows who leads once results are in, and coverage before.
+  const [pickedMode, setMode] = useState<"coverage" | "leader" | null>(null);
+  const [showUnits, setShowUnits] = useState(false);
   const [selectedLga, setSelectedLga] = useState<string | null>(null);
   const [selectedPu, setSelectedPu] = useState<string | null>(null);
 
@@ -203,6 +206,19 @@ export function OverviewView() {
     day?.day ? "/api/room/feed" : null,
   );
   const partyColours = useParties();
+  const focusedLga = overview?.lgas.find((l) => l.slug === selectedLga) ?? null;
+  const { data: wardResults } = useRoomPoll<{
+    code: string;
+    children?: { code: string; totals: RoomTotals }[];
+  }>(
+    day?.day && focusedLga
+      ? `/api/room/results?level=lga&code=${encodeURIComponent(focusedLga.code)}${raceId ? `&race_id=${raceId}` : ""}`
+      : null,
+  );
+  const wardIncidents = useMemo(
+    () => (coverage ? incidentsByWard(coverage.units) : null),
+    [coverage],
+  );
   const lgaSlugs = useMemo(
     () => overview?.lgas.map((l) => l.slug) ?? null,
     [overview?.lgas],
@@ -236,13 +252,33 @@ export function OverviewView() {
     );
   }
 
-  const fill = (slug: string) => {
-    const t = overview.by_lga[slug];
+  const mode =
+    pickedMode ?? (overview.totals.pus_reported > 0 ? "leader" : "coverage");
+  const party = overview.our_party;
+  const fillFor = (t: RoomTotals | undefined) => {
     if (mode === "coverage") return coverageFill(t);
     if (!t?.leader || t.pus_reported === 0) return NO_LEADER;
     if (t.leader === "tie") return TIE;
     return partyColours[t.leader] ?? NO_LEADER;
   };
+  const fill = (slug: string) => fillFor(overview.by_lga[slug]);
+  const lgaDetail = (slug: string) =>
+    areaTip(
+      overview.by_lga[slug],
+      party,
+      coverage ? (coverage.by_lga[slug]?.incident ?? 0) : undefined,
+    );
+  const wardTotals = new Map(
+    (wardResults?.code === focusedLga?.code
+      ? (wardResults?.children ?? [])
+      : []
+    ).map((w) => [w.code, w.totals]),
+  );
+  const mapPoints = focusedLga
+    ? points.filter((p) => p.code.startsWith(`${focusedLga.code}/`))
+    : showUnits
+      ? points
+      : undefined;
   const label = (slug: string) => {
     const t = overview.by_lga[slug];
     if (!t) return "no polling units in this race";
@@ -300,22 +336,74 @@ export function OverviewView() {
               ))}
             </div>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+            {focusedLga ? (
+              <p className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedLga(null)}
+                  className="press text-[#4774CC] hover:underline"
+                >
+                  Back to Jigawa
+                </button>
+                <span aria-hidden="true" className="text-[#999999]">
+                  ›
+                </span>
+                <span className="font-semibold text-[#333333]">
+                  {focusedLga.name}: wards
+                </span>
+              </p>
+            ) : (
+              <span className="text-[#666666]">
+                Click an LGA to see its wards.
+              </span>
+            )}
+            {!focusedLga && (
+              <label className="inline-flex items-center gap-1.5 text-[#333333]">
+                <input
+                  type="checkbox"
+                  checked={showUnits}
+                  onChange={(e) => setShowUnits(e.target.checked)}
+                />
+                Show polling units
+              </label>
+            )}
+          </div>
           <JigawaMap
-            ariaLabel={`Jigawa map — ${mode === "coverage" ? "share of polling units reported" : "leading party"} by LGA`}
+            ariaLabel={`Jigawa map — ${mode === "coverage" ? "share of polling units reported" : "leading party"} by ${focusedLga ? "ward" : "LGA"}`}
             lgaFill={fill}
             lgaLabel={label}
-            points={points}
+            lgaDetail={lgaDetail}
+            points={mapPoints}
+            focusLga={focusedLga?.slug ?? null}
+            wards={
+              focusedLga
+                ? {
+                    fill: (code) => fillFor(wardTotals.get(code)),
+                    detail: (code) =>
+                      wardResults
+                        ? areaTip(
+                            wardTotals.get(code),
+                            party,
+                            wardIncidents
+                              ? (wardIncidents.get(code) ?? 0)
+                              : undefined,
+                          )
+                        : ["Loading…"],
+                  }
+                : undefined
+            }
             selectedLga={selectedLga}
             onSelectLga={(slug) =>
               setSelectedLga((s) => (s === slug ? null : slug))
             }
             onSelectPoint={setSelectedPu}
-            legend={statusLegend}
+            legend={mapPoints ? statusLegend : undefined}
           />
           <p className="text-[12px] text-[#666666]">
             {mode === "coverage"
-              ? "LGA shade: share of polling units with a result in (darker green = more). Dots: each polling unit's latest report."
-              : "LGA colour: party leading among the polling units that reported. Grey: no results yet."}
+              ? `${focusedLga ? "Ward" : "LGA"} shade: share of polling units with a result in (darker green = more).${mapPoints ? " Dots: each polling unit's latest report." : ""}`
+              : `${focusedLga ? "Ward" : "LGA"} colour: party leading among the polling units that reported. Grey: no results yet.`}
           </p>
           {selectedPu && (
             <p className="text-[13px]">

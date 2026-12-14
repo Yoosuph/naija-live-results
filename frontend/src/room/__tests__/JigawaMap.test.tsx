@@ -193,4 +193,74 @@ describe("JigawaMap", () => {
       incident: "#E0221E",
     });
   });
+
+  it("draws LGA borders in a dark line so each LGA stands out", async () => {
+    render(<JigawaMap ariaLabel="Jigawa map" lgaFill={() => "#CCCCCC"} />);
+    await settle();
+    const stroke = screen
+      .getByRole("button", { name: /^Dutse/ })
+      .getAttribute("stroke");
+    expect(stroke).not.toBe("#FFFFFF");
+    expect(stroke).toMatch(/^#[0-5]/);
+  });
+
+  it("shows every detail line in the tooltip on hover", async () => {
+    render(
+      <JigawaMap
+        ariaLabel="Jigawa map"
+        lgaFill={() => "#CCCCCC"}
+        lgaDetail={(slug) =>
+          slug === "dutse"
+            ? ["41 of 160 PUs reported (25.6%)", "Turnout 48.0%"]
+            : []
+        }
+      />,
+    );
+    await settle();
+    fireEvent.mouseMove(screen.getByRole("button", { name: /^Dutse/ }), {
+      clientX: 10,
+      clientY: 10,
+    });
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("Dutse");
+    expect(tip).toHaveTextContent("41 of 160 PUs reported (25.6%)");
+    expect(tip).toHaveTextContent("Turnout 48.0%");
+  });
+
+  it("isolates the focused LGA: others fade, its wards are drawn with borders and tooltips", async () => {
+    const onSelectWard = vi.fn();
+    render(
+      <JigawaMap
+        ariaLabel="Jigawa map"
+        lgaFill={() => "#3E8A55"}
+        focusLga="dutse"
+        wards={{
+          fill: (code) => (code === "17/06/01" ? "#2F6EA6" : "#CCCCCC"),
+          detail: (code) =>
+            code === "17/06/01" ? ["2 of 9 PUs reported (22.2%)"] : [],
+          onSelect: onSelectWard,
+        }}
+      />,
+    );
+    await settle();
+    await settle();
+    const map = screen.getByRole("group", { name: "Jigawa map" });
+    const abaya = within(map).getByRole("button", { name: /^Abaya ward/ });
+    expect(abaya).toHaveAttribute("fill", "#2F6EA6");
+    expect(abaya.getAttribute("stroke")).toMatch(/^#[0-5]/);
+    const wards = within(map).getAllByRole("button", { name: / ward/ });
+    expect(wards.length).toBeGreaterThanOrEqual(10);
+    expect(
+      within(map).getByRole("button", { name: /^Hadejia/ }),
+    ).toHaveAttribute("data-faded", "true");
+    expect(within(map).getByText("Abaya")).toBeInTheDocument();
+
+    fireEvent.mouseMove(abaya, { clientX: 5, clientY: 5 });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Abaya ward");
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "2 of 9 PUs reported (22.2%)",
+    );
+    fireEvent.click(abaya);
+    expect(onSelectWard).toHaveBeenCalledWith("17/06/01");
+  });
 });

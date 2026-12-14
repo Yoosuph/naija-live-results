@@ -85,6 +85,7 @@ function results(url: string) {
     return json({
       ...base,
       code: "17/06",
+      slug: "dutse",
       name: "Dutse",
       totals: totals(2, 267, { PDP: 600, APC: 300 }),
       children: [
@@ -139,6 +140,39 @@ afterEach(() => {
 });
 
 describe("ResultsView", () => {
+  it("LGA map shows its wards with tooltips; clicking a ward opens it", async () => {
+    const routes = signInAs("desk");
+    routes[1] = [
+      "/api/room/day",
+      () => json({ day: DAY, races: RACES, our_party: "PDP" }),
+    ];
+    const calls = stubFetch([
+      ...routes,
+      ["/api/room/results", results],
+      ["/api/parties", () => json({ parties: [] })],
+    ]);
+    render(
+      <RoomShell>
+        <ResultsView />
+      </RoomShell>,
+    );
+    await settle(5);
+    const table = screen.getByRole("table", { name: "Results by LGA" });
+    fireEvent.click(within(table).getByRole("button", { name: "Dutse" }));
+    await settle(6);
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    const ward = within(map).getByRole("button", { name: /^Abaya ward/ });
+    fireEvent.mouseMove(ward, { clientX: 5, clientY: 5 });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Abaya ward");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("PUs reported");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Leading: PDP");
+    fireEvent.click(ward);
+    await settle(4);
+    expect(calls.some((u) => u.includes("level=ward&code=17%2F06%2F01"))).toBe(
+      true,
+    );
+  });
+
   it("drills from state to LGA to ward to PU and keeps race", async () => {
     const routes = signInAs("desk");
     routes[1] = [

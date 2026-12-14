@@ -12,7 +12,12 @@ import {
 } from "react";
 import { Skeleton } from "@/components/Skeleton";
 import { placeTooltip } from "@/lib/tooltip-position";
-import { loadLgaShapes, type LgaProps } from "./jigawa-geo";
+import {
+  loadLgaShapes,
+  loadWardShapes,
+  type LgaProps,
+  type WardProps,
+} from "./jigawa-geo";
 import type { MapStatus } from "./types";
 
 /** One colour per polling-unit state, used on the map, in legends and in counts. */
@@ -44,9 +49,21 @@ export interface MapPoint {
   label?: string;
 }
 
+/** Wards of the focused LGA: drawn over it with their own borders, labels and tooltips. */
+export interface MapWards {
+  fill: (code: string) => string;
+  detail?: (code: string) => string[];
+  onSelect?: (code: string) => void;
+  selected?: string | null;
+}
+
 export interface JigawaMapProps {
   lgaFill: (slug: string) => string;
   lgaLabel?: (slug: string) => string;
+  /** Tooltip lines for an LGA (reported share, leader, turnout, incidents). */
+  lgaDetail?: (slug: string) => string[];
+  /** With `focusLga`: draw that LGA's wards. */
+  wards?: MapWards;
   points?: MapPoint[];
   onSelectLga?: (slug: string) => void;
   onSelectPoint?: (code: string) => void;
@@ -61,14 +78,19 @@ export interface JigawaMapProps {
 const WIDTH = 800;
 const DOT_RADIUS = 2.4;
 const HIT_RADIUS = 7;
-const TIP_W = 220;
-const TIP_H = 60;
+const TIP_W = 260;
+/** Borders: dark enough to read on every fill, so LGAs and wards stand apart. */
+const LGA_BORDER = "#4D4D4D";
+const WARD_BORDER = "#4D4D4D";
+const FOCUS_OUTLINE = "#1A1A1A";
+const FADED_FILL = "#F4F4F4";
+const FADED_BORDER = "#BDBDBD";
 
 interface Tip {
   x: number;
   y: number;
   title: string;
-  body?: string;
+  body: string[];
 }
 
 function circle(x: number, y: number, r: number): string {
@@ -83,6 +105,8 @@ function circle(x: number, y: number, r: number): string {
 export function JigawaMap({
   lgaFill,
   lgaLabel,
+  lgaDetail,
+  wards,
   points,
   onSelectLga,
   onSelectPoint,
@@ -97,6 +121,10 @@ export function JigawaMap({
     LgaProps
   > | null>(null);
   const [failed, setFailed] = useState(false);
+  const [wardShapes, setWardShapes] = useState<{
+    lga: string;
+    fc: FeatureCollection<Geometry, WardProps>;
+  } | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -110,6 +138,20 @@ export function JigawaMap({
       active = false;
     };
   }, []);
+
+  const wardLga = wards && focusLga ? focusLga : null;
+  useEffect(() => {
+    if (!wardLga) return;
+    let active = true;
+    loadWardShapes(wardLga)
+      .then((fc) => active && setWardShapes({ lga: wardLga, fc }))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [wardLga]);
+  const wardFeatures =
+    wardLga && wardShapes?.lga === wardLga ? wardShapes.fc.features : [];
 
   const projection = useMemo(() => {
     if (!shapes) return null;
@@ -146,11 +188,16 @@ export function JigawaMap({
     clientX: number,
     clientY: number,
     title: string,
-    body?: string,
+    body: string[] = [],
   ) {
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
     setTip({ x: clientX - rect.left, y: clientY - rect.top, title, body });
+  }
+
+  function focusTip(el: Element, title: string, body: string[]) {
+    const box = el.getBoundingClientRect();
+    showTip(box.left + box.width / 2, box.top + box.height / 2, title, body);
   }
 
   function svgCoords(
@@ -182,12 +229,7 @@ export function JigawaMap({
   function onDotsMove(e: MouseEvent<SVGGElement>) {
     const p = nearestPoint(e.clientX, e.clientY);
     if (p)
-      showTip(
-        e.clientX,
-        e.clientY,
-        p.label ?? p.code,
-        p.label ? p.code : undefined,
-      );
+      showTip(e.clientX, e.clientY, p.label ?? p.code, p.label ? [p.code] : []);
   }
 
   function onDotsClick(e: MouseEvent<SVGGElement>) {
@@ -215,7 +257,7 @@ export function JigawaMap({
           containerWidth: wrapRef.current.clientWidth || WIDTH,
           containerHeight: wrapRef.current.clientHeight || height,
           tipWidth: TIP_W,
-          tipHeight: TIP_H,
+          tipHeight: 26 + 18 * tip.body.length,
           point: { x: tip.x, y: tip.y },
         })
       : null;
@@ -247,38 +289,122 @@ export function JigawaMap({
                 const slug = feature.properties?.slug ?? "";
                 const name = lgaName(feature);
                 const label = lgaLabel?.(slug);
+                const detail = lgaDetail?.(slug) ?? (label ? [label] : []);
                 const selected = selectedLga === slug;
+                const faded = focusLga !== null && slug !== focusLga;
+                const aria = label
+                  ? `${name} — ${label}`
+                  : detail.length
+                    ? `${name} — ${detail.join(", ")}`
+                    : name;
                 return (
                   <path
                     key={slug}
                     d={path(feature) ?? undefined}
                     role="button"
                     tabIndex={0}
-                    aria-label={label ? `${name} — ${label}` : name}
+                    aria-label={aria}
                     aria-pressed={selected}
-                    fill={lgaFill(slug)}
-                    stroke={selected ? "#000000" : "#FFFFFF"}
+                    data-faded={faded ? "true" : undefined}
+                    fill={faded ? FADED_FILL : lgaFill(slug)}
+                    stroke={
+                      selected ? "#000000" : faded ? FADED_BORDER : LGA_BORDER
+                    }
                     strokeWidth={selected ? 2.5 : 1}
+                    strokeLinejoin="round"
                     className="cursor-pointer outline-none transition-[fill] duration-300 hover:opacity-85 focus-visible:stroke-[#000000] focus-visible:[stroke-width:3]"
                     onClick={() => onSelectLga?.(slug)}
                     onKeyDown={(e) => onLgaKey(e, slug)}
                     onMouseMove={(e) =>
-                      showTip(e.clientX, e.clientY, name, label)
+                      showTip(e.clientX, e.clientY, name, detail)
                     }
-                    onFocus={(e) => {
-                      const box = e.currentTarget.getBoundingClientRect();
-                      showTip(
-                        box.left + box.width / 2,
-                        box.top + box.height / 2,
-                        name,
-                        label,
-                      );
-                    }}
+                    onFocus={(e) => focusTip(e.currentTarget, name, detail)}
                     onBlur={() => setTip(null)}
                   />
                 );
               })}
             </g>
+            {wards && wardFeatures.length > 0 && (
+              <g data-wards-of={wardLga ?? undefined}>
+                {wardFeatures.map((feature) => {
+                  const code = feature.properties?.inec_code ?? "";
+                  const name = feature.properties?.name ?? code;
+                  const detail = wards.detail?.(code) ?? [];
+                  const selected = wards.selected === code;
+                  const title = `${name} ward`;
+                  return (
+                    <path
+                      key={code || name}
+                      d={path(feature) ?? undefined}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={
+                        detail.length
+                          ? `${title} — ${detail.join(", ")}`
+                          : title
+                      }
+                      aria-pressed={selected}
+                      fill={wards.fill(code)}
+                      stroke={selected ? "#000000" : WARD_BORDER}
+                      strokeWidth={selected ? 2.2 : 0.9}
+                      strokeLinejoin="round"
+                      className="cursor-pointer outline-none transition-[fill] duration-300 hover:opacity-85 focus-visible:stroke-[#000000] focus-visible:[stroke-width:2.5]"
+                      onClick={() => wards.onSelect?.(code)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          wards.onSelect?.(code);
+                        }
+                      }}
+                      onMouseMove={(e) =>
+                        showTip(e.clientX, e.clientY, title, detail)
+                      }
+                      onFocus={(e) => focusTip(e.currentTarget, title, detail)}
+                      onBlur={() => setTip(null)}
+                    />
+                  );
+                })}
+                {shapes.features
+                  .filter((f) => f.properties?.slug === wardLga)
+                  .map((f) => (
+                    <path
+                      key="outline"
+                      d={path(f) ?? undefined}
+                      fill="none"
+                      stroke={FOCUS_OUTLINE}
+                      strokeWidth={2.2}
+                      strokeLinejoin="round"
+                      pointerEvents="none"
+                    />
+                  ))}
+                <g aria-hidden="true" pointerEvents="none">
+                  {wardFeatures.map((feature) => {
+                    const [x, y] = path.centroid(feature);
+                    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+                    return (
+                      <text
+                        key={
+                          feature.properties?.inec_code ??
+                          feature.properties?.name
+                        }
+                        x={x}
+                        y={y}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fontSize={11}
+                        fontWeight={600}
+                        fill="#1A1A1A"
+                        stroke="#FFFFFF"
+                        strokeWidth={3}
+                        paintOrder="stroke"
+                      >
+                        {feature.properties?.name}
+                      </text>
+                    );
+                  })}
+                </g>
+              </g>
+            )}
             {dotGroups.length > 0 && (
               <g
                 aria-hidden="true"
@@ -312,7 +438,11 @@ export function JigawaMap({
             }}
           >
             <p className="font-bold text-[#333333]">{tip.title}</p>
-            {tip.body && <p className="text-[#666666]">{tip.body}</p>}
+            {tip.body.map((line) => (
+              <p key={line} className="text-[#666666]">
+                {line}
+              </p>
+            ))}
           </div>
         )}
       </div>

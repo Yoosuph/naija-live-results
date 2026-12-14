@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/principal" }));
@@ -187,6 +187,22 @@ describe("PrincipalView", () => {
     expect(
       screen.queryByRole("status", { name: /Loading the Principal view/ }),
     ).toBeNull();
+  });
+
+  it("LGA tooltip shows reported share, leader and turnout, without incident detail", async () => {
+    stub();
+    render(<PrincipalView />);
+    await settle(6);
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    fireEvent.mouseMove(within(map).getByRole("button", { name: /^Dutse/ }), {
+      clientX: 5,
+      clientY: 5,
+    });
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("PUs reported");
+    expect(tip).toHaveTextContent("Leading:");
+    expect(tip).toHaveTextContent("Turnout");
+    expect(tip).not.toHaveTextContent("Open incidents");
   });
 
   it("shows no 18-of-27 tracker for a race without the spread rule", async () => {

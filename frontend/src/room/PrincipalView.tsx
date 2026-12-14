@@ -6,6 +6,7 @@ import { formatWatShortTime } from "@/lib/format";
 import { StaffSignInForm } from "@/lib/staff-session";
 import { count, DASH, leaderText, pct, reportedText } from "./format";
 import { JigawaMap } from "./JigawaMap";
+import { areaTip } from "./map-tips";
 import { LgaRuleTracker } from "./LgaRuleTracker";
 import { RaceSwitcher, useParties } from "./OverviewView";
 import {
@@ -171,6 +172,7 @@ function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
                   ? `leader ${leaderText(lt.leader)}, ${party} ${pct(lt.our_share)}`
                   : "";
               }}
+              lgaDetail={(slug) => areaTip(o.by_lga[slug], party, null)}
               height={520}
             />
             <p className="text-[13px] text-[#666666]">
