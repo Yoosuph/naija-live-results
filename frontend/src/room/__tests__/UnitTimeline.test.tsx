@@ -86,7 +86,7 @@ describe("UnitTimeline", () => {
           payload: { ...FIGURES, votes: { PDP: 310, APC: 90 } },
           supersedes_uuid: "u1",
           counted: true,
-          flags: ["sum_mismatch"],
+          flags: ["party_sum_mismatch", "far_from_unit"],
         }),
         report(3, { quarantine_reason: "other_day" }),
       ]),
@@ -106,7 +106,9 @@ describe("UnitTimeline", () => {
     expect(
       items[1]!.querySelector("img[src='/parties/pdp.png']"),
     ).not.toBeNull();
-    expect(items[1]).toHaveTextContent("sum_mismatch");
+    expect(items[1]).toHaveTextContent(
+      "Checks raised: Party votes do not add up to total valid votes; Far from the polling unit location",
+    );
     expect(items[2]).toHaveTextContent("Set aside");
     expect(items[2]).toHaveTextContent(/different election day/);
     const irev = screen.getByRole("link", { name: /IReV/ });

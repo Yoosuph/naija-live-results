@@ -110,6 +110,30 @@ export interface RoomLga {
   name: string;
 }
 
+/** An agent whose latest position is far from their unit (desk only). */
+export interface RoomAgentAway {
+  agent_id: number;
+  name: string;
+  role: string;
+  unit_code: string;
+  unit_name: string;
+  lga_slug: string;
+  unit_lat: number;
+  unit_lon: number;
+  lat: number;
+  lon: number;
+  accuracy_m: number | null;
+  distance_m: number;
+  report_type: string;
+  server_time: string;
+}
+
+export interface RoomAgentsAway {
+  far_metres: number;
+  agents: RoomAgentAway[];
+  watermark: string;
+}
+
 export interface RoomCoverage {
   day: RoomDayInfo;
   lgas: RoomLga[];

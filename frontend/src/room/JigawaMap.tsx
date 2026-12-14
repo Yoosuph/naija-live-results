@@ -57,6 +57,26 @@ export interface MapWards {
   selected?: string | null;
 }
 
+/** An agent whose latest position is far from their unit: drawn as a triangle. */
+export interface MapAgent {
+  id: number;
+  unitCode: string;
+  lat: number;
+  lon: number;
+  unitLat: number;
+  unitLon: number;
+  title: string;
+  detail: string[];
+}
+
+export interface MapAgents {
+  markers: MapAgent[];
+  onSelect?: (unitCode: string) => void;
+}
+
+/** Not a polling-unit status colour, so an agent never reads as a unit. */
+export const AGENT_AWAY_COLOUR = "#7B2CBF";
+
 export interface JigawaMapProps {
   lgaFill: (slug: string) => string;
   lgaLabel?: (slug: string) => string;
@@ -65,6 +85,8 @@ export interface JigawaMapProps {
   /** With `focusLga`: draw that LGA's wards. */
   wards?: MapWards;
   points?: MapPoint[];
+  /** Agents away from their unit (desk only). */
+  agents?: MapAgents;
   onSelectLga?: (slug: string) => void;
   onSelectPoint?: (code: string) => void;
   selectedLga?: string | null;
@@ -93,6 +115,11 @@ interface Tip {
   body: string[];
 }
 
+function triangle(x: number, y: number, r: number): string {
+  const h = r * 0.866;
+  return `M${x.toFixed(1)},${(y - r).toFixed(1)}L${(x + h).toFixed(1)},${(y + r / 2).toFixed(1)}L${(x - h).toFixed(1)},${(y + r / 2).toFixed(1)}Z`;
+}
+
 function circle(x: number, y: number, r: number): string {
   const nx = x - r;
   return `M${nx.toFixed(1)},${y.toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
@@ -108,6 +135,7 @@ export function JigawaMap({
   lgaDetail,
   wards,
   points,
+  agents,
   onSelectLga,
   onSelectPoint,
   selectedLga = null,
@@ -172,6 +200,17 @@ export function JigawaMap({
       return xy ? [{ ...p, x: xy[0], y: xy[1] }] : [];
     });
   }, [projection, points]);
+
+  const agentMarks = useMemo(() => {
+    if (!projection || !agents) return [];
+    return agents.markers.flatMap((a) => {
+      const at = projection([a.lon, a.lat]);
+      const unit = projection([a.unitLon, a.unitLat]);
+      return at && unit
+        ? [{ ...a, x: at[0], y: at[1], ux: unit[0], uy: unit[1] }]
+        : [];
+    });
+  }, [projection, agents]);
 
   const dotGroups = useMemo(() => {
     const groups = new Map<string, { d: string[]; count: number }>();
@@ -440,6 +479,59 @@ export function JigawaMap({
                     strokeWidth={0.4}
                   />
                 ))}
+              </g>
+            )}
+            {agentMarks.length > 0 && (
+              <g data-agents-away="">
+                {agentMarks.map((a) => (
+                  <line
+                    key={`line-${a.id}`}
+                    data-agent-line={a.id}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={a.ux}
+                    y2={a.uy}
+                    stroke={AGENT_AWAY_COLOUR}
+                    strokeWidth={1.4}
+                    strokeDasharray="4 3"
+                    pointerEvents="none"
+                  />
+                ))}
+                {agentMarks.map((a) => {
+                  const label = `${a.title} — ${a.detail.join(", ")}`;
+                  return (
+                    <path
+                      key={`agent-${a.id}`}
+                      data-agent-away={a.id}
+                      d={triangle(a.x, a.y, 7)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={label}
+                      fill="#FFFFFF"
+                      stroke={AGENT_AWAY_COLOUR}
+                      strokeWidth={2.2}
+                      strokeLinejoin="round"
+                      className="cursor-pointer outline-none focus-visible:[stroke-width:3.5]"
+                      onMouseMove={(e) =>
+                        showTip(e.clientX, e.clientY, a.title, a.detail)
+                      }
+                      onFocus={(e) =>
+                        focusTip(e.currentTarget, a.title, a.detail)
+                      }
+                      onBlur={() => setTip(null)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        agents?.onSelect?.(a.unitCode);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          agents?.onSelect?.(a.unitCode);
+                        }
+                      }}
+                    />
+                  );
+                })}
               </g>
             )}
           </svg>

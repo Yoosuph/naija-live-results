@@ -257,6 +257,14 @@ beforeEach(() => {
           ],
         });
       }
+      if (url.includes("/api/room/agents-away")) {
+        return respond({
+          day: DAY,
+          far_metres: 1000,
+          agents: AGENTS_AWAY,
+          watermark: "w",
+        });
+      }
       if (url.includes("/api/room/feed")) {
         const page = feedPages.length > 1 ? feedPages.shift()! : feedPages[0]!;
         return respond({ items: page, watermark: "w" });
@@ -280,6 +288,41 @@ async function settle(ms = 0) {
     await new Promise((r) => setTimeout(r, 0));
   });
 }
+
+const AGENTS_AWAY = [
+  {
+    agent_id: 7,
+    name: "Far Agent",
+    role: "pu",
+    unit_code: "17/06/01/003",
+    unit_name: "Dagwaje Pri. Sch.",
+    lga_slug: "dutse",
+    unit_lat: 11.91604,
+    unit_lon: 9.38477,
+    lat: 11.96104,
+    lon: 9.38477,
+    accuracy_m: 20,
+    distance_m: 5004,
+    report_type: "checkin",
+    server_time: "2027-02-06T09:42:00Z",
+  },
+  {
+    agent_id: 8,
+    name: "Second Agent",
+    role: "pu",
+    unit_code: "17/12/01/001",
+    unit_name: "Hadejia Unit",
+    lga_slug: "hadejia",
+    unit_lat: 12.45,
+    unit_lon: 10.04,
+    lat: 12.49,
+    lon: 10.04,
+    accuracy_m: 20,
+    distance_m: 4400,
+    report_type: "opening",
+    server_time: "2027-02-06T09:50:00Z",
+  },
+];
 
 function renderOverview(): ReturnType<typeof render> {
   const wrap = (node: ReactNode) => <RoomShell>{node}</RoomShell>;
@@ -468,5 +511,63 @@ describe("OverviewView", () => {
     expect(calls.some((u) => u.includes("/api/room/overview?race_id=2"))).toBe(
       true,
     );
+  });
+
+  it("shows agents away from their unit, with a button to hide them", async () => {
+    renderOverview();
+    await settle();
+    const map = screen.getByRole("group", { name: /Jigawa map/ });
+    const far = within(map).getByRole("button", { name: /^Far Agent/ });
+    expect(far.getAttribute("aria-label")).toContain("Dagwaje Pri. Sch.");
+    expect(far.getAttribute("aria-label")).toContain("5.0 km from the unit");
+    expect(
+      within(map).getByRole("button", { name: /^Second Agent/ }),
+    ).toBeInTheDocument();
+
+    const hide = screen.getByRole("button", { name: "Hide agents (2)" });
+    fireEvent.click(hide);
+    expect(
+      within(map).queryByRole("button", { name: /^Far Agent/ }),
+    ).toBeNull();
+    const show = screen.getByRole("button", { name: "Show agents (2)" });
+    fireEvent.click(show);
+    expect(
+      within(map).getByRole("button", { name: /^Far Agent/ }),
+    ).toBeInTheDocument();
+
+    // Inside an LGA only its own agents show.
+    fireEvent.click(within(map).getByRole("button", { name: /^Dutse/ }));
+    await settle();
+    expect(
+      within(map).getByRole("button", { name: /^Far Agent/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(map).queryByRole("button", { name: /^Second Agent/ }),
+    ).toBeNull();
+  });
+
+  it("never asks for agent positions when signed in below desk level", async () => {
+    window.sessionStorage.setItem(
+      ADMIN_SESSION_USER_KEY,
+      JSON.stringify({ id: 2, username: "viewer", role: "viewer" }),
+    );
+    const desk = fetch;
+    const asViewer = vi.fn(async (url: string) =>
+      url.endsWith("/api/auth/me")
+        ? new Response(
+            JSON.stringify({ id: 2, username: "viewer", role: "viewer" }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            },
+          )
+        : desk(url),
+    );
+    vi.stubGlobal("fetch", asViewer);
+    renderOverview();
+    await settle();
+    const urls = asViewer.mock.calls.map(([u]) => String(u));
+    expect(urls.some((u) => u.includes("/api/room/agents-away"))).toBe(false);
+    expect(screen.queryByRole("button", { name: /agents \(/ })).toBeNull();
   });
 });

@@ -1,7 +1,9 @@
 // What a map tooltip says about an LGA or ward. A figure with no reports is "—", never 0%.
 
-import { count, DASH, pct } from "./format";
-import type { RoomTotals } from "./types";
+import { formatWatShortTime } from "@/lib/format";
+import type { MapAgent } from "./JigawaMap";
+import { count, DASH, pct, REPORT_TYPE_LABELS } from "./format";
+import type { RoomAgentAway, RoomTotals } from "./types";
 
 /** "Leading: PDP 46.0% · APC 41.0%", always naming our party even when it is not in the top two. */
 function leadingLine(t: RoomTotals, party: string): string {
@@ -79,4 +81,27 @@ export function statusCountsByWard(
     out.set(ward, c);
   }
   return out;
+}
+
+/** "1.8 km" for distances from a polling unit. */
+export function kmText(metres: number): string {
+  return `${(metres / 1000).toFixed(1)} km`;
+}
+
+/** Map markers for agents away from their unit, with their tooltip lines. */
+export function agentMarkers(rows: RoomAgentAway[]): MapAgent[] {
+  return rows.map((r) => ({
+    id: r.agent_id,
+    unitCode: r.unit_code,
+    lat: r.lat,
+    lon: r.lon,
+    unitLat: r.unit_lat,
+    unitLon: r.unit_lon,
+    title: r.name,
+    detail: [
+      r.unit_name,
+      `${kmText(r.distance_m)} from the unit`,
+      `${REPORT_TYPE_LABELS[r.report_type] ?? r.report_type} · ${formatWatShortTime(new Date(r.server_time))}`,
+    ],
+  }));
 }

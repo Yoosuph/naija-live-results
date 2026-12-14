@@ -5,7 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
-import { count, DASH, leaderText, pct, reportedText } from "./format";
+import {
+  count,
+  DASH,
+  flagsText,
+  leaderText,
+  pct,
+  reportedText,
+} from "./format";
 import { JigawaMap } from "./JigawaMap";
 import { LgaRuleTracker } from "./LgaRuleTracker";
 import { RaceSwitcher, useParties } from "./OverviewView";
@@ -253,7 +260,7 @@ function PuTable({ rows, party }: { rows: PuRow[]; party: string }) {
                 )}
                 {row.flags.length > 0 && (
                   <span className="block text-[11px] text-[#B5443B]">
-                    {row.flags.join(", ")}
+                    {flagsText(row.flags)}
                   </span>
                 )}
               </td>

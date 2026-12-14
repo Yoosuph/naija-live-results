@@ -6,7 +6,7 @@ import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { formatWatShortTime } from "@/lib/format";
 import { roomUrl } from "./api";
-import { REPORT_TYPE_LABELS } from "./format";
+import { flagsText, REPORT_TYPE_LABELS } from "./format";
 import { ReviewBar, SET_ASIDE_REASONS } from "./ReviewBar";
 import { useRoomMaybe } from "./RoomShell";
 import { STATUS_COLOURS, STATUS_LABELS } from "./JigawaMap";
@@ -243,7 +243,7 @@ function ReportItem({
       <PayloadView report={report} />
       {report.flags.length > 0 && (
         <p className="text-[12px] text-[#B5443B]">
-          Checks raised: {report.flags.join(", ")}
+          Checks raised: {flagsText(report.flags)}
         </p>
       )}
       {report.agent && (

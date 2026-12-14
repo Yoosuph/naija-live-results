@@ -44,7 +44,35 @@ const COVERAGE: RoomCoverage = {
 };
 
 beforeEach(() => {
-  stubFetch([["/api/room/coverage", () => json(COVERAGE)]]);
+  stubFetch([
+    ["/api/room/coverage", () => json(COVERAGE)],
+    [
+      "/api/room/agents-away",
+      () =>
+        json({
+          far_metres: 1000,
+          watermark: "w",
+          agents: [
+            {
+              agent_id: 7,
+              name: "Far Agent",
+              role: "pu",
+              unit_code: "17/06/01/003",
+              unit_name: "Dagwaje Pri. Sch.",
+              lga_slug: "dutse",
+              unit_lat: 11.91604,
+              unit_lon: 9.38477,
+              lat: 11.96104,
+              lon: 9.38477,
+              accuracy_m: 20,
+              distance_m: 5004,
+              report_type: "checkin",
+              server_time: "2027-02-06T09:42:00Z",
+            },
+          ],
+        }),
+    ],
+  ]);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -132,5 +160,22 @@ describe("CoverageView", () => {
     fireEvent.mouseMove(abaya, { clientX: 5, clientY: 5 });
     expect(screen.getByRole("tooltip")).toHaveTextContent("4 polling units");
     expect(screen.getByRole("tooltip")).toHaveTextContent("Results in 1");
+  });
+
+  it("lists agents whose latest report came from far away from their unit", async () => {
+    renderCoverage();
+    await settle();
+    const table = screen.getByRole("table", {
+      name: "Agents away from their unit",
+    });
+    const row = within(table).getAllByRole("row")[1]!;
+    expect(row).toHaveTextContent("Far Agent");
+    expect(row).toHaveTextContent("Dagwaje Pri. Sch.");
+    expect(row).toHaveTextContent("Dutse");
+    expect(row).toHaveTextContent("5.0 km");
+    expect(row).toHaveTextContent("Check-in");
+    expect(
+      within(row).getByRole("link", { name: "Dagwaje Pri. Sch." }),
+    ).toHaveAttribute("href", "/room/units/17/06/01/003");
   });
 });

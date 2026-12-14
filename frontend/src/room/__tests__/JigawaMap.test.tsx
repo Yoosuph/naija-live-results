@@ -278,4 +278,59 @@ describe("JigawaMap", () => {
     fireEvent.click(abaya);
     expect(onSelectWard).toHaveBeenCalledWith("17/06/01");
   });
+
+  it("draws agents away from their unit as triangles with a dashed line to the unit", async () => {
+    const onSelect = vi.fn();
+    render(
+      <JigawaMap
+        ariaLabel="Jigawa map"
+        lgaFill={() => "#CCCCCC"}
+        points={[
+          {
+            code: "17/06/01/003",
+            lat: 11.91604,
+            lon: 9.38477,
+            color: "#9DC3E6",
+          },
+        ]}
+        agents={{
+          markers: [
+            {
+              id: 7,
+              unitCode: "17/06/01/003",
+              lat: 11.96104,
+              lon: 9.38477,
+              unitLat: 11.91604,
+              unitLon: 9.38477,
+              title: "Far Agent",
+              detail: [
+                "Dagwaje Pri. Sch.",
+                "5.0 km from the unit",
+                "Check-in · 10:42",
+              ],
+            },
+          ],
+          onSelect,
+        }}
+      />,
+    );
+    await settle();
+    const map = screen.getByRole("group", { name: "Jigawa map" });
+    const marker = within(map).getByRole("button", { name: /^Far Agent/ });
+    expect(marker).toHaveAttribute("data-agent-away", "7");
+    expect(marker.getAttribute("aria-label")).toContain("5.0 km from the unit");
+    // A different shape from the round polling-unit dots, and a line back to the unit.
+    expect(marker.tagName.toLowerCase()).toBe("path");
+    expect(marker.getAttribute("d")).toMatch(/Z$/);
+    const line = map.querySelector("line[data-agent-line='7']")!;
+    expect(line.getAttribute("stroke-dasharray")).toBeTruthy();
+
+    fireEvent.mouseMove(marker, { clientX: 10, clientY: 10 });
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("Far Agent");
+    expect(tip).toHaveTextContent("5.0 km from the unit");
+
+    fireEvent.click(marker);
+    expect(onSelect).toHaveBeenCalledWith("17/06/01/003");
+  });
 });

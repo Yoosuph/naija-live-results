@@ -118,7 +118,7 @@ function results(url: string) {
         },
         state: "conflict",
         report_uuid: "u1",
-        flags: ["sum_mismatch"],
+        flags: ["party_sum_mismatch"],
         coverage: "result_in",
       },
       {
@@ -231,7 +231,9 @@ describe("ResultsView", () => {
     const pus = screen.getByRole("table", { name: "Results by polling unit" });
     const row = within(pus).getByRole("row", { name: /Dagwaje/ });
     expect(row).toHaveTextContent("Conflict");
-    expect(row).toHaveTextContent("sum_mismatch");
+    expect(row).toHaveTextContent(
+      "Party votes do not add up to total valid votes",
+    );
     expect(within(row).getByRole("link").getAttribute("href")).toBe(
       "/room/units/17/06/01/003",
     );

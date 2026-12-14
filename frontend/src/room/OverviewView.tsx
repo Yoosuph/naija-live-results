@@ -15,11 +15,12 @@ import {
 } from "./JigawaMap";
 import { loadPuPoints, type PuPoint } from "./jigawa-geo";
 import { LiveFeed } from "./LiveFeed";
-import { areaTip, incidentsByWard } from "./map-tips";
+import { agentMarkers, areaTip, incidentsByWard } from "./map-tips";
 import { SetAsideList } from "./ReviewBar";
 import { useRoom } from "./RoomShell";
 import type {
   MapStatus,
+  RoomAgentsAway,
   RoomCoverage,
   RoomFeed,
   RoomOverview,
@@ -190,6 +191,7 @@ export function OverviewView() {
   // Until someone picks, the map shows who leads once results are in, and coverage before.
   const [pickedMode, setMode] = useState<"coverage" | "leader" | null>(null);
   const [showUnits, setShowUnits] = useState(false);
+  const [showAgents, setShowAgents] = useState(true);
   const [selectedLga, setSelectedLga] = useState<string | null>(null);
   const [selectedPu, setSelectedPu] = useState<string | null>(null);
 
@@ -201,6 +203,10 @@ export function OverviewView() {
   );
   const { data: coverage } = useRoomPoll<RoomCoverage>(
     day?.day ? "/api/room/coverage" : null,
+  );
+  // Agent names and positions: desk only (the API refuses the Principal).
+  const { data: away } = useRoomPoll<RoomAgentsAway>(
+    day?.day && canAct ? "/api/room/agents-away" : null,
   );
   const { data: feed } = useRoomPoll<RoomFeed>(
     day?.day ? "/api/room/feed" : null,
@@ -358,16 +364,41 @@ export function OverviewView() {
                 Click an LGA to see its wards.
               </span>
             )}
-            {!focusedLga && (
-              <label className="inline-flex items-center gap-1.5 text-[#333333]">
-                <input
-                  type="checkbox"
-                  checked={showUnits}
-                  onChange={(e) => setShowUnits(e.target.checked)}
-                />
-                Show polling units
-              </label>
-            )}
+            <span className="flex flex-wrap items-center gap-3">
+              {away && (
+                <button
+                  type="button"
+                  aria-pressed={showAgents}
+                  onClick={() => setShowAgents((v) => !v)}
+                  className="press inline-flex items-center gap-1.5 border border-[#7B2CBF] px-2 py-0.5 font-semibold text-[#7B2CBF]"
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="12"
+                    height="12"
+                    viewBox="-7 -8 14 13"
+                  >
+                    <path
+                      d="M0,-7L6.1,3.5L-6.1,3.5Z"
+                      fill="#FFFFFF"
+                      stroke="#7B2CBF"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                  {showAgents ? "Hide" : "Show"} agents ({away.agents.length})
+                </button>
+              )}
+              {!focusedLga && (
+                <label className="inline-flex items-center gap-1.5 text-[#333333]">
+                  <input
+                    type="checkbox"
+                    checked={showUnits}
+                    onChange={(e) => setShowUnits(e.target.checked)}
+                  />
+                  Show polling units
+                </label>
+              )}
+            </span>
           </div>
           <JigawaMap
             ariaLabel={`Jigawa map — ${mode === "coverage" ? "share of polling units reported" : "leading party"} by ${focusedLga ? "ward" : "LGA"}`}
@@ -375,6 +406,20 @@ export function OverviewView() {
             lgaLabel={label}
             lgaDetail={lgaDetail}
             points={mapPoints}
+            agents={
+              away && showAgents
+                ? {
+                    markers: agentMarkers(
+                      focusedLga
+                        ? away.agents.filter(
+                            (a) => a.lga_slug === focusedLga.slug,
+                          )
+                        : away.agents,
+                    ),
+                    onSelect: setSelectedPu,
+                  }
+                : undefined
+            }
             focusLga={focusedLga?.slug ?? null}
             wards={
               focusedLga

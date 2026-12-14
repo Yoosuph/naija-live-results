@@ -10,8 +10,16 @@ import {
   type MapPoint,
 } from "./JigawaMap";
 import { loadPuDirectory, type PuEntry } from "./jigawa-geo";
-import { coverageTip, statusCountsByWard } from "./map-tips";
-import type { CoverageUnitRow, MapStatus, RoomCoverage } from "./types";
+import { formatWatShortTime } from "@/lib/format";
+import { REPORT_TYPE_LABELS } from "./format";
+import { coverageTip, kmText, statusCountsByWard } from "./map-tips";
+import { useRoomMaybe } from "./RoomShell";
+import type {
+  CoverageUnitRow,
+  MapStatus,
+  RoomAgentsAway,
+  RoomCoverage,
+} from "./types";
 import { useRoomPoll } from "./useRoomPoll";
 
 const STATUSES = Object.keys(STATUS_LABELS) as MapStatus[];
@@ -59,6 +67,11 @@ function useDirectory(slugs: string[] | null): PuEntry[] {
 /** Where every polling unit has got to: dots by status, per-LGA counts, silent units first. */
 export function CoverageView() {
   const { data: coverage } = useRoomPoll<RoomCoverage>("/api/room/coverage");
+  // Agent names and positions: desk only (the API refuses the Principal).
+  const room = useRoomMaybe();
+  const { data: away } = useRoomPoll<RoomAgentsAway>(
+    room && !room.canAct ? null : "/api/room/agents-away",
+  );
   const [only, setOnly] = useState<Set<MapStatus>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({
@@ -373,6 +386,70 @@ export function CoverageView() {
           </tbody>
         </table>
       </div>
+
+      {away && (
+        <section className="space-y-2">
+          <h2 className="text-[16px] font-bold text-[#333333]">
+            Agents away from their unit
+          </h2>
+          <p className="text-[12px] text-[#666666]">
+            Agents whose latest report came from more than{" "}
+            {kmText(away.far_metres)} from the polling unit. Units with only an
+            approximate location are not checked.
+          </p>
+          {away.agents.length === 0 ? (
+            <p className="border border-[#EEEEEE] p-3 text-[13px] text-[#666666]">
+              No agent is away from their unit.
+            </p>
+          ) : (
+            <div className="overflow-x-auto border border-[#EEEEEE]">
+              <table
+                aria-label="Agents away from their unit"
+                className="w-full text-[13px] text-[#333333]"
+              >
+                <thead className="bg-[#F9F9F9] text-left text-[11px] uppercase tracking-[0.05em] text-[#666666]">
+                  <tr>
+                    <th className="px-3 py-2">Agent</th>
+                    <th className="px-3 py-2">Polling unit</th>
+                    <th className="px-3 py-2">LGA</th>
+                    <th className="px-3 py-2">Distance</th>
+                    <th className="px-3 py-2">Latest report</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEEEEE]">
+                  {away.agents.map((a) => (
+                    <tr key={a.agent_id}>
+                      <td className="px-3 py-2 font-semibold">{a.name}</td>
+                      <td className="px-3 py-2">
+                        <Link
+                          href={`/room/units/${a.unit_code}`}
+                          className="text-[#4774CC] hover:underline"
+                        >
+                          {a.unit_name}
+                        </Link>
+                        <span className="block text-[11px] text-[#666666]">
+                          {a.unit_code}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        {coverage?.lgas.find((l) => l.slug === a.lga_slug)
+                          ?.name ?? a.lga_slug}
+                      </td>
+                      <td className="px-3 py-2 font-bold text-[#7B2CBF]">
+                        {kmText(a.distance_m)}
+                      </td>
+                      <td className="px-3 py-2">
+                        {REPORT_TYPE_LABELS[a.report_type] ?? a.report_type} ·{" "}
+                        {formatWatShortTime(new Date(a.server_time))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

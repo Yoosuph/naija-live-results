@@ -22,6 +22,7 @@ from app.db import get_session
 from app.models import AdminUser, Agent, Evidence
 from app.situation.codes import level_of, resolve_unit
 from app.situation.evidence import EvidenceStore, get_evidence_store
+from app.situation.room.agents_away import agents_away
 from app.situation.room.aggregate import Totals, by_lga, by_ward, lga_rule, totals
 from app.situation.room.coverage import STAGE_KEYS, coverage_counts, map_status
 from app.situation.room.snapshot import (
@@ -38,6 +39,7 @@ router = APIRouter(prefix="/api/room", tags=["situation-room"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 StaffDep = Annotated[AdminUser, Depends(require_role("principal"))]
+DeskDep = Annotated[AdminUser, Depends(require_role("desk"))]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DESK_LEVEL = ROLE_LEVELS["desk"]
 FEED_LIMIT = 50
@@ -314,6 +316,33 @@ def room_coverage(
             "units": units,
             "stages": list(STAGE_KEYS),
             "by_lga": by_lga_counts,
+            "watermark": snap.watermark,
+        },
+        etag,
+    )
+
+
+@router.get("/agents-away")
+def room_agents_away(
+    request: Request,
+    session: SessionDep,
+    user: DeskDep,
+    now: NowDep,
+    settings: SettingsDep,
+    day: str | None = None,
+) -> Response:
+    """Agents whose latest position is far from their unit. Desk only: it names agents."""
+    snap, etag = _polled(request, session, user, now, settings, day)
+    if snap is None:
+        return _not_modified_response(etag)
+    rows = agents_away(
+        session, snap.reports, far_metres=settings.CHECKIN_FAR_METRES, live=snap.live
+    )
+    return _respond(
+        {
+            "day": _day_json(snap),
+            "far_metres": settings.CHECKIN_FAR_METRES,
+            "agents": rows,
             "watermark": snap.watermark,
         },
         etag,

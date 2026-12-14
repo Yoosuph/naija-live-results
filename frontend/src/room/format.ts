@@ -41,3 +41,18 @@ export const REPORT_TYPE_LABELS: Record<string, string> = {
   result: "Result",
   collation: "Collation",
 };
+
+/** What each automatic check means, in the words agents see too. */
+export const FLAG_LABELS: Record<string, string> = {
+  over_voting: "More votes used than voters accredited",
+  accredited_exceeds_registered: "More voters accredited than registered",
+  party_sum_mismatch: "Party votes do not add up to total valid votes",
+  total_mismatch: "Valid + rejected does not equal total used",
+  high_turnout: "Turnout is above 90%",
+  no_gps: "No location from the phone",
+  far_from_unit: "Far from the polling unit location",
+};
+
+export function flagsText(flags: string[]): string {
+  return flags.map((f) => FLAG_LABELS[f] ?? f).join("; ");
+}
