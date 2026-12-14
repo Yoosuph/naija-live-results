@@ -49,7 +49,7 @@ export function useRoom(): RoomContextValue {
   return ctx;
 }
 
-const TABS = [
+export const ROOM_TABS = [
   { key: "overview", href: "/room", label: "Overview" },
   { key: "coverage", href: "/room/coverage", label: "Coverage" },
   { key: "results", href: "/room/results", label: "Results" },
@@ -57,7 +57,7 @@ const TABS = [
 ] as const;
 
 function activeTab(pathname: string): string {
-  const match = TABS.slice(1).find(
+  const match = ROOM_TABS.slice(1).find(
     (t) => pathname === t.href || pathname.startsWith(`${t.href}/`),
   );
   if (match) return match.key;
@@ -209,7 +209,7 @@ function RoomFrame({
             aria-label="Room sections"
             className="flex flex-wrap items-center gap-5 text-[13px]"
           >
-            {TABS.map((tab) => (
+            {ROOM_TABS.map((tab) => (
               <Link
                 key={tab.key}
                 href={tab.href}

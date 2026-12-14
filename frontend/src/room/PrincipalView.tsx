@@ -52,11 +52,23 @@ function Figure({
 function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
   const [raceId, setRaceId] = useState<number | null>(null);
   const { data: day } = useRoomPoll<RoomDayResponse>("/api/room/day");
+  const noDay = day !== null && !day.day;
   const { data: o } = useRoomPoll<RoomOverview>(
-    `/api/room/overview${raceId ? `?race_id=${raceId}` : ""}`,
+    noDay ? null : `/api/room/overview${raceId ? `?race_id=${raceId}` : ""}`,
   );
   const colours = useParties();
 
+  if (noDay) {
+    return (
+      <div className="space-y-6">
+        {signedOutBar}
+        <p className="border border-[#EEEEEE] bg-[#F9F9F9] p-6 text-[24px] text-[#666666]">
+          No election day has been set up yet. Figures appear here once the desk
+          opens one.
+        </p>
+      </div>
+    );
+  }
   if (!o) {
     return (
       <LoadingBlock label="Loading the Principal view" className="space-y-4">

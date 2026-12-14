@@ -91,11 +91,24 @@ const OVERVIEW: RoomOverview & { latest_critical: unknown[] } = {
 let overviewCalls = 0;
 let expire = false;
 let noSpreadRule = false;
+let noDay = false;
 
 function stub() {
   overviewCalls = 0;
   const routes = signInAs("principal");
   stubFetch([
+    ...(noDay
+      ? ([
+          [
+            "/api/room/day",
+            () => json({ day: null, races: [], our_party: "PDP" }),
+          ],
+          [
+            "/api/room/overview",
+            () => json({ detail: "No election day yet" }, 404),
+          ],
+        ] as [string, () => Response][])
+      : []),
     ...routes,
     [
       "/api/parties",
@@ -125,6 +138,7 @@ afterEach(() => {
   window.sessionStorage.clear();
   expire = false;
   noSpreadRule = false;
+  noDay = false;
 });
 
 describe("PrincipalView", () => {
@@ -160,6 +174,19 @@ describe("PrincipalView", () => {
     expect(container.textContent).not.toMatch(/\+234|08031234567|Musa Ibrahim/);
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
     expect(container.querySelector('a[href^="/room/units"]')).toBeNull();
+  });
+
+  it("says no election day is set up instead of loading forever", async () => {
+    noDay = true;
+    stub();
+    render(<PrincipalView />);
+    await settle(6);
+    expect(
+      screen.getByText(/No election day has been set up yet/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: /Loading the Principal view/ }),
+    ).toBeNull();
   });
 
   it("shows no 18-of-27 tracker for a race without the spread rule", async () => {
