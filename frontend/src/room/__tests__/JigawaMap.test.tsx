@@ -37,7 +37,7 @@ describe("jigawa-geo", () => {
   it("loads polling-unit points for the asked LGAs, skipping rows without coordinates", async () => {
     const points = await loadPuPoints(["dutse"]);
     expect(points.length).toBeGreaterThan(50);
-    const first = points[0];
+    const first = points[0]!;
     expect(first.code).toMatch(/^17\/\d\d\/\d\d\/\d\d\d$/);
     expect(first.lat).toBeGreaterThan(10);
     expect(first.lat).toBeLessThan(14);
