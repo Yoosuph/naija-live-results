@@ -351,6 +351,20 @@ describe("OverviewView", () => {
     expect(dutse).toHaveTextContent("20.0% of PUs reported");
   });
 
+  it("LGA rows show the leader's logo and a PDP share bar", async () => {
+    renderOverview();
+    await settle();
+    const table = screen.getByRole("table", { name: "LGAs" });
+    const dutse = within(table).getByRole("row", { name: /Dutse/ });
+    const hadejia = within(table).getByRole("row", { name: /Hadejia/ });
+    expect(dutse.querySelector("img[src='/parties/pdp.png']")).not.toBeNull();
+    expect(hadejia.querySelector("img[src='/parties/apc.png']")).not.toBeNull();
+    const bar = (row: HTMLElement) =>
+      row.querySelector("[data-share-bar] > span") as HTMLElement | null;
+    expect(parseFloat(bar(dutse)!.style.width)).toBeCloseTo(58.62, 1);
+    expect(parseFloat(bar(hadejia)!.style.width)).toBeCloseTo(35.71, 1);
+  });
+
   it("shows — when no reports", async () => {
     withResults = false;
     renderOverview();
@@ -369,6 +383,9 @@ describe("OverviewView", () => {
     );
     expect(row).not.toHaveTextContent("0.0%");
     expect(row).toHaveTextContent("—");
+    // No results: no share bar at all, never an empty bar that reads as 0%.
+    expect(row.querySelector("[data-share-bar]")).toBeNull();
+    expect(row.querySelector("img[src^='/parties/']")).toBeNull();
   });
 
   it("opens on the leader map once results are in, and toggles to coverage", async () => {

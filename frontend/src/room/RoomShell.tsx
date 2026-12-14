@@ -187,15 +187,7 @@ function RoomFrame({
               </h1>
               <RoomLabels rehearsal={day?.status === "rehearsal"} />
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[12px]">
-              {room.canAct && day?.status === "rehearsal" && (
-                <LiveDemo
-                  daySlug={day.slug}
-                  token={session.token}
-                  onSent={() => roomSession?.refresh?.()}
-                />
-              )}
-              <UnitSearch />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
               <UpdatedIndicator updatedAt={updatedAt} fetching={fetching} />
               {session.user && (
                 <span className="text-[#666666]">
@@ -208,37 +200,49 @@ function RoomFrame({
               <button
                 type="button"
                 onClick={session.logout}
-                className="press px-3 py-1 border border-[#333333] bg-white hover:bg-[#F4F4F4] text-[#333333] font-semibold cursor-pointer"
+                className="press border border-[#CCCCCC] bg-white px-2.5 py-0.5 font-semibold text-[#333333] hover:border-[#333333] cursor-pointer"
               >
                 Sign out
               </button>
             </div>
           </div>
-          <nav
-            aria-label="Room sections"
-            className="flex flex-wrap items-center gap-5 text-[13px]"
-          >
-            {ROOM_TABS.map((tab) => (
-              <Link
-                key={tab.key}
-                href={tab.href}
-                aria-current={active === tab.key ? "page" : undefined}
-                className={`press py-1 ${
-                  active === tab.key
-                    ? "font-bold text-[#000000] border-b-2 border-[#007A33]"
-                    : "text-[#4774CC] hover:underline"
-                }`}
-              >
-                {tab.label}
-              </Link>
-            ))}
-            <Link
-              href="/principal"
-              className="press py-1 ml-auto text-[#4774CC] hover:underline"
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+            <nav
+              aria-label="Room sections"
+              className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px]"
             >
-              Principal view
-            </Link>
-          </nav>
+              {ROOM_TABS.map((tab) => (
+                <Link
+                  key={tab.key}
+                  href={tab.href}
+                  aria-current={active === tab.key ? "page" : undefined}
+                  className={`press py-1 ${
+                    active === tab.key
+                      ? "font-bold text-[#000000] border-b-2 border-[#007A33]"
+                      : "text-[#4774CC] hover:underline"
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              ))}
+              <Link
+                href="/principal"
+                className="press py-1 text-[#4774CC] hover:underline"
+              >
+                Principal view
+              </Link>
+            </nav>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {room.canAct && day?.status === "rehearsal" && (
+                <LiveDemo
+                  daySlug={day.slug}
+                  token={session.token}
+                  onSent={() => roomSession?.refresh?.()}
+                />
+              )}
+              <UnitSearch />
+            </div>
+          </div>
         </header>
 
         <CriticalBanner />

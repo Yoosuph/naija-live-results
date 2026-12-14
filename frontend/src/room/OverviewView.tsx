@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { PartyLogo } from "@/components/PartyLogo";
 import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { getApiBaseUrl } from "@/lib/api";
 import type { PartyMeta } from "@/lib/types";
@@ -125,11 +126,13 @@ export function RaceSwitcher({
 function LgaTable({
   overview,
   coverage,
+  colours,
   selected,
   onSelect,
 }: {
   overview: RoomOverview;
   coverage: RoomCoverage | null;
+  colours: Record<string, string>;
   selected: string | null;
   onSelect: (slug: string) => void;
 }) {
@@ -170,8 +173,36 @@ function LgaTable({
                     {t ? reportedText(t) : `${DASH}% of PUs reported`}
                   </span>
                 </td>
-                <td className="px-3 py-2">{leaderText(t?.leader ?? null)}</td>
-                <td className="px-3 py-2">{pct(t?.our_share)}</td>
+                <td className="px-3 py-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    {t?.leader && t.leader !== "tie" && (
+                      <PartyLogo
+                        code={t.leader}
+                        colour={colours[t.leader]}
+                        size={18}
+                      />
+                    )}
+                    {leaderText(t?.leader ?? null)}
+                  </span>
+                </td>
+                <td className="px-3 py-2">
+                  <span className="tabular-nums">{pct(t?.our_share)}</span>
+                  {t?.our_share != null && (
+                    <span
+                      aria-hidden="true"
+                      data-share-bar
+                      className="mt-1 block h-1.5 w-24 bg-[#EEEEEE]"
+                    >
+                      <span
+                        className="block h-full"
+                        style={{
+                          width: `${t.our_share * 100}%`,
+                          backgroundColor: colours[party] ?? "#007A33",
+                        }}
+                      />
+                    </span>
+                  )}
+                </td>
                 <td className="px-3 py-2">
                   {incidents === undefined ? DASH : incidents}
                 </td>
@@ -472,6 +503,7 @@ export function OverviewView() {
           <LgaTable
             overview={overview}
             coverage={coverage}
+            colours={partyColours}
             selected={selectedLga}
             onSelect={(slug) =>
               setSelectedLga((s) => (s === slug ? null : slug))
