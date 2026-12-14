@@ -64,9 +64,17 @@ test.describe("Situation room", () => {
 
     const feed = page.getByRole("list", { name: "Live updates" });
     await expect(feed.getByText("Abaya Pri. Sch").first()).toBeVisible({ timeout: 20_000 });
+    // Dots are off at state level so LGA borders stay clear.
+    await page.getByRole("checkbox", { name: "Show polling units" }).check();
     await expect(page.locator(`path[data-dot-colour="${CHECKED_IN_COLOUR}"]`).first()).toBeAttached({
       timeout: 20_000,
     });
+
+    // Clicking an LGA isolates it and draws its wards.
+    const map = page.getByRole("group", { name: /Jigawa map/ });
+    await map.getByRole("button", { name: /^Dutse/ }).click();
+    await expect(map.getByRole("button", { name: /^Abaya ward/ })).toBeAttached({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Back to Jigawa" })).toBeVisible();
   });
 
   test("principal view shows tracker and no phone numbers", async ({ page }) => {
