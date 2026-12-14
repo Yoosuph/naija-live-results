@@ -27,9 +27,9 @@ beforeEach(async () => {
             entered_by_agent_id: null,
           },
         ]),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    )
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -47,25 +47,64 @@ describe("HomeView", () => {
     expect(screen.getByText(/17\/06\/01\/003/)).toBeInTheDocument();
     expect(await screen.findByText("Sent 07:05")).toBeInTheDocument();
     expect(await screen.findByText(/waiting to send/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Report an incident/ })).toHaveAttribute(
-      "href",
-      "#/report/incident"
+    expect(
+      screen.getByRole("link", { name: /Report an incident/ }),
+    ).toHaveAttribute("href", "#/report/incident");
+    expect(
+      screen.queryByRole("link", { name: "My team" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("points to the next report to send, counting saved ones as done", async () => {
+    await enqueueReport({
+      uuid: "local-1",
+      type: "opening",
+      device_time: "2027-03-06T07:50:00Z",
+      payload: {},
+    });
+    render(<HomeView me={makeMe()} />);
+    // Arrived was sent, opening is saved on the phone: accreditation is next.
+    const next = await screen.findByRole("link", {
+      name: /Next: Accreditation count/,
+    });
+    expect(next).toHaveAttribute("href", "#/report/accreditation");
+  });
+
+  it("says every report is in once the checklist is done", async () => {
+    render(
+      <HomeView me={{ ...makeMe(), report_types: ["checkin", "incident"] }} />,
     );
-    expect(screen.queryByRole("link", { name: "My team" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText("All your reports for today are in."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /^Next:/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("says reporting is not open when there is no election day", () => {
     render(<HomeView me={makeMe({ election_day: null, races: [] })} />);
     expect(
-      screen.getByText("Reporting is not open yet. Your coordinator will tell you when.")
+      screen.getByText(
+        "Reporting is not open yet. Your coordinator will tell you when.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Report an incident/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Report an incident/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("supervisors get a team link", () => {
     const me = makeMe();
     me.agent.role = "ward";
-    render(<HomeView me={{ ...me, report_types: ["checkin", "incident", "collation"] }} />);
-    expect(screen.getByRole("link", { name: "My team" })).toHaveAttribute("href", "#/team");
+    render(
+      <HomeView
+        me={{ ...me, report_types: ["checkin", "incident", "collation"] }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "My team" })).toHaveAttribute(
+      "href",
+      "#/team",
+    );
   });
 });
