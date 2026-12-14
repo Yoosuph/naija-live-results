@@ -1,107 +1,21 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
 
-import pytest
 from app.auth import create_access_token, create_admin_user, decode_access_token
 from app.main import app
 from app.models import PollingUnit
-from app.situation.room import api as room_api
 from fastapi.testclient import TestClient
 from sqlmodel import Session, func, select
-
-PU = "17/06/01/003"
-OTHER_PU = "17/06/01/001"
-AGENT_NAME = "Musa Ibrahim Danladi"
-AGENT_PHONE = "+2348031234567"
-
-
-def figures(pdp: int, apc: int) -> dict:
-    valid = pdp + apc
-    return {
-        "registered": 1000,
-        "accredited": valid + 10,
-        "rejected": 10,
-        "total_valid": valid,
-        "total_used": valid + 10,
-        "votes": {"PDP": pdp, "APC": apc},
-        "announced": True,
-        "posted_ec60e": True,
-        "agent_signed": True,
-        "irev_upload_witnessed": False,
-    }
-
-
-def staff(session: Session, role: str, username: str | None = None) -> dict[str, str]:
-    user = create_admin_user(
-        session,
-        username=username or f"room-{role}",
-        password="RoomPassword123!",
-        role=role,
-        update_if_exists=True,
-    )
-    token, _ = create_access_token(user)
-    return {"Authorization": f"Bearer {token}"}
-
-
-@pytest.fixture()
-def day(jigawa_session: Session, client: TestClient, admin_headers: dict[str, str]) -> int:
-    client.post(
-        "/api/admin/election-days",
-        json={"slug": "gov-2027", "name": "Governorship 2027", "date": "2027-03-06"},
-        headers=admin_headers,
-    )
-    race = client.post(
-        "/api/admin/election-days/gov-2027/races",
-        json={
-            "office": "governorship",
-            "name": "Jigawa Governorship",
-            "candidates": [{"party": "PDP", "name": "A"}, {"party": "APC", "name": "B"}],
-        },
-        headers=admin_headers,
-    ).json()
-    client.patch(
-        "/api/admin/election-days/gov-2027", json={"status": "live"}, headers=admin_headers
-    )
-    return race["id"]
-
-
-@pytest.fixture()
-def fixed_now():
-    """Election day, 12:00 WAT."""
-    now = datetime(2027, 3, 6, 11, 0, tzinfo=UTC)
-    app.dependency_overrides[room_api.room_now] = lambda: now
-    yield now
-    app.dependency_overrides.pop(room_api.room_now, None)
-
-
-def send(client: TestClient, headers: dict, kind: str, **extra) -> dict:
-    payloads = {
-        "checkin": {},
-        "incident": {
-            "category": "violence",
-            "severity": "critical",
-            "description": "Thugs at the unit",
-            "ongoing": True,
-        },
-    }
-    body = {
-        "uuid": str(uuid.uuid4()),
-        "type": kind,
-        "device_time": datetime.now(UTC).isoformat(),
-        "payload": payloads.get(kind, {}),
-        **extra,
-    }
-    res = client.post("/api/agent/reports", json=body, headers=headers)
-    assert res.status_code in (200, 201), res.text
-    return body
-
-
-@pytest.fixture()
-def agent_headers(make_agent) -> dict[str, str]:
-    _, _, headers = make_agent(full_name=AGENT_NAME, phone=AGENT_PHONE)
-    return headers
+from tests.situation.room.helpers import (
+    AGENT_NAME,
+    AGENT_PHONE,
+    OTHER_PU,
+    PU,
+    figures,
+    send,
+    staff,
+)
 
 
 def test_room_requires_staff_token(day: int, client: TestClient, agent_headers) -> None:

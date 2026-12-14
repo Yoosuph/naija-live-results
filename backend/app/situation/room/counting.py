@@ -64,7 +64,9 @@ def is_eligible(report: Countable, review: Mapping[str, str], *, live: bool) -> 
     latest = review.get(report.uuid)
     if latest == "reject":
         return False
-    if report.quarantine_reason is not None and latest != "release":
+    # A set-aside report counts once released; the desk can verify or flag it only after
+    # releasing it, so those later decisions keep it counted.
+    if report.quarantine_reason is not None and latest not in ("release", "verify", "flag"):
         return False
     return not (live and report.is_rehearsal)
 

@@ -109,13 +109,13 @@ class Snapshot:
             return (governorship or self.races or [None])[0]
         return next((r for r in self.races if r.id == race_id), None)
 
-    def set_aside(self) -> list[Report]:
+    def set_aside(self, *, pending_only: bool = True) -> list[Report]:
+        """Set-aside reports; by default only those the desk has not yet decided on."""
         return [
             r
             for r in self.reports
             if r.quarantine_reason is not None
-            and self.review.get(r.uuid) not in ("release",)
-            and self.review.get(r.uuid) != "reject"
+            and (not pending_only or self.review.get(r.uuid) is None)
         ]
 
     def open_incidents(self) -> list[IncidentInfo]:

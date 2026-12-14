@@ -101,6 +101,13 @@ def test_released_quarantined_report_counts() -> None:
     assert counted_pdp(result) == 300
 
 
+def test_released_report_still_counts_after_verify_or_flag() -> None:
+    # The desk can only verify/flag a set-aside report after releasing it (desk API enforces).
+    for latest in ("verify", "flag"):
+        result = count_results([rep("q", quarantine="other_day")], {"q": latest}, live=True)
+        assert counted_pdp(result) == 300
+
+
 def test_conflicting_heads_count_once_and_flag_conflict() -> None:
     # Two agents (say the PU agent and a supervisor by proxy) send different sheets.
     reports = [rep("agent", pdp=300), rep("proxy", pdp=450, minutes=3)]
