@@ -184,6 +184,21 @@ describe("PrincipalView", () => {
     expect(container.querySelector('a[href^="/room/units"]')).toBeNull();
   });
 
+  it("draws each party's share as a bar sized to its share of valid votes", async () => {
+    stub();
+    render(<PrincipalView />);
+    await settle(6);
+    const rows = within(
+      screen.getByRole("list", { name: "Leader board" }),
+    ).getAllByRole("listitem");
+    const width = (row: HTMLElement) =>
+      (row.querySelector("[data-share-bar] > span") as HTMLElement).style.width;
+    // PDP 95,000 of 220,000 valid; APC 100,000; NNPP 25,000.
+    expect(parseFloat(width(rows[0]!))).toBeCloseTo(43.18, 1);
+    expect(parseFloat(width(rows[1]!))).toBeCloseTo(45.45, 1);
+    expect(parseFloat(width(rows[2]!))).toBeCloseTo(11.36, 1);
+  });
+
   it("says no election day is set up instead of loading forever", async () => {
     noDay = true;
     stub();

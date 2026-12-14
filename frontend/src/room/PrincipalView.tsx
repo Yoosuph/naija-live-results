@@ -43,7 +43,7 @@ function Figure({
       <p className="text-[14px] font-bold uppercase tracking-[0.06em] text-[#666666]">
         {label}
       </p>
-      <p className="text-[56px] font-bold leading-none text-[#333333]">
+      <p className="text-[40px] sm:text-[56px] font-bold leading-none text-[#333333]">
         {value}
       </p>
       {sub && <p className="text-[16px] text-[#666666]">{sub}</p>}
@@ -96,7 +96,7 @@ function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
     <div className="space-y-6">
       {signedOutBar}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="text-[40px] font-bold leading-tight text-[#333333]">
+        <h2 className="text-[26px] sm:text-[40px] font-bold leading-tight text-[#333333]">
           {o.race?.name ?? "No race yet"}
         </h2>
         <RaceSwitcher
@@ -115,33 +115,61 @@ function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
                 {DASH}
               </p>
             ) : (
-              <ol aria-label="Leader board" className="space-y-3">
-                {board.map(([p, votes]) => (
-                  <li key={p} className="flex items-baseline gap-4">
-                    <span
-                      aria-hidden="true"
-                      className="inline-block h-10 w-3 self-center"
-                      style={{ backgroundColor: colours[p] ?? "#999999" }}
-                    />
-                    <PartyLogo
-                      code={p}
-                      colour={colours[p]}
-                      size={48}
-                      className="self-center"
-                    />
-                    <span
-                      className={`w-28 text-[40px] font-bold ${p === party ? "text-[#007A33]" : "text-[#333333]"}`}
+              <ol
+                aria-label="Leader board"
+                className="space-y-2 sm:grid sm:grid-cols-[auto_auto_auto_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-2 sm:space-y-0"
+              >
+                {board.map(([p, votes], i) => {
+                  const top = i < 3;
+                  return (
+                    <li
+                      key={p}
+                      className={`grid min-w-0 items-center gap-x-3 tabular-nums grid-cols-[auto_minmax(0,1fr)_auto] sm:col-span-4 sm:grid-cols-subgrid ${top ? "" : "border-t border-[#F4F4F4] pt-2"}`}
                     >
-                      {p}
-                    </span>
-                    <span className="text-[56px] font-bold leading-none text-[#333333]">
-                      {count(votes)}
-                    </span>
-                    <span className="text-[32px] text-[#333333]">
-                      {pct(votes / t.total_valid)}
-                    </span>
-                  </li>
-                ))}
+                      <PartyLogo
+                        code={p}
+                        colour={colours[p]}
+                        size={top ? 48 : 28}
+                        className="justify-self-center"
+                      />
+                      <span
+                        className={`font-bold ${top ? "text-[26px] sm:text-[36px]" : "text-[18px] sm:text-[22px]"} ${p === party ? "text-[#007A33]" : "text-[#333333]"}`}
+                      >
+                        {p}
+                      </span>
+                      <span
+                        className={`hidden sm:block text-right font-bold leading-none text-[#333333] ${top ? "text-[44px] xl:text-[56px]" : "text-[24px]"}`}
+                      >
+                        {count(votes)}
+                      </span>
+                      <span className="min-w-0 text-right leading-tight text-[#333333] sm:text-left">
+                        <span
+                          className={`block font-bold sm:hidden ${top ? "text-[26px]" : "text-[18px]"}`}
+                        >
+                          {count(votes)}
+                        </span>
+                        <span
+                          className={`block ${top ? "text-[18px] sm:text-[28px]" : "text-[14px] sm:text-[18px]"} text-[#666666]`}
+                        >
+                          {pct(votes / t.total_valid)}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          data-share-bar
+                          className={`mt-1 hidden bg-[#F4F4F4] sm:block ${top ? "h-2.5" : "h-1.5"}`}
+                        >
+                          <span
+                            className="block h-full"
+                            style={{
+                              width: `${(votes / t.total_valid) * 100}%`,
+                              backgroundColor: colours[p] ?? "#999999",
+                            }}
+                          />
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
               </ol>
             )}
             <p className="text-[18px] text-[#333333]">
@@ -149,7 +177,7 @@ function PrincipalScreen({ signedOutBar }: { signedOutBar: React.ReactNode }) {
             </p>
           </section>
 
-          <section className="grid grid-cols-2 gap-6 border border-[#EEEEEE] p-5">
+          <section className="grid grid-cols-2 gap-4 sm:gap-6 border border-[#EEEEEE] p-4 sm:p-5">
             <Figure
               label="PUs reported"
               value={t.pus_reported > 0 ? pct(t.reported_share) : `${DASH}%`}
@@ -258,10 +286,10 @@ export function PrincipalView() {
   }
   return (
     <RoomSessionContext.Provider value={value}>
-      <div className="min-h-screen bg-white px-6 py-5 xl:px-10 space-y-5">
+      <div className="min-h-screen bg-white px-4 py-5 sm:px-6 xl:px-10 space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b-4 border-[#007A33] pb-4">
           <div className="space-y-2">
-            <h1 className="text-[28px] font-bold text-[#333333]">
+            <h1 className="text-[22px] sm:text-[28px] font-bold text-[#333333]">
               PDP Situation Room · Jigawa
             </h1>
             <PrincipalLabels />

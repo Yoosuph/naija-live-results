@@ -50,7 +50,7 @@ export function LgaRuleTracker({
       className="border border-[#EEEEEE] bg-white p-3 space-y-2"
     >
       <p
-        className={`${large ? "text-[24px]" : "text-[15px]"} font-bold text-[#333333]`}
+        className={`${large ? "text-[20px] sm:text-[24px]" : "text-[15px]"} font-bold text-[#333333]`}
       >
         {party} ≥ 25% in{" "}
         {rule.rows.some((r) => r.share !== null) ? rule.met_count : DASH} of{" "}
@@ -63,7 +63,7 @@ export function LgaRuleTracker({
         )}
       </p>
       <ul
-        className={`grid gap-1 ${large ? "grid-cols-9" : "grid-cols-5 sm:grid-cols-9"}`}
+        className={`grid gap-1 ${large ? "grid-cols-3 sm:grid-cols-5 2xl:grid-cols-9" : "grid-cols-3 sm:grid-cols-5 lg:grid-cols-9"}`}
       >
         {rule.rows.map((row) => {
           const state = cellState(row);
@@ -74,16 +74,16 @@ export function LgaRuleTracker({
               data-state={state}
               aria-label={`${name}: ${pct(row.share)}, ${CELL_TEXT[state]}`}
               title={`${name}: ${pct(row.share)}, ${CELL_TEXT[state]}`}
-              className={`border px-1 py-1 text-center leading-tight ${large ? "text-[13px]" : "text-[10px]"} ${CELL_CLASS[state]}`}
+              className={`border px-1 py-1.5 text-center leading-tight ${large ? "text-[14px]" : "text-[12px]"} ${CELL_CLASS[state]}`}
               style={state === "provisional" ? HATCH : undefined}
             >
-              <span className="block truncate font-semibold">{name}</span>
+              <span className="block break-words font-semibold">{name}</span>
               <span className="block">{pct(row.share)}</span>
             </li>
           );
         })}
       </ul>
-      <p className="text-[11px] text-[#666666]">
+      <p className="text-[12px] text-[#666666]">
         Solid green: met. Hatched: met, but under half the LGA&apos;s polling
         units have reported. Red outline: not met. Grey: no results yet.
       </p>
