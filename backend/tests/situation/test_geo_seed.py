@@ -1,7 +1,18 @@
 from __future__ import annotations
 
 import pytest
-from app.models import LGA, Constituency, PollingUnit, ResultRow, State, Ward
+from app.models import (
+    LGA,
+    Constituency,
+    ConstituencyMember,
+    Election,
+    PollingUnit,
+    Race,
+    ResultRow,
+    State,
+    Ward,
+)
+from app.situation.ballot import constituencies_covering
 from app.situation.codes import level_of, resolve_unit, ward_code_of
 from app.situation.geo_seed import seed_jigawa
 from sqlalchemy import func
@@ -133,3 +144,124 @@ def test_bootstrap_main_seeds_jigawa_not_demo(
     assert _count(db_session, PollingUnit, PollingUnit.state_slug == "jigawa") == 4522
     # The base test fixture contains demo elections, so the go-live warning must fire.
     assert "Demo elections present" in caplog.text
+
+
+def _assembly_members(session: Session) -> list[ConstituencyMember]:
+    return list(
+        session.exec(
+            select(ConstituencyMember).where(
+                ConstituencyMember.state_slug == "jigawa",
+                ConstituencyMember.office == "state_assembly",
+            )
+        ).all()
+    )
+
+
+def test_every_polling_unit_is_in_exactly_one_state_assembly_seat(db_session: Session) -> None:
+    stats = seed_jigawa(db_session)
+    assert stats["state_assembly"] == 30
+    seats = db_session.exec(
+        select(Constituency).where(
+            Constituency.state_slug == "jigawa", Constituency.office == "state_assembly"
+        )
+    ).all()
+    assert len(seats) == 30
+    assert all("(Demo)" not in s.name and not s.is_demo_mapping for s in seats)
+    assert sum(s.units_expected for s in seats) == 4522
+
+    members = _assembly_members(db_session)
+    units = db_session.exec(
+        select(PollingUnit.code, PollingUnit.lga_slug, PollingUnit.ward_slug).where(
+            PollingUnit.state_slug == "jigawa"
+        )
+    ).all()
+    uncovered_or_double = [
+        code
+        for code, lga, ward in units
+        if len(constituencies_covering(members, lga_slug=lga, ward_slug=ward)) != 1
+    ]
+    assert uncovered_or_double == []
+
+
+def test_split_lgas_use_ward_membership_and_say_they_need_confirming(db_session: Session) -> None:
+    seed_jigawa(db_session)
+    by_slug = {
+        s.slug: s
+        for s in db_session.exec(
+            select(Constituency).where(
+                Constituency.state_slug == "jigawa", Constituency.office == "state_assembly"
+            )
+        ).all()
+    }
+    members = _assembly_members(db_session)
+    kanya = by_slug["kanya"]
+    assert ("babura", "kanya") in {
+        (m.lga_slug, m.ward_slug) for m in members if m.constituency_id == kanya.id
+    }
+    for slug in ("babura", "kanya", "gwaram", "fagam", "kafin-hausa", "balangu"):
+        assert "confirm" in (by_slug[slug].mapping_note or "")
+    assert "confirm" not in (by_slug["dutse"].mapping_note or "")
+
+
+def test_seed_removes_unused_demo_assembly_seats(db_session: Session) -> None:
+    seed_jigawa(db_session, only_lgas={"dutse"})
+    demo = Constituency(
+        slug="babura-i", office="state_assembly", state_slug="jigawa", name="Babura I (Demo)"
+    )
+    db_session.add(demo)
+    db_session.flush()
+    db_session.add(
+        ConstituencyMember(
+            constituency_id=demo.id or 0,
+            office="state_assembly",
+            state_slug="jigawa",
+            lga_slug="babura",
+            ward_slug=None,
+        )
+    )
+    db_session.commit()
+    seed_jigawa(db_session, only_lgas={"dutse"})
+    assert (
+        db_session.exec(select(Constituency).where(Constituency.slug == "babura-i")).first() is None
+    )
+    assert not [m for m in _assembly_members(db_session) if m.constituency_id == demo.id]
+
+
+def test_seed_refreshes_races_bound_to_a_constituency(db_session: Session) -> None:
+    seed_jigawa(db_session)
+    seat = db_session.exec(
+        select(Constituency).where(
+            Constituency.office == "state_assembly", Constituency.slug == "fagam"
+        )
+    ).one()
+    election = Election(
+        slug="t-sha",
+        name="t",
+        date="2027-02-06",
+        type="state_assembly",
+        cycle=2027,
+        status="upcoming",
+        is_demo=False,
+        state_slug="jigawa",
+    )
+    db_session.add(election)
+    db_session.flush()
+    race = Race(
+        election_id=election.id or 0,
+        slug="state_assembly-fagam",
+        office="state_assembly",
+        name="Fagam",
+        scope="state_constituency",
+        state_slug="jigawa",
+        district_name="Old name",
+        district_slug="fagam",
+        constituency_id=seat.id,
+        status="not_started",
+        units_expected=1,
+    )
+    db_session.add(race)
+    db_session.commit()
+    seed_jigawa(db_session)
+    db_session.refresh(race)
+    assert race.units_expected == seat.units_expected > 1
+    assert race.district_name == "Fagam State Constituency"

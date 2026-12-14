@@ -1,0 +1,58 @@
+office,state_slug,constituency_slug,constituency_name,lga_slug,ward_slug,code,source_label
+state_assembly,jigawa,auyo,Auyo State Constituency,auyo,,SHA-JIGAWA-01,INEC 2027 final list; whole LGA
+state_assembly,jigawa,babura,Babura State Constituency,babura,babura,SHA-JIGAWA-02,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,babura,Babura State Constituency,babura,batali,SHA-JIGAWA-02,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,babura,Babura State Constituency,babura,garu,SHA-JIGAWA-02,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,babura,Babura State Constituency,babura,insharuwa,SHA-JIGAWA-02,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,babura,Babura State Constituency,babura,jigawa,SHA-JIGAWA-02,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,babura,Babura State Constituency,babura,takwasa,SHA-JIGAWA-02,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,kanya,Kanya State Constituency,babura,dorawa,SHA-JIGAWA-03,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,kanya,Kanya State Constituency,babura,gasakoli,SHA-JIGAWA-03,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,kanya,Kanya State Constituency,babura,kanya,SHA-JIGAWA-03,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,kanya,Kanya State Constituency,babura,kuzunzumi,SHA-JIGAWA-03,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,kanya,Kanya State Constituency,babura,kyambo,SHA-JIGAWA-03,Ward split inferred: ournigeria.ng lists these two seats with names crossed; confirm before election day
+state_assembly,jigawa,birnin-kudu,Birnin Kudu State Constituency,birnin-kudu,,SHA-JIGAWA-04,INEC 2027 final list; whole LGA
+state_assembly,jigawa,biriniwa,Birniwa State Constituency,biriniwa,,SHA-JIGAWA-05,INEC 2027 final list; whole LGA
+state_assembly,jigawa,buji,Buji State Constituency,buji,,SHA-JIGAWA-06,INEC 2027 final list; whole LGA
+state_assembly,jigawa,dutse,Dutse State Constituency,dutse,,SHA-JIGAWA-07,INEC 2027 final list; whole LGA
+state_assembly,jigawa,gagarawa,Gagarawa State Constituency,gagarawa,,SHA-JIGAWA-08,INEC 2027 final list; whole LGA
+state_assembly,jigawa,garki,Garki State Constituency,garki,,SHA-JIGAWA-09,INEC 2027 final list; whole LGA
+state_assembly,jigawa,gumel,Gumel State Constituency,gumel,,SHA-JIGAWA-10,INEC 2027 final list; whole LGA
+state_assembly,jigawa,guri,Guri State Constituency,guri,,SHA-JIGAWA-11,INEC 2027 final list; whole LGA
+state_assembly,jigawa,gwaram,Gwaram State Constituency,gwaram,gwaram-tsohuwa,SHA-JIGAWA-12,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,gwaram,Gwaram State Constituency,gwaram,kila,SHA-JIGAWA-12,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,gwaram,Gwaram State Constituency,gwaram,maruta,SHA-JIGAWA-12,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,gwaram,Gwaram State Constituency,gwaram,sara,SHA-JIGAWA-12,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,gwaram,Gwaram State Constituency,gwaram,tsangarwa,SHA-JIGAWA-12,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,gwaram,Gwaram State Constituency,gwaram,zandan-nagogo,SHA-JIGAWA-12,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,fagam,Fagam State Constituency,gwaram,basirka,SHA-JIGAWA-13,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,fagam,Fagam State Constituency,gwaram,dingaya,SHA-JIGAWA-13,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,fagam,Fagam State Constituency,gwaram,fagam,SHA-JIGAWA-13,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,fagam,Fagam State Constituency,gwaram,farin-dutse,SHA-JIGAWA-13,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,fagam,Fagam State Constituency,gwaram,kwandiko,SHA-JIGAWA-13,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,gwiwa,Gwiwa State Constituency,gwiwa,,SHA-JIGAWA-14,INEC 2027 final list; whole LGA
+state_assembly,jigawa,hadejia,Hadejia State Constituency,hadejia,,SHA-JIGAWA-15,INEC 2027 final list; whole LGA
+state_assembly,jigawa,jahun,Jahun State Constituency,jahun,,SHA-JIGAWA-16,"INEC 2027 final list; whole LGA. Aujara (restored 2027) is carved from Jahun but its wards are not published, so Jahun covers the whole LGA until confirmed"
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,dumadumin-toka,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,gafaya,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,kafin-hausa,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,kazalewa,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,ruba,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,sarawa,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kafin-hausa,Kafin Hausa State Constituency,kafin-hausa,zago,SHA-JIGAWA-17,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,balangu,Balangu State Constituency,kafin-hausa,balangu,SHA-JIGAWA-18,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,balangu,Balangu State Constituency,kafin-hausa,jabo,SHA-JIGAWA-18,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,balangu,Balangu State Constituency,kafin-hausa,majawa,SHA-JIGAWA-18,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,balangu,Balangu State Constituency,kafin-hausa,mezan,SHA-JIGAWA-18,Ward split from ournigeria.ng (not INEC); confirm before election day
+state_assembly,jigawa,kiri-kasama,Kiri Kasamma State Constituency,kiri-kasama,,SHA-JIGAWA-19,INEC 2027 final list; whole LGA
+state_assembly,jigawa,kaugama,Kaugama State Constituency,kaugama,,SHA-JIGAWA-20,INEC 2027 final list; whole LGA
+state_assembly,jigawa,kazaure,Kazaure State Constituency,kazaure,,SHA-JIGAWA-21,INEC 2027 final list; whole LGA
+state_assembly,jigawa,kiyawa,Kiyawa State Constituency,kiyawa,,SHA-JIGAWA-22,INEC 2027 final list; whole LGA
+state_assembly,jigawa,maigatari,Maigatari State Constituency,maigatari,,SHA-JIGAWA-23,INEC 2027 final list; whole LGA
+state_assembly,jigawa,malam-madori,Mallam Madori State Constituency,malam-madori,,SHA-JIGAWA-24,INEC 2027 final list; whole LGA
+state_assembly,jigawa,miga,Miga State Constituency,miga,,SHA-JIGAWA-25,INEC 2027 final list; whole LGA
+state_assembly,jigawa,ringim,Ringim State Constituency,ringim,,SHA-JIGAWA-26,INEC 2027 final list; whole LGA
+state_assembly,jigawa,roni,Roni State Constituency,roni,,SHA-JIGAWA-27,INEC 2027 final list; whole LGA
+state_assembly,jigawa,sule-tankarkar,Sule Tankarkar State Constituency,sule-tankarkar,,SHA-JIGAWA-28,INEC 2027 final list; whole LGA
+state_assembly,jigawa,taura,Taura State Constituency,taura,,SHA-JIGAWA-29,INEC 2027 final list; whole LGA
+state_assembly,jigawa,yankwashi,Yankwashi State Constituency,yankwashi,,SHA-JIGAWA-30,INEC 2027 final list; whole LGA

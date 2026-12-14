@@ -1,4 +1,4 @@
-"""Load real Jigawa geography (LGAs, wards, polling units, federal constituencies).
+"""Load real Jigawa geography (LGAs, wards, polling units, federal and state constituencies).
 
 Geography only: no votes, no registered-voter figures. Safe to run on every start.
 Rows that already exist (e.g. from the old demo seed) are updated in place, and any
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, insert, update
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.config import APP_DATA_DIR, BACKEND_DIR
 from app.models import (
@@ -23,6 +23,7 @@ from app.models import (
     ConstituencyMember,
     DataPoint,
     PollingUnit,
+    Race,
     ResultRow,
     State,
     Ward,
@@ -54,16 +55,31 @@ def _purge_numbers(session: Session) -> int:
     return int(purged or 0)
 
 
-def _seed_federal_constituencies(session: Session) -> dict[str, int]:
+def _seed_constituencies(
+    session: Session, filename: str, offices: tuple[str, ...], default_note: str | None
+) -> dict[str, int]:
+    """Upsert one delimitation file's constituencies and their LGA- or ward-level members.
+
+    Seats of these offices that the file no longer lists are removed unless a race uses them.
+    Each row's `source_label` becomes the seat's mapping note unless `default_note` is given.
+    """
     rows_by_key: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
-    with (APP_DATA_DIR / "delimitation-federal.csv").open(encoding="utf-8") as fh:
+    with (APP_DATA_DIR / filename).open(encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
-            if row["state_slug"] == STATE_SLUG and row["office"] in FEDERAL_OFFICES:
+            if row["state_slug"] == STATE_SLUG and row["office"] in offices:
                 rows_by_key[(row["office"], row["constituency_slug"])].append(row)
 
     units_by_lga = dict(
         session.exec(select(LGA.slug, LGA.units_expected).where(LGA.state_slug == STATE_SLUG)).all()
     )
+    units_by_ward = {
+        (lga, ward): n
+        for lga, ward, n in session.exec(
+            select(Ward.lga_slug, Ward.slug, Ward.units_expected).where(
+                Ward.state_slug == STATE_SLUG
+            )
+        ).all()
+    }
     counts: Counter[str] = Counter()
     for (office, slug), rows in sorted(rows_by_key.items()):
         const = session.exec(
@@ -75,13 +91,16 @@ def _seed_federal_constituencies(session: Session) -> dict[str, int]:
         ).first()
         if const is None:
             const = Constituency(slug=slug, office=office, state_slug=STATE_SLUG, name="")
-        lga_slugs = sorted({r["lga_slug"] for r in rows})
+        members = sorted({(r["lga_slug"], r["ward_slug"] or None) for r in rows}, key=str)
         const.name = rows[0]["constituency_name"]
         const.code = rows[0]["code"]
         const.is_demo_mapping = False
-        const.mapping_note = "INEC federal delimitation (LGA level)"
+        const.mapping_note = default_note or rows[0]["source_label"]
         const.registered_voters = 0
-        const.units_expected = sum(units_by_lga.get(s, 0) for s in lga_slugs)
+        const.units_expected = sum(
+            units_by_ward.get((lga, ward), 0) if ward else units_by_lga.get(lga, 0)
+            for lga, ward in members
+        )
         session.add(const)
         session.flush()
         session.execute(
@@ -92,13 +111,40 @@ def _seed_federal_constituencies(session: Session) -> dict[str, int]:
                 constituency_id=const.id or 0,
                 office=office,
                 state_slug=STATE_SLUG,
-                lga_slug=lga_slug,
-                ward_slug=None,
+                lga_slug=lga,
+                ward_slug=ward,
             )
-            for lga_slug in lga_slugs
+            for lga, ward in members
         )
         counts[office] += 1
+
+    listed = {key for key in rows_by_key}
+    used = set(session.exec(select(Race.constituency_id).where(Race.constituency_id != None)).all())  # noqa: E711
+    for stale in session.exec(
+        select(Constituency).where(
+            Constituency.state_slug == STATE_SLUG, col(Constituency.office).in_(offices)
+        )
+    ).all():
+        if (stale.office, stale.slug) not in listed and stale.id not in used:
+            session.execute(
+                delete(ConstituencyMember).where(ConstituencyMember.constituency_id == stale.id)
+            )
+            session.delete(stale)
+    session.flush()
     return dict(counts)
+
+
+def _refresh_constituency_races(session: Session) -> None:
+    """Races copy a seat's name and unit count when created; keep them in step with the seat."""
+    for race, const in session.exec(
+        select(Race, Constituency).where(
+            Race.constituency_id == Constituency.id, Constituency.state_slug == STATE_SLUG
+        )
+    ).all():
+        if race.units_expected != const.units_expected or race.district_name != const.name:
+            race.units_expected = const.units_expected
+            race.district_name = const.name
+            session.add(race)
 
 
 def seed_jigawa(session: Session, *, only_lgas: set[str] | None = None) -> dict[str, int]:
@@ -207,7 +253,16 @@ def seed_jigawa(session: Session, *, only_lgas: set[str] | None = None) -> dict[
     session.add(state)
     session.flush()
 
-    federal = _seed_federal_constituencies(session)
+    federal = _seed_constituencies(
+        session,
+        "delimitation-federal.csv",
+        FEDERAL_OFFICES,
+        "INEC federal delimitation (LGA level)",
+    )
+    assembly = _seed_constituencies(
+        session, "delimitation-state-assembly.csv", ("state_assembly",), None
+    )
+    _refresh_constituency_races(session)
     session.commit()
 
     wards_total = len(session.exec(select(Ward.id).where(Ward.state_slug == STATE_SLUG)).all())
@@ -217,5 +272,6 @@ def seed_jigawa(session: Session, *, only_lgas: set[str] | None = None) -> dict[
         "pus": state.units_expected,
         "senate": federal.get("senate", 0),
         "house_of_reps": federal.get("house_of_reps", 0),
+        "state_assembly": assembly.get("state_assembly", 0),
         "purged_result_rows": purged,
     }
