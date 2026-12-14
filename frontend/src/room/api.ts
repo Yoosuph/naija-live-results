@@ -48,3 +48,53 @@ export async function roomFetch<T>(
     etag: res.headers.get("ETag"),
   };
 }
+
+export type RoomPostResult<T> =
+  | { kind: "ok"; data: T }
+  | { kind: "signed-out" }
+  | { kind: "error"; message: string };
+
+/** Send a desk action. Errors come back as plain-English messages for the screen. */
+export async function roomPost<T>(
+  path: string,
+  token: string,
+  body: unknown,
+): Promise<RoomPostResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(roomUrl(path), {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { kind: "error", message: "Can't reach the server. Try again." };
+  }
+  if (res.status === 401) return { kind: "signed-out" };
+  if (res.status === 403)
+    return {
+      kind: "error",
+      message: "Your account can view the room but not act on reports.",
+    };
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    // empty body
+  }
+  if (!res.ok) {
+    const detail = (data as { detail?: unknown } | null)?.detail;
+    return {
+      kind: "error",
+      message:
+        typeof detail === "string"
+          ? detail
+          : `The server answered ${res.status}.`,
+    };
+  }
+  return { kind: "ok", data: data as T };
+}

@@ -181,6 +181,7 @@ describe("useRoomPoll", () => {
             races: [],
           });
         }
+        if (!url.includes("/api/room/feed")) return json({});
         roomCalls += 1;
         return roomCalls === 1
           ? json({ n: 42 }, { etag: 'W/"x"' })
@@ -188,9 +189,7 @@ describe("useRoomPoll", () => {
       }),
     );
     function Tally() {
-      const { data, signedOut } = useRoomPoll<{ n: number }>(
-        "/api/room/overview",
-      );
+      const { data, signedOut } = useRoomPoll<{ n: number }>("/api/room/feed");
       return (
         <p>
           Tally {data?.n ?? "none"} {signedOut ? "(stale)" : ""}

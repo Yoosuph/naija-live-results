@@ -20,6 +20,7 @@ import {
   type StaffSession,
 } from "@/lib/staff-session";
 import type { RoomDayResponse } from "./types";
+import { CriticalBanner } from "./CriticalBanner";
 import { UnitSearch } from "./UnitSearch";
 import {
   RoomSessionContext,
@@ -35,6 +36,11 @@ export interface RoomContextValue {
 }
 
 const RoomContext = createContext<RoomContextValue | null>(null);
+
+/** Like useRoom, but null outside the room (for components also used standalone). */
+export function useRoomMaybe(): RoomContextValue | null {
+  return useContext(RoomContext);
+}
 
 /** The signed-in staff member, their permissions and the current election day. */
 export function useRoom(): RoomContextValue {
@@ -226,6 +232,7 @@ function RoomFrame({
           </nav>
         </header>
 
+        <CriticalBanner />
         {signedOut && <SignedOutBar session={session} />}
         {!day && dayPoll.data && (
           <p className="border border-[#EEEEEE] bg-[#F9F9F9] p-4 text-[14px] text-[#666666]">
@@ -249,6 +256,7 @@ export function RoomShell({ children }: { children: ReactNode }) {
   const [signedOut, setSignedOut] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [inFlight, setInFlight] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   // A fresh sign-in replaces the expired token: polls restart with it.
   useEffect(() => {
@@ -261,9 +269,17 @@ export function RoomShell({ children }: { children: ReactNode }) {
     (delta: 1 | -1) => setInFlight((n) => Math.max(0, n + delta)),
     [],
   );
+  const refresh = useCallback(() => setRefreshTick((n) => n + 1), []);
   const value = useMemo<RoomSessionValue>(
-    () => ({ token: session.token, onSignedOut, onUpdated, onFetching }),
-    [session.token, onSignedOut, onUpdated, onFetching],
+    () => ({
+      token: session.token,
+      onSignedOut,
+      onUpdated,
+      onFetching,
+      refreshTick,
+      refresh,
+    }),
+    [session.token, onSignedOut, onUpdated, onFetching, refreshTick, refresh],
   );
 
   if (!session.hydrated) {

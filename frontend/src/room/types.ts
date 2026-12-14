@@ -146,6 +146,9 @@ export interface RoomEvidence {
 }
 
 export interface RoomDeskAction {
+  id?: number;
+  report_uuid?: string;
+  actor_role?: string;
   kind: string;
   action: string;
   assignee: string | null;
@@ -191,4 +194,21 @@ export interface RoomUnit {
   coverage: { status: MapStatus; stage: string; silent: boolean } | null;
   reports: RoomUnitReport[];
   watermark: string;
+}
+
+export interface RoomIncidentItem extends RoomIncident {
+  actions: RoomDeskAction[];
+}
+
+export interface RoomSetAsideItem {
+  uuid: string;
+  type: string;
+  race_id: number | null;
+  unit_code: string;
+  unit_name: string;
+  lga_name: string | null;
+  server_time: string;
+  reason: string;
+  review: string | null;
+  payload: Record<string, unknown>;
 }

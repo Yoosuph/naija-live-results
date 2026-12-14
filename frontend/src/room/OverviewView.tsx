@@ -15,6 +15,7 @@ import {
 } from "./JigawaMap";
 import { loadPuPoints, type PuPoint } from "./jigawa-geo";
 import { LiveFeed } from "./LiveFeed";
+import { SetAsideList } from "./ReviewBar";
 import { useRoom } from "./RoomShell";
 import type {
   MapStatus,
@@ -183,7 +184,7 @@ function LgaTable({
 
 /** The room's first screen: headline tally, the Jigawa map, the LGA table and live updates. */
 export function OverviewView() {
-  const { day } = useRoom();
+  const { day, canAct } = useRoom();
   const [raceId, setRaceId] = useState<number | null>(null);
   const [mode, setMode] = useState<"coverage" | "leader">("coverage");
   const [selectedLga, setSelectedLga] = useState<string | null>(null);
@@ -329,7 +330,10 @@ export function OverviewView() {
           )}
         </section>
         <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-          <LiveFeed items={feed?.items ?? null} />
+          <div className="space-y-4">
+            <SetAsideList canAct={canAct} />
+            <LiveFeed items={feed?.items ?? null} />
+          </div>
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <LgaTable

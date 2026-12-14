@@ -6,18 +6,14 @@ import { LoadingBlock, Skeleton } from "@/components/Skeleton";
 import { formatWatShortTime } from "@/lib/format";
 import { roomUrl } from "./api";
 import { REPORT_TYPE_LABELS } from "./format";
+import { ReviewBar, SET_ASIDE_REASONS } from "./ReviewBar";
+import { useRoomMaybe } from "./RoomShell";
 import { STATUS_COLOURS, STATUS_LABELS } from "./JigawaMap";
 import type { RoomEvidence, RoomUnit, RoomUnitReport } from "./types";
 import { RoomSessionContext, useRoomPoll } from "./useRoomPoll";
 
 const IREV_URL = "https://www.inecelectionresults.ng";
 const CLOCK_DRIFT_MS = 10 * 60 * 1000;
-
-export const SET_ASIDE_REASONS: Record<string, string> = {
-  other_day: "sent for a different election day",
-  day_closed: "sent after the election day closed",
-  made_in_rehearsal: "made in rehearsal mode during the live day",
-};
 
 const REVIEW_LABELS: Record<string, string> = {
   verify: "Verified by the desk",
@@ -183,7 +179,13 @@ function EvidenceItem({ evidence }: { evidence: RoomEvidence }) {
   );
 }
 
-function ReportItem({ report }: { report: RoomUnitReport }) {
+function ReportItem({
+  report,
+  canAct,
+}: {
+  report: RoomUnitReport;
+  canAct: boolean;
+}) {
   const drift =
     report.device_time !== null &&
     Math.abs(
@@ -263,6 +265,10 @@ function ReportItem({ report }: { report: RoomUnitReport }) {
           ))}
         </div>
       )}
+      {canAct &&
+        (report.type === "result" ||
+          report.type === "collation" ||
+          report.quarantine_reason) && <ReviewBar report={report} />}
       {report.evidence.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {report.evidence.map((e) => (
@@ -277,6 +283,7 @@ function ReportItem({ report }: { report: RoomUnitReport }) {
 /** Everything our agents sent from one unit, in the order the server received it. */
 export function UnitTimeline({ code }: { code: string }) {
   const { data, error } = useRoomPoll<RoomUnit>(`/api/room/units/${code}`);
+  const canAct = useRoomMaybe()?.canAct ?? false;
 
   if (!data) {
     if (error)
@@ -345,7 +352,7 @@ export function UnitTimeline({ code }: { code: string }) {
       ) : (
         <ol aria-label="Reports at this unit" className="space-y-3">
           {data.reports.map((r) => (
-            <ReportItem key={r.uuid} report={r} />
+            <ReportItem key={r.uuid} report={r} canAct={canAct} />
           ))}
         </ol>
       )}

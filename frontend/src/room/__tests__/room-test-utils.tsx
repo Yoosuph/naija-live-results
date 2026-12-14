@@ -72,3 +72,17 @@ export const DAY = {
   date: "2027-03-06",
   status: "live" as const,
 };
+
+/** Put a signed-in staff session in sessionStorage; returns the routes RoomShell needs. */
+export function signInAs(role: string): [string, (url: string) => Response][] {
+  const user = { id: 1, username: role, role };
+  window.sessionStorage.setItem("pdp_jigawa_situation_room_admin_jwt", "tok");
+  window.sessionStorage.setItem(
+    "pdp_jigawa_situation_room_admin_user",
+    JSON.stringify(user),
+  );
+  return [
+    ["/api/auth/me", () => json(user)],
+    ["/api/room/day", () => json({ day: DAY, races: [], our_party: "PDP" })],
+  ];
+}

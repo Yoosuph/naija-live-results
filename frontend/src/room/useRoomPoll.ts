@@ -16,6 +16,10 @@ export interface RoomSessionValue {
   onSignedOut: () => void;
   onUpdated: (at: Date) => void;
   onFetching: (delta: 1 | -1) => void;
+  /** Bumped after a desk action so every open poll refetches at once. */
+  refreshTick?: number;
+  /** Ask every poll in the room to refetch now. */
+  refresh?: () => void;
 }
 
 export const RoomSessionContext = createContext<RoomSessionValue | null>(null);
@@ -57,6 +61,8 @@ export function useRoomPoll<T>(
   });
   const etagRef = useRef<string | null>(null);
   const inFlightRef = useRef(false);
+  const pendingRef = useRef(false);
+  const signalRef = useRef<AbortSignal | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
 
@@ -74,7 +80,12 @@ export function useRoomPoll<T>(
 
   const poll = useCallback(
     async (signal: AbortSignal) => {
-      if (!path || !token || isHidden() || inFlightRef.current) return;
+      if (!path || !token || isHidden()) return;
+      if (inFlightRef.current) {
+        // A refresh asked for while a poll is running: run again once it finishes.
+        pendingRef.current = true;
+        return;
+      }
       inFlightRef.current = true;
       sessionRef.current?.onFetching(1);
       try {
@@ -111,6 +122,10 @@ export function useRoomPoll<T>(
       } finally {
         inFlightRef.current = false;
         sessionRef.current?.onFetching(-1);
+        if (pendingRef.current && !signal.aborted) {
+          pendingRef.current = false;
+          void poll(signal);
+        }
       }
     },
     [path, token],
@@ -119,6 +134,7 @@ export function useRoomPoll<T>(
   useEffect(() => {
     if (!path || !token) return;
     const controller = new AbortController();
+    signalRef.current = controller.signal;
     void poll(controller.signal);
     const timer = window.setInterval(
       () => void poll(controller.signal),
@@ -135,6 +151,12 @@ export function useRoomPoll<T>(
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [path, token, intervalMs, poll]);
+
+  const refreshTick = session?.refreshTick ?? 0;
+  useEffect(() => {
+    const signal = signalRef.current;
+    if (refreshTick > 0 && signal && !signal.aborted) void poll(signal);
+  }, [refreshTick, poll]);
 
   return state;
 }
