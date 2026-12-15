@@ -49,7 +49,7 @@ def render_editorial_alert_email(
         f'background:{escape(active.accent_colour)};margin-right:8px;"></span>'
         f"<strong>{escape(active.product_name)}</strong>"
         f"</div>"
-        f"<h2 style=\"margin:0 0 12px;\">{escape(heading)}</h2>"
+        f'<h2 style="margin:0 0 12px;">{escape(heading)}</h2>'
         f"<ul>{bullet_html}</ul>"
         f'<p><a href="{escape(action_url)}" style="color:#4774CC;">Open Editorial Review</a></p>'
         f'<hr style="border:none;border-top:1px solid #DDDDDD;margin:20px 0;" />'

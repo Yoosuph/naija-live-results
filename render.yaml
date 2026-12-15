@@ -71,7 +71,7 @@ services:
       - key: ADMIN_BOOTSTRAP_PASSWORD
         generateValue: true
       - key: SEED_DEMO_IF_EMPTY
-        value: "1"
+        value: "0"
       - key: SEED_PROFILE
         value: lite
       - key: INGEST_ENABLED

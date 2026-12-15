@@ -1,0 +1,28 @@
+{
+  "$schema": "./brand.schema.json",
+  "productName": "PDP Jigawa Situation Room",
+  "shortName": "PDP Situation Room",
+  "tagline": "Jigawa election-day reports",
+  "domain": "naijalive.example",
+  "domainNote": "Placeholder RFC 2606 domain — replace with the live production domain before release.",
+  "contactEmail": "editorial@naijalive.example",
+  "accentColour": "#E0221E",
+  "assets": {
+    "logo": "/icon",
+    "wordmark": "/wordmark",
+    "favicon": "/icon",
+    "ogImage": "/opengraph-image",
+    "creditsLogo": "/brand/logo.webp"
+  },
+  "social": {
+    "titleTemplate": "%s | {productName}",
+    "defaultTitle": "{productName}",
+    "description": "Private PDP situation room for Jigawa State.",
+    "twitterHandle": ""
+  },
+  "credits": {
+    "text": "Crafted and Designed by InnovaTech",
+    "url": "https://innovatech-ng.com"
+  },
+  "copyrightOwner": "InnovaTech"
+}

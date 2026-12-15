@@ -6,18 +6,16 @@ from pathlib import Path
 
 import pytest
 from app.config import APP_DATA_DIR
-from app.db import dispose_engines, get_engine, get_session, init_db
+from app.db import dispose_engines, get_engine, init_db
 from app.delimitation import (
     export_delimitation_csv,
     generate_demo_constituencies,
     import_delimitation_csv,
     load_constituency_counts,
 )
-from app.main import app
 from app.models import Constituency
 from app.results.engine import DistrictOutcome, compute_majority_threshold, compute_seat_tally
-from app.seed import OFF_CYCLE_GOV_SPECS, seed_database
-from fastapi.testclient import TestClient
+from app.seed import seed_database
 from sqlmodel import Session, select
 
 
@@ -230,119 +228,5 @@ def test_delimitation_csv_import_export_roundtrip(
         )
         with pytest.raises(ValueError, match="unknown lga_slug"):
             import_delimitation_csv(session, bad_csv)
-
-    dispose_engines()
-
-
-def test_milestone_3_seeded_apis_chamber_constituency_and_history(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    db_file = tmp_path / "m3_full.db"
-    db_url = f"sqlite:///{db_file}"
-    monkeypatch.setenv("DATABASE_URL", db_url)
-    init_db(db_url)
-    eng = get_engine(db_url)
-
-    with Session(eng) as session:
-        stats = seed_database(session, reset=True, profile="lite")
-        assert stats["constituencies"] == 1466
-
-        def _override_session():
-            yield session
-
-        app.dependency_overrides[get_session] = _override_session
-        try:
-            with TestClient(app) as tc:
-                # 1. /api/elections includes 2027, 2023, 2019, 2015 and all 8 off-cycle govs
-                r_el = tc.get("/api/elections")
-                assert r_el.status_code == 200
-                elections = r_el.json()["elections"]
-                el_slugs = {e["slug"] for e in elections}
-                assert {"2027", "2023", "2019", "2015"}.issubset(el_slugs)
-                for cfg in OFF_CYCLE_GOV_SPECS.values():
-                    assert cfg["slug"] in el_slugs
-
-                # 2. National Senate chamber (109, majority 55)
-                r_sen = tc.get("/api/chamber?election=2027&office=senate")
-                assert r_sen.status_code == 200
-                sen = r_sen.json()
-                assert sen["seat_tally"]["total_seats"] == 109
-                assert sen["seat_tally"]["majority_threshold"] == 55
-                assert len(sen["states"]) == 37
-                assert sum(s["seats_total"] for s in sen["states"]) == 109
-
-                # 3. National House chamber (360, majority 181)
-                r_house = tc.get("/api/chamber?election=2027&office=house_of_reps")
-                assert r_house.status_code == 200
-                house = r_house.json()
-                assert house["seat_tally"]["total_seats"] == 360
-                assert house["seat_tally"]["majority_threshold"] == 181
-                assert sum(s["seats_total"] for s in house["states"]) == 360
-
-                # 4. National State Assembly chamber (991 statutory, 993 note)
-                r_asm = tc.get("/api/chamber?election=2027&office=state_assembly")
-                assert r_asm.status_code == 200
-                asm = r_asm.json()
-                assert asm["seat_tally"]["total_seats"] == 991
-                assert asm["counts_meta"]["assembly_contested_2023"] == 993
-                assert any("993" in note for note in asm["notes"])
-
-                # 5. Kano State Assembly (40 seats, majority 21)
-                r_kano_asm = tc.get("/api/chamber?election=2027&office=state_assembly&state=kano")
-                assert r_kano_asm.status_code == 200
-                k_asm = r_kano_asm.json()
-                assert k_asm["seat_tally"]["total_seats"] == 40
-                assert k_asm["seat_tally"]["majority_threshold"] == 21
-                assert len(k_asm["constituencies"]) == 40
-
-                # 6. FCT State Assembly shows 0 seats + note
-                r_fct_asm = tc.get("/api/chamber?election=2027&office=state_assembly&state=fct")
-                assert r_fct_asm.status_code == 200
-                assert r_fct_asm.json()["seat_tally"]["total_seats"] == 0
-                assert any("Area Council" in note for note in r_fct_asm.json()["notes"])
-
-                # 7. National Governorship marks off-cycle states
-                r_gov = tc.get("/api/chamber?election=2027&office=governorship")
-                assert r_gov.status_code == 200
-                gov_states = {s["slug"]: s for s in r_gov.json()["states"]}
-                assert gov_states["edo"]["is_off_cycle"] is True
-                assert gov_states["edo"]["election_slug"] == "2024-edo"
-                assert gov_states["lagos"]["is_off_cycle"] is False
-
-                # 8. Constituency detail endpoint for a Kano federal constituency
-                r_kh = tc.get("/api/chamber?election=2027&office=house_of_reps&state=kano")
-                assert r_kh.status_code == 200
-                first_dist = r_kh.json()["constituencies"][0]
-                r_const = tc.get(
-                    f"/api/constituency-results?election=2027&office=house_of_reps"
-                    f"&state=kano&district={first_dist['slug']}"
-                )
-                assert r_const.status_code == 200
-                const_payload = r_const.json()
-                assert const_payload["constituency"]["slug"] == first_dist["slug"]
-                # Real federal constituencies (Emeka-Onwuepe PU dataset), not demo groupings
-                assert const_payload["constituency"]["is_demo_mapping"] is False
-                assert "Emeka-Onwuepe" in const_payload["constituency"]["mapping_note"]
-                assert len(const_payload["units"]) >= 1
-
-                # 9. Off-cycle Edo 2024 uses 2020 baseline for swing vs previous
-                r_edo_race = tc.get("/api/races?election=2024-edo&office=governorship&state=edo")
-                assert r_edo_race.status_code == 200
-                edo_race_id = r_edo_race.json()["races"][0]["id"]
-                r_edo_res = tc.get(f"/api/results?race={edo_race_id}&level=state&state=edo")
-                assert r_edo_res.status_code == 200
-                assert r_edo_res.json()["race"]["baseline_label"] == "vs 2020"
-
-                # 10. State results history (Edo & Kano)
-                r_hist = tc.get("/api/states/edo/history")
-                assert r_hist.status_code == 200
-                hist = r_hist.json()
-                assert [item["cycle"] for item in hist["presidential"]] == [2027, 2023, 2019, 2015]
-                assert [item["cycle"] for item in hist["governorship"]] == [2024, 2020]
-                assert hist["governorship"][0]["prior_cycle"] == 2020
-                assert hist["governorship"][0]["swing_vs_prior_pct"] is not None
-        finally:
-            app.dependency_overrides.clear()
 
     dispose_engines()

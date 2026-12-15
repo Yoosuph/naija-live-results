@@ -156,6 +156,37 @@ def _client_ip(scope: Scope) -> str:
     return resolve_client_ip_from_scope(scope)
 
 
+def _agent_rate_subject(scope: Scope) -> str | None:
+    """Agent id from a valid agent bearer token, so agents behind one NAT IP are limited apart."""
+    from app.situation.agent_auth import agent_rate_subject
+
+    for raw_name, raw_val in scope.get("headers", []):
+        if raw_name.lower() == b"authorization":
+            return agent_rate_subject(raw_val.decode("latin-1"))
+    return None
+
+
+def _staff_rate_subject(scope: Scope) -> str | None:
+    """Username from a valid staff bearer token, so room screens on one office IP are limited
+    per person rather than sharing the public per-IP budget."""
+    from jwt import InvalidTokenError
+
+    from app.auth import decode_access_token
+
+    for raw_name, raw_val in scope.get("headers", []):
+        if raw_name.lower() == b"authorization":
+            value = raw_val.decode("latin-1")
+            if not value.lower().startswith("bearer "):
+                return None
+            try:
+                claims = decode_access_token(value[7:].strip())
+            except (InvalidTokenError, KeyError, TypeError, ValueError):
+                return None
+            username = claims.get("username")
+            return str(username) if username else None
+    return None
+
+
 def _security_headers_for_path(path: str, settings: Settings) -> list[tuple[bytes, bytes]]:
     if path.startswith("/docs") or path.startswith("/redoc"):
         csp = "frame-ancestors 'none'"
@@ -166,6 +197,7 @@ def _security_headers_for_path(path: str, settings: Settings) -> list[tuple[byte
         (b"x-content-type-options", b"nosniff"),
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
         (b"x-frame-options", b"DENY"),
+        (b"x-robots-tag", b"noindex, nofollow"),
         (b"content-security-policy", csp.encode("latin-1")),
     ]
     if settings.is_production:
@@ -220,7 +252,12 @@ class SecurityMiddleware:
         sec_headers = _security_headers_for_path(path, settings)
 
         # 1. Request body size limit via Content-Length header
-        max_bytes = max(1024, settings.MAX_REQUEST_BODY_BYTES)
+        max_bytes = max(
+            1024,
+            settings.EVIDENCE_MAX_BYTES
+            if path.startswith("/api/agent/evidence/")
+            else settings.MAX_REQUEST_BODY_BYTES,
+        )
         for raw_name, raw_val in scope.get("headers", []):
             if raw_name.lower() == b"content-length":
                 try:
@@ -250,10 +287,34 @@ class SecurityMiddleware:
             and path not in ("/healthz", "/readyz", "/metrics")
         ):
             ip = _client_ip(scope)
+            agent_sub = (
+                _agent_rate_subject(scope)
+                if path.startswith("/api/agent/") and path != "/api/agent/login"
+                else None
+            )
             if path == "/api/auth/login":
                 allowed, _, retry_after = self._rate_limiter.check(
                     f"login:{ip}",
                     limit=settings.RATE_LIMIT_LOGIN_PER_MINUTE,
+                    window_seconds=60,
+                )
+            elif path == "/api/agent/login":
+                # Many agents share carrier NAT IPs; per-phone lockout guards the PINs.
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"agent-login:{ip}",
+                    limit=settings.RATE_LIMIT_AGENT_LOGIN_PER_MINUTE,
+                    window_seconds=60,
+                )
+            elif path.startswith("/api/room/") and (staff := _staff_rate_subject(scope)):
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"staff:{staff}",
+                    limit=settings.RATE_LIMIT_ROOM_PER_MINUTE,
+                    window_seconds=60,
+                )
+            elif agent_sub is not None:
+                allowed, _, retry_after = self._rate_limiter.check(
+                    f"agent:{agent_sub}",
+                    limit=settings.RATE_LIMIT_AGENT_PER_MINUTE,
                     window_seconds=60,
                 )
             else:

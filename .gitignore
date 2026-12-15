@@ -14,7 +14,11 @@ __pycache__/
 out/
 dist/
 build/
-coverage/
+# Test-coverage reports only (a bare `coverage/` also hid the /room/coverage page).
+/coverage/
+frontend/coverage/
+backend/coverage/
+backend/htmlcov/
 test-results/
 playwright-report/
 load/*.csv
@@ -28,4 +32,10 @@ next-env.d.ts
 .env.*
 !.env.example
 *.pem
+# situation room evidence files (photos, video, voice notes)
+backend/data/evidence/
 *.key
+
+# Vercel CLI project links
+.vercel/
+.worktrees/

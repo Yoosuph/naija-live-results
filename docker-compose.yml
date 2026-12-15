@@ -49,7 +49,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       SECRET_KEY: ${SECRET_KEY:-dev-insecure-secret-key-change-in-production}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      SEED_DEMO_IF_EMPTY: ${SEED_DEMO_IF_EMPTY:-1}
+      SEED_DEMO_IF_EMPTY: ${SEED_DEMO_IF_EMPTY:-0}
       SEED_PROFILE: ${SEED_PROFILE:-lite}
       INGEST_ENABLED: "0"
       ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:-admin}

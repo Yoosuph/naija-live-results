@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -88,11 +89,37 @@ class Settings(BaseSettings):
     AUTO_PUBLISH: bool = True
     CONFLICT_RULE: str = "official,confidence,recent"
 
-    # Privacy-friendly first-party analytics
-    ANALYTICS_RESPECT_DNT: bool = True
-    ANALYTICS_RAW_RETENTION_DAYS: int = 30
+    # Client IP resolution behind proxies (rate limiting)
     TRUSTED_PROXY_HOPS: int = 2
-    ANALYTICS_INTERNAL_HOSTS: str = "results-web-um9l.onrender.com"
+
+    # Situation room: field agents
+    AGENT_TOKEN_HOURS: int = 168
+    AGENT_MAX_FAILED_PINS: int = 5
+    AGENT_LOCKOUT_BASE_SECONDS: int = 900
+    AGENT_LOCKOUT_MAX_SECONDS: int = 14400
+    RATE_LIMIT_AGENT_LOGIN_PER_MINUTE: int = 300
+    RATE_LIMIT_AGENT_PER_MINUTE: int = 60
+
+    # Situation room: evidence storage (local disk in dev; S3 in production, P5)
+    # "local" (files under EVIDENCE_DIR) or "vercel-blob" (private Vercel Blob store).
+    EVIDENCE_STORE: Literal["local", "vercel-blob"] = "local"
+    EVIDENCE_DIR: str = str(BACKEND_DIR / "data" / "evidence")
+    EVIDENCE_MAX_BYTES: int = 15_728_640
+
+    # Situation room checks
+    TURNOUT_FLAG_THRESHOLD: float = 0.9
+    CHECKIN_FAR_METRES: float = 1000.0
+    # Situation room: a PU is "silent" with no check-in by this WAT time, or no result this
+    # long after its close report.
+    SILENCE_CHECKIN_BY: str = "09:00"
+    SILENCE_RESULT_AFTER_CLOSE_MINUTES: int = 120
+    # The 18-of-27 tracker marks an LGA provisional below this share of its PUs reported.
+    LGA_PROVISIONAL_BELOW: float = 0.5
+    OUR_PARTY: str = "PDP"
+    # Room screens are limited per signed-in staff user (an office shares one IP).
+    RATE_LIMIT_ROOM_PER_MINUTE: int = 600
+    # The candidate's big screen stays signed in for the day.
+    PRINCIPAL_JWT_EXPIRE_HOURS: int = 16
 
     # Optional LLM extractor
     LLM_API_KEY: str | None = None

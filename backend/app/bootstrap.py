@@ -1,8 +1,9 @@
-"""Production bootstrap: run migrations, seed DEMO data if empty, ensure the bootstrap admin.
+"""Production bootstrap: run migrations, load Jigawa geography, ensure the bootstrap admin.
 
 Used by the Render start command (see render.yaml). Safe to run on every start:
 - `alembic upgrade head` is idempotent.
-- The demo seed is skipped when the database already holds states.
+- `seed_jigawa` (real geography only, no numbers) upserts and purges Jigawa demo figures.
+- The old national demo seed runs only when SEED_DEMO_IF_EMPTY=1 (default 0).
 - The bootstrap admin is created (or its password updated) from env vars
   ADMIN_BOOTSTRAP_USERNAME / ADMIN_BOOTSTRAP_PASSWORD. Values are never logged.
 """
@@ -20,8 +21,9 @@ from sqlmodel import Session, col, select
 
 from app.auth import create_admin_user
 from app.db import get_engine, init_db
-from app.models import Constituency, PollingUnit, ResultRow, State, Ward
+from app.models import Constituency, Election, PollingUnit, ResultRow, State, Ward
 from app.seed import SEED_VERSION, get_seed_version, seed_database
+from app.situation.geo_seed import seed_jigawa
 
 log = logging.getLogger("bootstrap")
 
@@ -74,9 +76,14 @@ def ensure_bootstrap_admin() -> bool:
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     run_migrations()
-    if os.environ.get("SEED_DEMO_IF_EMPTY", "1") == "1":
+    if os.environ.get("SEED_DEMO_IF_EMPTY", "0") == "1":
         stats = ensure_demo_seed()
         log.info("demo seed: %s", "skipped (already seeded)" if stats.get("skipped") else "created")
+    init_db()
+    with Session(get_engine()) as session:
+        log.info("jigawa geography: %s", seed_jigawa(session))
+        if session.exec(select(Election).where(Election.is_demo == True)).first():  # noqa: E712
+            log.warning("Demo elections present — remove before go-live")
     log.info("bootstrap admin ensured: %s", ensure_bootstrap_admin())
 
 

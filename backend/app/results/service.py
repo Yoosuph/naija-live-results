@@ -222,9 +222,7 @@ def apply_datapoints_for_unit(
     if auto_publish:
         now = datetime.now(UTC)
         for group in conflicts:
-            winner_obs = select_winning_observation(
-                group.observations, conflict_rule=conflict_rule
-            )
+            winner_obs = select_winning_observation(group.observations, conflict_rule=conflict_rule)
             if winner_obs is None or winner_obs.id is None:
                 continue
             winner_dp = dp_by_id.get(winner_obs.id)
@@ -1729,9 +1727,7 @@ def build_polling_unit_summary(
         seen.add(code)
         pu_row = pu_rows.get(code)
         pu_obj = pu_objs.get(code)
-        ward_slug = (pu_row.ward_slug if pu_row else None) or (
-            pu_obj.ward_slug if pu_obj else None
-        )
+        ward_slug = (pu_row.ward_slug if pu_row else None) or (pu_obj.ward_slug if pu_obj else None)
         if ward_slug not in ward_slugs:
             ward_slug = ward_by_suffix.get(entry.get("ward_code", "")) or ward_slug
         parents = {

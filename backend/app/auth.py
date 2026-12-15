@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -16,10 +17,13 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import AdminUser
 
-VALID_ROLES = ("viewer", "reviewer", "admin")
+VALID_ROLES = ("viewer", "principal", "reviewer", "desk", "admin")
+# principal = candidate's read-only view; desk = situation-room staff.
 ROLE_LEVELS: dict[str, int] = {
     "viewer": 1,
+    "principal": 1,
     "reviewer": 2,
+    "desk": 2,
     "admin": 3,
 }
 
@@ -64,13 +68,23 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def validate_startup_security(settings: Settings | None = None) -> None:
+def validate_startup_security(
+    settings: Settings | None = None, *, on_vercel: bool | None = None
+) -> None:
     cfg = settings or get_settings()
     if cfg.is_production and cfg.is_weak_secret_key:
         raise RuntimeError(
             "Refusing to start in production: SECRET_KEY must be set to a strong secret "
             "(at least 32 characters, not a development placeholder)."
         )
+    if on_vercel is None:
+        on_vercel = os.environ.get("VERCEL") == "1"
+    if on_vercel:
+        # Vercel functions have no lasting disk: SQLite or local evidence would vanish.
+        if cfg.resolved_database_url.startswith("sqlite"):
+            raise RuntimeError("Refusing to start on Vercel: set DATABASE_URL to Postgres.")
+        if cfg.EVIDENCE_STORE != "vercel-blob":
+            raise RuntimeError("Refusing to start on Vercel: set EVIDENCE_STORE=vercel-blob.")
 
 
 def create_access_token(
@@ -80,7 +94,10 @@ def create_access_token(
 ) -> tuple[str, int]:
     cfg = settings or get_settings()
     now = datetime.now(UTC)
-    expires_delta = timedelta(minutes=max(1, cfg.JWT_EXPIRE_MINUTES))
+    if user.role == "principal":
+        expires_delta = timedelta(hours=max(1, cfg.PRINCIPAL_JWT_EXPIRE_HOURS))
+    else:
+        expires_delta = timedelta(minutes=max(1, cfg.JWT_EXPIRE_MINUTES))
     exp = now + expires_delta
     payload: dict[str, Any] = {
         "sub": str(user.id),

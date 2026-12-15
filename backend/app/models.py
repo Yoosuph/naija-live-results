@@ -11,6 +11,19 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+class ElectionDay(SQLModel, table=True):
+    """A polling day grouping the races voted on that day (situation room)."""
+
+    __tablename__ = "election_day"
+
+    id: int | None = Field(default=None, primary_key=True)
+    slug: str = Field(index=True, unique=True)
+    name: str
+    date: str  # YYYY-MM-DD
+    status: str = Field(default="setup", index=True)  # setup|rehearsal|live|closed
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class Election(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     slug: str = Field(index=True, unique=True)
@@ -25,6 +38,7 @@ class Election(SQLModel, table=True):
     is_off_cycle: bool = Field(default=False, index=True)
     state_slug: str | None = Field(default=None, index=True)
     prior_election_slug: str | None = Field(default=None, index=True)
+    election_day_id: int | None = Field(default=None, foreign_key="election_day.id", index=True)
 
 
 class Constituency(SQLModel, table=True):
@@ -104,6 +118,7 @@ class LGA(SQLModel, table=True):
     state_slug: str = Field(foreign_key="state.slug", index=True)
     slug: str = Field(index=True)
     name: str = Field(index=True)
+    inec_code: str | None = Field(default=None, index=True)
     registered_voters: int = Field(default=0)
     wards_count: int = Field(default=0)
     units_expected: int = Field(default=0)
@@ -138,6 +153,9 @@ class PollingUnit(SQLModel, table=True):
     inec_code: str | None = Field(default=None, index=True)
     name: str
     registered_voters: int = Field(default=0)
+    lat: float | None = Field(default=None)
+    lon: float | None = Field(default=None)
+    location_tier: str | None = Field(default=None)
 
 
 class Candidate(SQLModel, table=True):
@@ -355,3 +373,95 @@ class AnalyticsDaily(SQLModel, table=True):
     visitors: int = Field(default=0)
     total_duration_s: float = Field(default=0.0)
     duration_count: int = Field(default=0)
+
+
+class Agent(SQLModel, table=True):
+    """A field agent (polling unit, ward or LGA) who reports from the agent app."""
+
+    __tablename__ = "agent"
+
+    id: int | None = Field(default=None, primary_key=True)
+    full_name: str
+    phone: str = Field(index=True, unique=True)  # E.164, e.g. +2348031234567
+    pin_hash: str
+    role: str = Field(index=True)  # pu|ward|lga
+    assignment_code: str = Field(index=True)  # PU, ward or LGA INEC code
+    lga_slug: str = Field(index=True)
+    ward_slug: str | None = Field(default=None, index=True)
+    is_reserve: bool = Field(default=False)
+    is_active: bool = Field(default=True, index=True)
+    device_id: str | None = Field(default=None)
+    token_version: int = Field(default=1)
+    failed_attempts: int = Field(default=0)
+    lockout_count: int = Field(default=0)
+    locked_until: datetime | None = Field(default=None)
+    last_seen_at: datetime | None = Field(default=None)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Report(SQLModel, table=True):
+    """Append-only agent report. Corrections are new rows pointing at `supersedes_uuid`."""
+
+    __tablename__ = "report"
+
+    id: int | None = Field(default=None, primary_key=True)
+    uuid: str = Field(index=True, unique=True)
+    agent_id: int = Field(foreign_key="agent.id", index=True)
+    entered_by_agent_id: int | None = Field(default=None, foreign_key="agent.id")
+    election_day_id: int = Field(foreign_key="election_day.id", index=True)
+    level: str = Field(index=True)  # pu|ward|lga
+    unit_code: str = Field(index=True)
+    lga_slug: str = Field(index=True)
+    ward_slug: str | None = Field(default=None, index=True)
+    # checkin|opening|accreditation|incident|close|result|collation
+    report_type: str = Field(index=True)
+    race_id: int | None = Field(default=None, foreign_key="race.id", index=True)
+    payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    flags: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    device_time: datetime
+    server_time: datetime = Field(default_factory=utcnow, index=True)
+    lat: float | None = Field(default=None)
+    lon: float | None = Field(default=None)
+    accuracy_m: float | None = Field(default=None)
+    supersedes_uuid: str | None = Field(default=None, index=True)
+    review_status: str = Field(default="new", index=True)  # new|verified|flagged|rejected
+    is_rehearsal: bool = Field(default=False, index=True)
+    # Set when the report arrived for the wrong day (day_closed|other_day|made_in_rehearsal):
+    # kept, never counted until the desk releases it.
+    quarantine_reason: str | None = Field(default=None, index=True)
+
+
+class DeskAction(SQLModel, table=True):
+    """Append-only desk decision on a report: review (verify/flag/reject/release/note) or
+    incident progress (acknowledge/assign/escalate/resolve/note). Never updated or deleted."""
+
+    __tablename__ = "desk_action"
+
+    id: int | None = Field(default=None, primary_key=True)
+    report_uuid: str = Field(index=True)
+    kind: str = Field(index=True)  # review|incident
+    action: str
+    assignee: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=1000)
+    actor: str
+    actor_role: str
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class Evidence(SQLModel, table=True):
+    """A photo, video or voice note attached to a report; bytes hashed on arrival."""
+
+    __tablename__ = "evidence"
+
+    id: int | None = Field(default=None, primary_key=True)
+    uuid: str = Field(index=True, unique=True)
+    report_uuid: str = Field(index=True)
+    kind: str  # photo|video|audio
+    variant: str  # original|preview
+    storage_key: str = Field(unique=True)
+    sha256: str = Field(index=True)
+    size_bytes: int
+    content_type: str
+    capture_time: datetime | None = Field(default=None)
+    server_time: datetime = Field(default_factory=utcnow)
+    uploaded_by_agent_id: int = Field(foreign_key="agent.id")

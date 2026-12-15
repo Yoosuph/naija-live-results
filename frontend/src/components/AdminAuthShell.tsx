@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { fetchAdminMe, loginAdmin } from "@/lib/api";
-import { brand } from "@/lib/brand";
+import type { ReactNode } from "react";
+import { canActAs, StaffSignInForm, useStaffSession } from "@/lib/staff-session";
 import type { AdminUserInfo } from "@/lib/types";
+import { LoadingBlock, Skeleton } from "./Skeleton";
 
-export const ADMIN_SESSION_TOKEN_KEY = `${brand.storageKeyPrefix}_admin_jwt`;
-export const ADMIN_SESSION_USER_KEY = `${brand.storageKeyPrefix}_admin_user`;
+export { ADMIN_SESSION_TOKEN_KEY, ADMIN_SESSION_USER_KEY } from "@/lib/staff-session";
 
 interface AdminAuthShellProps {
-  activeTab: "analytics" | "data-health";
+  activeTab: "agents" | "election-days";
   title: string;
   subtitle: string;
   headerActions?: (ctx: {
@@ -33,87 +32,9 @@ export function AdminAuthShell({
   headerActions,
   children,
 }: AdminAuthShellProps) {
-  const [token, setToken] = useState<string>("");
-  const [user, setUser] = useState<AdminUserInfo | null>(null);
-  const [hydrated, setHydrated] = useState<boolean>(false);
-  const [usernameInput, setUsernameInput] = useState<string>("");
-  const [passwordInput, setPasswordInput] = useState<string>("");
-  const [loginBusy, setLoginBusy] = useState<boolean>(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
-
-  const canMutate = user?.role === "reviewer" || user?.role === "admin";
-
-  const handleLogout = useCallback(() => {
-    try {
-      window.sessionStorage.removeItem(ADMIN_SESSION_TOKEN_KEY);
-      window.sessionStorage.removeItem(ADMIN_SESSION_USER_KEY);
-    } catch {
-      // ignore storage errors
-    }
-    setToken("");
-    setUser(null);
-    setLoginError(null);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    try {
-      const savedToken = window.sessionStorage.getItem(ADMIN_SESSION_TOKEN_KEY) ?? "";
-      const savedUserRaw = window.sessionStorage.getItem(ADMIN_SESSION_USER_KEY);
-      if (savedToken) {
-        setToken(savedToken);
-        if (savedUserRaw) {
-          setUser(JSON.parse(savedUserRaw) as AdminUserInfo);
-        }
-        void fetchAdminMe(savedToken)
-          .then((me) => {
-            if (!active) return;
-            setUser(me);
-            try {
-              window.sessionStorage.setItem(ADMIN_SESSION_USER_KEY, JSON.stringify(me));
-            } catch {
-              // ignore
-            }
-          })
-          .catch(() => {
-            if (!active) return;
-            handleLogout();
-          });
-      }
-    } catch {
-      // sessionStorage unavailable
-    } finally {
-      setHydrated(true);
-    }
-    return () => {
-      active = false;
-    };
-  }, [handleLogout]);
-
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanedUser = usernameInput.trim();
-    if (!cleanedUser || !passwordInput) return;
-
-    setLoginBusy(true);
-    setLoginError(null);
-    try {
-      const res = await loginAdmin(cleanedUser, passwordInput);
-      try {
-        window.sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, res.access_token);
-        window.sessionStorage.setItem(ADMIN_SESSION_USER_KEY, JSON.stringify(res.user));
-      } catch {
-        // ignore storage errors
-      }
-      setToken(res.access_token);
-      setUser(res.user);
-      setPasswordInput("");
-    } catch (err) {
-      setLoginError(err instanceof Error ? err.message : "Sign-in failed");
-    } finally {
-      setLoginBusy(false);
-    }
-  }
+  const session = useStaffSession();
+  const { token, user, hydrated, logout: handleLogout } = session;
+  const canMutate = canActAs(user?.role);
 
   return (
     <div className="max-w-[1100px] mx-auto px-4 sm:px-6 space-y-6">
@@ -129,24 +50,27 @@ export function AdminAuthShell({
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEEEEE]">
             <nav aria-label="Admin sections" className="flex items-center gap-5 text-[13px]">
               <Link
-                href="/admin"
+                href="/admin/election-days"
                 className={`py-1 ${
-                  activeTab === "analytics"
+                  activeTab === "election-days"
                     ? "font-bold text-[#000000] border-b-2 border-[#333333]"
                     : "text-[#4774CC] hover:underline"
                 }`}
               >
-                Analytics
+                Election days
               </Link>
               <Link
-                href="/admin/data-health"
+                href="/admin/agents"
                 className={`py-1 ${
-                  activeTab === "data-health"
+                  activeTab === "agents"
                     ? "font-bold text-[#000000] border-b-2 border-[#333333]"
                     : "text-[#4774CC] hover:underline"
                 }`}
               >
-                Data health
+                Agents
+              </Link>
+              <Link href="/room" className="py-1 text-[#4774CC] hover:underline">
+                Room ↗
               </Link>
             </nav>
 
@@ -171,77 +95,14 @@ export function AdminAuthShell({
       </header>
 
       {!hydrated ? (
-        <p className="text-[13px] text-[#666666] text-center py-6">Loading admin session…</p>
+        <LoadingBlock label="Loading admin session" className="max-w-md mx-auto border border-[#EEEEEE] p-6 space-y-4">
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-1/3" />
+        </LoadingBlock>
       ) : !token ? (
-        <section className="max-w-md mx-auto border border-[#CCCCCC] bg-white p-6 space-y-4">
-          <h2 className="text-[18px] font-bold text-[#333333] dotted-line pb-1">
-            Admin Sign In
-          </h2>
-
-          <p className="text-[13px] text-[#666666] leading-relaxed">
-            Sign in with your account created via{" "}
-            <code className="bg-[#F4F4F4] px-1">python -m app.admin create-user</code>. Your
-            short-lived session token is kept only in browser{" "}
-            <code className="bg-[#F4F4F4] px-1">sessionStorage</code> for this tab session.
-          </p>
-
-          {loginError && (
-            <div
-              role="alert"
-              className="border border-[#B5443B] bg-white px-3 py-2 text-[12.5px] text-[#B5443B]"
-            >
-              {loginError}
-            </div>
-          )}
-
-          <form onSubmit={(e) => void handleLogin(e)} className="space-y-3">
-            <div>
-              <label
-                htmlFor="admin-username-input"
-                className="block text-[12px] font-semibold text-[#333333] mb-1"
-              >
-                Username
-              </label>
-              <input
-                id="admin-username-input"
-                type="text"
-                autoComplete="username"
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value)}
-                placeholder="Enter username"
-                required
-                className="w-full rounded-[2px] border border-[#CCCCCC] px-3 py-2 text-[14px] text-[#333333] focus:outline-none focus:border-[#333333]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="admin-password-input"
-                className="block text-[12px] font-semibold text-[#333333] mb-1"
-              >
-                Password
-              </label>
-              <input
-                id="admin-password-input"
-                type="password"
-                autoComplete="current-password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Enter password"
-                required
-                className="w-full rounded-[2px] border border-[#CCCCCC] px-3 py-2 text-[14px] text-[#333333] focus:outline-none focus:border-[#333333]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loginBusy}
-              className="w-full py-2 px-4 rounded-[2px] border border-[#333333] bg-[#333333] hover:bg-[#000000] text-white text-[13px] font-bold disabled:opacity-50 cursor-pointer"
-            >
-              {loginBusy ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
-        </section>
+        <StaffSignInForm session={session} />
       ) : (
         children({ token, user, canMutate, onAuthExpired: handleLogout })
       )}
